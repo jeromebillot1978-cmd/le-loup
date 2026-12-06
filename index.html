@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#2d6a3e">
+<title>Le Loup des Bonnes Affaires</title>
+<link rel="stylesheet" href="style.css">
+<!--
+  SDK des plateformes (optionnels, le jeu fonctionne sans) :
+  Playgama   : <script src="./playgama-bridge.js"></script>
+  CrazyGames : <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+-->
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="hud-left">
+    <div class="card player-card">
+      <div class="avatar">🐺</div>
+      <div class="pinfo">
+        <div class="pname">Le Loup <span id="h-lvl">Niv 1</span></div>
+        <div class="xpbar"><i id="h-xp"></i></div>
+      </div>
+    </div>
+    <div class="card res">
+      <span title="Pièces">🪙 <b id="h-coins">0</b></span>
+      <span title="Bois">🪵 <b id="h-wood">0</b></span>
+      <span title="Pierre">🪨 <b id="h-stone">0</b></span>
+      <span title="Os dorés">🦴 <b id="h-bones">0</b></span>
+    </div>
+    <div class="card bag" id="h-bagcard">
+      <span>🎒</span>
+      <div class="bagbar"><i id="h-bag"></i></div>
+      <b id="h-bagtxt">0/8</b>
+    </div>
+  </div>
+
+  <div id="hud-top">
+    <div id="event-banner"></div>
+    <div id="hint" class="hidden"></div>
+  </div>
+
+  <div id="hud-right">
+    <div class="menu-btns">
+      <button data-panel="den" title="Tanière">🏠<span>Tanière</span><em class="badge" id="b-den"></em></button>
+      <button data-panel="quests" title="Quêtes">📜<span>Quêtes</span><em class="badge" id="b-quests"></em></button>
+      <button data-panel="collection" title="Collection">📖<span>Collection</span></button>
+      <button data-panel="wardrobe" title="Garde-robe">🎩<span>Garde-robe</span><em class="badge" id="b-wardrobe"></em></button>
+      <button data-panel="ach" title="Succès">🏆<span>Succès</span></button>
+      <button data-panel="settings" title="Options">⚙️<span>Options</span></button>
+    </div>
+    <canvas id="minimap" width="180" height="135"></canvas>
+  </div>
+
+  <div id="stamina"><i></i></div>
+
+  <div id="powers">
+    <button class="pw touch-only" id="pw-sprint">💨<small>Sprint</small></button>
+    <button class="pw" id="pw-flair" data-k="F">👃<small>Flair</small><b class="cd"></b><kbd>F</kbd></button>
+    <button class="pw" id="pw-shadow" data-k="R">👻<small>Ombre</small><b class="cd"></b><kbd>R</kbd></button>
+    <button class="pw" id="pw-lure" data-k="E">🌭<small>Leurre</small><b class="cd"></b><kbd>E</kbd></button>
+    <button class="pw big" id="pw-dash">⚡<small>Ruée</small><b class="cd"></b><kbd>Espace</kbd></button>
+  </div>
+
+  <div id="joy"><div id="joy-base"><div id="joy-knob"></div></div></div>
+</div>
+
+<div id="zone-title"></div>
+<div id="toasts"></div>
+
+<div id="title">
+  <div class="title-box">
+    <div class="logo">
+      <div class="logo-top">Le Loup</div>
+      <div class="logo-ribbon">des Bonnes Affaires</div>
+    </div>
+    <p class="tagline">Chaparde les meilleurs morceaux, rafle les promos avant tout le monde et transforme ta petite tanière en palais du gourmand&nbsp;!</p>
+    <button id="btn-play" class="btn big">▶ Jouer</button>
+    <div class="controls-help desktop-only">
+      <span><kbd>ZQSD</kbd>/<kbd>↑←↓→</kbd> bouger</span>
+      <span><kbd>Maj</kbd> sprint</span>
+      <span><kbd>Espace</kbd> ruée</span>
+      <span><kbd>E</kbd> leurre</span>
+      <span><kbd>R</kbd> ombre</span>
+      <span><kbd>F</kbd> flair</span>
+    </div>
+  </div>
+</div>
+
+<div id="modal" class="hidden">
+  <div class="panel">
+    <div class="panel-head">
+      <div class="tabs" id="tabs"></div>
+      <button class="close" id="modal-close">✕</button>
+    </div>
+    <div class="content" id="panel-content"></div>
+  </div>
+</div>
+
+<div id="popup" class="hidden"><div class="popbox" id="popbox"></div></div>
+
+<script src="game.js"></script>
+</body>
+</html>
