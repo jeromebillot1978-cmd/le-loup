@@ -87,6 +87,17 @@ ZONES[3].ings = ['berries', 'berries', 'berries'];
 ZONES[2].ings = ['berries'];
 const DEN = { x: 120, y: 1215, w: 210, h: 125, kind: 'den' };
 const DEPOSIT = { x: 240, y: 1430, r: 85 };
+// terriers relais : un point de dépôt toutes les 2 zones (placé dans la zone débloquée en premier)
+const RELAYS = [
+  { x: 450, y: 2600, zi: 3, n: 'Forêt · Montagne' },
+  { x: 2200, y: 1700, zi: 1, n: 'Marché · Collines' },
+  { x: 2950, y: 1010, zi: 4, n: 'Port · Château' },
+  { x: 1320, y: 3010, zi: 8, n: 'Marais · Grotte' },
+  { x: 2770, y: 3010, zi: 10, n: 'Neiges · Volcan' },
+];
+RELAYS.forEach(r => { r.r = 70; r.area = { x: r.x - 90, y: r.y - 110, w: 180, h: 200 }; });
+const depots = () => [DEPOSIT, ...RELAYS.filter(r => S.den >= ZONES[r.zi].lvl)];
+const nearDepot = (x, y, d) => depots().some(p => dist(x, y, p.x, p.y) < d);
 const ROADS = [{ x1: 330, y1: 1430, x2: 3260, y2: 1430 }, { x1: 700, y1: 0, x2: 700, y2: 3600 }, { x1: 2000, y1: 0, x2: 2000, y2: 3600 }, { x1: 60, y1: 3150, x2: 3540, y2: 3150 }];
 // Ferme du loup et ateliers (au village, autour de la tanière)
 const FARM = { x: 30, y: 1540, w: 615, h: 245 };
@@ -95,7 +106,7 @@ const PLOT_N = 18;
 const plotRect = i => ({ x: 52 + (i % 6) * 84, y: 1560 + Math.floor(i / 6) * 72, w: 72, h: 58 });
 const WELL = { x: 586, y: 1572, w: 50, h: 38, kind: 'well' };
 const inRect = (x, y, r, pad = 0) => x > r.x - pad && x < r.x + r.w + pad && y > r.y - pad && y < r.y + r.h + pad;
-const inReserved = (x, y, pad = 0) => inRect(x, y, FARM, pad) || inRect(x, y, WORKS, pad) || inRect(x, y, DECO_AREA, pad) || FIELDS.some(f => inRect(x, y, f.rect, pad));
+const inReserved = (x, y, pad = 0) => RELAYS.some(r => inRect(x, y, r.area, pad)) || inRect(x, y, FARM, pad) || inRect(x, y, WORKS, pad) || inRect(x, y, DECO_AREA, pad) || FIELDS.some(f => inRect(x, y, f.rect, pad));
 const WATER = { x: 3260, y: 900, w: 340, h: 900 };
 
 const UPGRADES = [
@@ -580,7 +591,7 @@ function rectFree(x, y, w, h, pad) {
     else if (y < r.y2 && y + h > r.y1 && x < r.x1 + 42 + pad && x + w > r.x1 - 42 - pad) return false;
   }
   if (x < DEN.x + DEN.w + 140 && x + w > DEN.x - 80 && y < DEN.y + DEN.h + 200 && y + h > DEN.y - 100) return false;
-  for (const r of [FARM, WORKS, DECO_AREA, ...FIELDS.map(f => f.rect)]) if (x < r.x + r.w + pad + 40 && x + w + pad + 40 > r.x && y < r.y + r.h + pad + 50 && y + h + pad > r.y - 60) return false;
+  for (const r of [FARM, WORKS, DECO_AREA, ...FIELDS.map(f => f.rect), ...RELAYS.map(x => x.area)]) if (x < r.x + r.w + pad + 40 && x + w + pad + 40 > r.x && y < r.y + r.h + pad + 50 && y + h + pad > r.y - 60) return false;
   return true;
 }
 const HOUSE_WALLS = ['#f4e1c1', '#f7d6a0', '#e9c9a8', '#fbe7d0', '#e8d9c4'];
@@ -719,7 +730,7 @@ function spawnNPCs() {
     for (let k = 0; k < z.guards; k++) {
       let x = 0, y = 0, t = 0;
       do { x = z.x + 90 + r() * (z.w - 180); y = z.y + 90 + r() * (z.h - 180); t++; }
-      while ((blocked(x, y, 20) || dist(x, y, DEPOSIT.x, DEPOSIT.y) < 520 || inReserved(x, y, 80) || (z.water && x > WATER.x - 40)) && t < 120);
+      while ((blocked(x, y, 20) || dist(x, y, DEPOSIT.x, DEPOSIT.y) < 520 || RELAYS.some(r => dist(x, y, r.x, r.y) < 350) || inReserved(x, y, 80) || (z.water && x > WATER.x - 40)) && t < 120);
       guards.push({ x, y, hx: x, hy: y, zone: zi, state: 'patrol', wx: x, wy: y, face: 1, t: r() * 10, lost: 0, timer: 0, chased: false,
         spd: 1 + z.tier * .03, det: 1 + z.tier * .03, moving: false });
     }
@@ -850,7 +861,7 @@ function pickup(it) {
   if (S.tut === 1) S.tut = 2;
   return true;
 }
-function deposit() {
+function deposit(at = DEPOSIT) {
   if (!S.bag.length) return;
   let coins = 0, wood = 0, stone = 0, xp = 0, n = 0, ning = 0;
   for (const it of S.bag) {
@@ -863,8 +874,8 @@ function deposit() {
   addCoins(coins); addXP(Math.round(xp * (EV.xp || 1)));
   track('deposits'); if (coins) track('depositValue', coins);
   const parts = []; if (coins) parts.push(`+${fmt(coins)} 🪙`); if (wood) parts.push(`+${wood} 🪵`); if (stone) parts.push(`+${stone} 🪨`); if (ning) parts.push(`+${ning} 🧺`);
-  floatText(DEPOSIT.x, DEPOSIT.y - 60, parts.join('  '), '#ffd34a', 1.4);
-  sfx('deposit'); confetti(DEPOSIT.x, DEPOSIT.y - 20, 24, ['#ffd34a', '#ffb21e', '#fff']);
+  floatText(at.x, at.y - 60, parts.join('  '), '#ffd34a', 1.4);
+  sfx('deposit'); confetti(at.x, at.y - 20, 24, ['#ffd34a', '#ffb21e', '#fff']);
   if (S.tut === 2) S.tut = 3;
   G.depositCount++;
   if (coins >= 60 && G.time - G.lastDoubleOffer > 150) {
@@ -1450,12 +1461,12 @@ function updatePlayer(dt) {
   P.moved += Math.hypot(P.x - ox, P.y - oy);
   for (const k of ['dashCD', 'lureCD', 'shadowCD', 'flairCD', 'shadowT', 'flairT', 'invT']) if (P[k] > 0) P[k] = Math.max(0, P[k] - dt);
   P.hidden = bushes.some(b => dist(b.x, b.y, P.x, P.y) < b.r - 4);
-  if (dist(P.x, P.y, DEPOSIT.x, DEPOSIT.y) < DEPOSIT.r && S.bag.length) deposit();
+  if (S.bag.length) { const dp = depots().find(p => dist(P.x, P.y, p.x, p.y) < p.r); if (dp) deposit(dp); }
   if (P.sprint && R() < .5) G.parts.push({ x: P.x - P.face * 14, y: P.y, vx: -P.face * 30, vy: -20 - R() * 20, t: 0, life: .4, c: 'rgba(230,215,180,.8)', s: 5 });
 }
 function guardCanSee(g, det) {
   if (P.hidden || P.shadowT > 0) return false;
-  if (dist(P.x, P.y, DEPOSIT.x, DEPOSIT.y) < 230 || inReserved(P.x, P.y, 20)) return false;
+  if (nearDepot(P.x, P.y, 230) || inReserved(P.x, P.y, 20)) return false;
   return dist(g.x, g.y, P.x, P.y) < det;
 }
 function guardMove(g, tx, ty, s, dt) {
@@ -1463,7 +1474,7 @@ function guardMove(g, tx, ty, s, dt) {
   if (l < 2) { g.moving = false; return true; }
   const st = Math.min(l, s * dt);
   const ox = g.x, oy = g.y;
-  moveEnt(g, dx / l * st, dy / l * st, 16, (x, y, r) => blocked(x, y, r) || zoneAt(x, y) !== g.zone || dist(x, y, DEPOSIT.x, DEPOSIT.y) < 200 || inReserved(x, y, 25));
+  moveEnt(g, dx / l * st, dy / l * st, 16, (x, y, r) => blocked(x, y, r) || zoneAt(x, y) !== g.zone || nearDepot(x, y, 200) || inReserved(x, y, 25));
   g.moving = true; if (Math.abs(dx) > 4) g.face = dx > 0 ? 1 : -1;
   if (Math.hypot(g.x - ox, g.y - oy) < st * .3) { g.stuck = (g.stuck || 0) + dt; if (g.stuck > .6) { g.stuck = 0; return true; } } else g.stuck = 0;
   return l < 8;
@@ -1482,7 +1493,7 @@ function updateGuards(dt) {
     switch (g.state) {
       case 'patrol':
         if (guardMove(g, g.wx, g.wy, 62, dt)) {
-          for (let t = 0; t < 10; t++) { const a = R() * TAU, r = 60 + R() * 240, x = g.hx + Math.cos(a) * r, y = g.hy + Math.sin(a) * r; if (!blocked(x, y, 16) && zoneAt(x, y) === g.zone && dist(x, y, DEPOSIT.x, DEPOSIT.y) > 420 && !inReserved(x, y, 60)) { g.wx = x; g.wy = y; break; } }
+          for (let t = 0; t < 10; t++) { const a = R() * TAU, r = 60 + R() * 240, x = g.hx + Math.cos(a) * r, y = g.hy + Math.sin(a) * r; if (!blocked(x, y, 16) && zoneAt(x, y) === g.zone && !nearDepot(x, y, 420) && !inReserved(x, y, 60)) { g.wx = x; g.wy = y; break; } }
         }
         if (see && P.invT <= 0) { g.state = 'chase'; g.lost = 0; g.chased = true; sfx('alert'); }
         break;
@@ -2223,6 +2234,19 @@ function drawGround(vx0, vy0, vx1, vy1) {
   ctx.beginPath(); ctx.arc(DEPOSIT.x, DEPOSIT.y, DEPOSIT.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
   ctx.fillStyle = 'rgba(90,50,20,.75)'; ctx.font = '900 16px "Trebuchet MS",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('🏠 DÉPÔT', DEPOSIT.x, DEPOSIT.y + 48);
+  for (const r of RELAYS) {
+    if (r.x < vx0 - 150 || r.x > vx1 + 150 || r.y < vy0 - 150 || r.y > vy1 + 150) continue;
+    ctx.fillStyle = 'rgba(255,215,90,.2)'; ctx.beginPath(); ctx.arc(r.x, r.y, r.r + pulse * .3, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,190,40,.9)'; ctx.lineWidth = 4; ctx.setLineDash([12, 10]); ctx.lineDashOffset = -G.t * 20; ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
+    // petit terrier
+    const g2 = ctx.createRadialGradient(r.x - 12, r.y - 70, 4, r.x, r.y - 50, 50); g2.addColorStop(0, '#c9b49a'); g2.addColorStop(1, '#7d6a58');
+    ctx.fillStyle = g2; ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(r.x - 46, r.y - 30); ctx.bezierCurveTo(r.x - 46, r.y - 96, r.x + 46, r.y - 96, r.x + 46, r.y - 30); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#2a1a10'; ctx.beginPath(); ctx.moveTo(r.x - 16, r.y - 30); ctx.lineTo(r.x - 16, r.y - 44); ctx.arc(r.x, r.y - 44, 16, Math.PI, 0); ctx.lineTo(r.x + 16, r.y - 30); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(r.x + 34, r.y - 50); ctx.lineTo(r.x + 34, r.y - 104); ctx.stroke();
+    ctx.fillStyle = '#e8473a'; ctx.beginPath(); ctx.moveTo(r.x + 34, r.y - 104); ctx.quadraticCurveTo(r.x + 48, r.y - 100 + Math.sin(G.t * 5) * 3, r.x + 60, r.y - 96); ctx.lineTo(r.x + 34, r.y - 88); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(90,50,20,.8)'; ctx.font = '900 14px "Trebuchet MS",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('🏠 RELAIS', r.x, r.y + 30); ctx.font = '800 11px "Trebuchet MS",sans-serif'; ctx.fillText(r.n, r.x, r.y + 46);
+  }
 }
 const FOG = ZONES.map((z, i) => { const r = mulberry32(3000 + i), a = []; for (let k = 0; k < Math.round(z.w * z.h / 60000); k++) a.push([z.x + r() * z.w, z.y + r() * z.h, 50 + r() * 70, r() * TAU]); return a; });
 function drawFog(vx0, vy0, vx1, vy1) {
@@ -2295,7 +2319,7 @@ function render() {
       else if (S.ftut === 1 && S.water < 1) pointer(WELL.x + 25, WELL.y + 20, '#6bd4ff', '💧', '');
       else if (S.ftut === 3) { const r = workRect(0); pointer(r.x + 43, r.y + 40, '#ffb43a', '🌀', ''); }
     }
-    if (S.bag.length >= bagCap() || S.tut === 2 || (S.bag.length >= bagCap() * .7)) pointer(DEPOSIT.x, DEPOSIT.y, '#8fe36a', '🏠', '');
+    if (S.bag.length >= bagCap() || S.tut === 2 || (S.bag.length >= bagCap() * .7)) { const dp = depots().reduce((a, b) => dist(P.x, P.y, a.x, a.y) < dist(P.x, P.y, b.x, b.y) ? a : b); pointer(dp.x, dp.y, '#8fe36a', '🏠', ''); }
   }
   const vg = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * .45, VW / 2, VH / 2, Math.max(VW, VH) * .75);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, P.shadowT > 0 ? 'rgba(60,20,120,.35)' : 'rgba(0,0,0,.25)');
@@ -2337,6 +2361,7 @@ function drawMinimap() {
   for (const g of guards) if (unlocked(g.zone)) { mctx.fillStyle = g.state === 'chase' ? '#ff2a1a' : '#c0392b'; mctx.fillRect(g.x * k - 1.5, g.y * k - 1.5, 3, 3); }
   if (G.deal && Math.floor(G.t * 4) % 2) { mctx.fillStyle = '#ffd34a'; mctx.beginPath(); mctx.arc(G.deal.x * k, G.deal.y * k, 5, 0, TAU); mctx.fill(); mctx.strokeStyle = '#000'; mctx.stroke(); }
   mctx.font = '12px sans-serif'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.fillText('🏠', (DEN.x + DEN.w / 2) * k, (DEN.y + 40) * k);
+  mctx.font = '9px sans-serif'; for (const r of RELAYS) if (S.den >= ZONES[r.zi].lvl) mctx.fillText('🏠', r.x * k, r.y * k);
   mctx.strokeStyle = 'rgba(255,255,255,.7)'; mctx.lineWidth = 1; mctx.strokeRect(camLeft() * k, camTop() * k, VW / SCALE * k, VH / SCALE * k);
   mctx.fillStyle = '#fff'; mctx.strokeStyle = '#000'; mctx.lineWidth = 1.5; mctx.beginPath(); mctx.arc(P.x * k, P.y * k, 4, 0, TAU); mctx.fill(); mctx.stroke();
 }
@@ -2508,7 +2533,7 @@ function renderPanel() {
     h += `<h3 id="g1">🐺 1. Les bases</h3><div class="box gstep">
       <p>${ck(P.moved > 200 || S.stats.pick)} <b>Bouger</b> : ${document.body.classList.contains('touch') ? 'joystick à gauche de l\'écran, bouton 💨 pour sprinter' : 'ZQSD, WASD ou flèches · Maj pour sprinter'}.</p>
       <p>${ck(S.stats.pick)} <b>Ramasser</b> : passe simplement sur la nourriture 🍎, le bois 🪵, la pierre 🪨 et les pièces 🪙. Tout va dans ton sac 🎒 (les pièces vont directement dans ta bourse).</p>
-      <p>${ck(S.stats.deposits)} <b>Vendre</b> : rapporte ton sac au cercle <b>🏠 DÉPÔT</b> devant la tanière. La nourriture est vendue, le bois et la pierre sont stockés, les ingrédients vont au garde-manger 🧺.</p>
+      <p>${ck(S.stats.deposits)} <b>Vendre</b> : rapporte ton sac au cercle <b>🏠 DÉPÔT</b> devant la tanière, ou à un <b>terrier relais</b> (un toutes les 2 zones : Forêt·Montagne, Marché·Collines, Port·Château, Marais·Grotte, Neiges·Volcan). La flèche verte indique le plus proche. La nourriture est vendue, le bois et la pierre sont stockés, les ingrédients vont au garde-manger 🧺.</p>
       <p>${ck(S.den >= 2)} <b>Grandir</b> : avec 🪙, 🪵 et 🪨, agrandis ta tanière (bouton 🏠). Chaque niveau agrandit le sac, augmente le revenu et débloque territoires et ateliers.</p></div>`;
     h += `<h3 id="g2">🌾 2. La ferme du loup</h3><div class="box gstep">
       <p class="sub">La ferme se trouve juste <b>sous la tanière</b>. Tout se fait en marchant sur les parcelles, aucun bouton à chercher.</p>
@@ -2832,6 +2857,7 @@ function upgradeDen() {
   S.coins -= c.c; S.wood -= c.w; S.stone -= c.s; S.den++;
   sfx('level'); toast(`🏠 Tanière niveau ${S.den} !`, 'gold'); confetti(DEN.x + DEN.w / 2, DEN.y, 60);
   ZONES.forEach((z, zi) => { if (z.lvl === S.den) setTimeout(() => { const cs = CROPS.filter(c => c.zi === zi); toast(`🗺️ Nouveau territoire : ${z.ico} ${z.n} !${cs.length ? ' Nouvelles cultures : ' + cs.map(c => c.e + ' ' + c.n).join(', ') : ''}`, 'legend', 5000); sfx('legend'); }, 600); });
+  RELAYS.forEach(r => { if (ZONES[r.zi].lvl === S.den) setTimeout(() => toast(`🏠 Nouveau terrier relais (${r.n}) : tu peux y déposer ton butin !`, 'gold', 4500), 1400); });
   if (!ZONES.some(z => z.lvl === S.den) && S.den > 10) setTimeout(() => toast(`✨ Bonus global de la tanière : +${Math.round((denBoost() - 1) * 100)} % production et cultures !`, 'legend', 4000), 600);
   checkAch(); save();
   setTimeout(() => Platform.interstitial(), 800);

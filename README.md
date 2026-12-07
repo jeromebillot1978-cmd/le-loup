@@ -43,6 +43,9 @@ Publicités récompensées toujours facultatives, intégrées à la progression 
 - **Calendrier de 30 jours** (J7 coffre rare, J14 coffre épique, J21 décoration exclusive, J30 skin exclusif), doublable.
 - **Marchand ambulant** (offres toutes les 30 min) et événements hebdomadaires avec bonus publicitaires.
 
+## Terriers relais
+Un point de dépôt toutes les 2 zones, en plus de la tanière : Forêt·Montagne, Marché·Collines, Port·Château, Marais·Grotte, Neiges·Volcan. Chaque relais s'active avec la première zone de sa paire, vend et range le butin comme le dépôt principal, et protège des chiens. La flèche verte pointe vers le dépôt le plus proche.
+
 ## Plateformes
 Le jeu détecte automatiquement le SDK s'il est chargé dans `index.html` :
 - Playgama Bridge (`window.bridge`) : `game_ready`, pubs récompensées et interstitielles
