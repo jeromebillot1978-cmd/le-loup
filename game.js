@@ -2009,7 +2009,7 @@ function promptToast(txt, label, fn, cls = 'gold') {
 }
 
 /* ================= Panneaux ================= */
-const TABS = [['den', '🏠 Tanière'], ['farm', '🌾 Ferme'], ['works', '🏭 Ateliers'], ['pantry', '🧺 Garde-manger'], ['cauldron', '🧪 Chaudron'], ['book', '📕 Livre'], ['collection', '📖 Collection'], ['quests', '📜 Quêtes'], ['wardrobe', '🎩 Garde-robe'], ['ach', '🏆 Succès'], ['rank', '🥇 Classement'], ['settings', '⚙️ Options']];
+const TABS = [['guide', '❓ Tuto'], ['den', '🏠 Tanière'], ['farm', '🌾 Ferme'], ['works', '🏭 Ateliers'], ['pantry', '🧺 Garde-manger'], ['cauldron', '🧪 Chaudron'], ['book', '📕 Livre'], ['collection', '📖 Collection'], ['quests', '📜 Quêtes'], ['wardrobe', '🎩 Garde-robe'], ['ach', '🏆 Succès'], ['rank', '🥇 Classement'], ['settings', '⚙️ Options']];
 let curPanel = 'den';
 function openPanel(p) {
   if (G.state !== 'play') return;
@@ -2117,6 +2117,57 @@ function renderPanel() {
       <h3>Statistiques</h3><div class="box" style="font-size:13px;line-height:1.7">Aliments ramassés : <b>${fmt(S.stats.pick)}</b> · Légendaires : <b>${S.stats.legend}</b> · Promos raflées : <b>${S.stats.deal}</b><br>
       Évasions : <b>${S.stats.escape}</b> · Captures : <b>${S.stats.caught}</b> · Pièces gagnées : <b>${fmt(S.stats.coinsEarned)}</b> · Temps de jeu : <b>${Math.floor(S.playTime / 60)} min</b></div>
       <h3>Zone dangereuse</h3><button class="btn small red" data-act="reset">🗑️ Effacer la sauvegarde</button>`;
+  }
+  if (curPanel === 'guide') {
+    const ck = b => b ? '✅' : '⬜';
+    const nx = guideNext();
+    const plantedEver = S.stats.harvest > 0 || S.plots.some(p => p.s >= 0);
+    h += `<div class="guide-next"><div class="gn-ico">${nx.e}</div><div><small>TON PROCHAIN OBJECTIF</small><b>${nx.t}</b>${nx.d ? `<p>${nx.d}</p>` : ''}</div>${nx.tab ? `<button class="btn orange small" data-act="tab" data-id="${nx.tab}">Y aller</button>` : ''}</div>`;
+    h += `<div class="gnav">${[['g1', '🐺 Bases'], ['g2', '🌾 Ferme'], ['g3', '🏭 Ateliers'], ['g4', '📕 Recettes'], ['g5', '🧺 Ingrédients'], ['g6', '🗺️ Territoires'], ['g7', '🐕 Dangers'], ['g8', '📅 Chaque jour']].map(([id, n]) => `<button class="btn small" data-act="gjump" data-id="${id}">${n}</button>`).join('')}</div>`;
+    h += `<h3 id="g1">🐺 1. Les bases</h3><div class="box gstep">
+      <p>${ck(P.moved > 200 || S.stats.pick)} <b>Bouger</b> : ${document.body.classList.contains('touch') ? 'joystick à gauche de l\'écran, bouton 💨 pour sprinter' : 'ZQSD, WASD ou flèches · Maj pour sprinter'}.</p>
+      <p>${ck(S.stats.pick)} <b>Ramasser</b> : passe simplement sur la nourriture 🍎, le bois 🪵, la pierre 🪨 et les pièces 🪙. Tout va dans ton sac 🎒 (les pièces vont directement dans ta bourse).</p>
+      <p>${ck(S.stats.deposits)} <b>Vendre</b> : rapporte ton sac au cercle <b>🏠 DÉPÔT</b> devant la tanière. La nourriture est vendue, le bois et la pierre sont stockés, les ingrédients vont au garde-manger 🧺.</p>
+      <p>${ck(S.den >= 2)} <b>Grandir</b> : avec 🪙, 🪵 et 🪨, agrandis ta tanière (bouton 🏠). Chaque niveau agrandit le sac, augmente le revenu et débloque territoires et ateliers.</p></div>`;
+    h += `<h3 id="g2">🌾 2. La ferme du loup</h3><div class="box gstep">
+      <p class="sub">La ferme se trouve juste <b>sous la tanière</b>. Tout se fait en marchant sur les parcelles, aucun bouton à chercher.</p>
+      <div class="gflow"><span>🌱<small>Marche sur une parcelle vide : tu plantes</small></span>➜<span>💧<small>Remplis l'arrosoir au puits, marche sur la pousse : tu arroses</small></span>➜<span>⏳<small>Elle pousse ${Math.round(growTime())} s puis a de nouveau soif</small></span>➜<span>🌾<small>Après 3 arrosages, le blé est doré : marche dessus pour récolter</small></span></div>
+      <p>${ck(plantedEver)} Planter · ${ck(S.stats.water)} Arroser · ${ck(S.stats.harvest)} Récolter</p>
+      <p>💡 Une goutte 💧 au-dessus d'une parcelle = elle a soif. Une barre bleue = elle pousse. ✨ = prête à récolter.</p>
+      <p>💡 L'arrosoir contient ${canCap()} gouttes. Reste près du <b>puits</b> (à droite de la ferme) pour le remplir.</p>
+      <p>💡 Dans l'onglet <b>🌾 Ferme</b> : acheter des parcelles, améliorer l'arrosoir, l'engrais, la faux, et recruter des <b>assistants animaux</b> qui travaillent même quand tu n'es pas là.</p>
+      <p>🌟 Chaque récolte a une petite chance de donner du <b>Blé d'or</b>, une ressource légendaire.</p></div>`;
+    h += `<h3 id="g3">🏭 3. Les ateliers</h3><div class="box gstep">
+      <p class="sub">Les ateliers sont alignés <b>au-dessus de la tanière</b>. Approche-toi de leur porte et clique sur le bouton qui apparaît (ou Entrée), ou ouvre l'onglet <b>🏭 Ateliers</b> depuis n'importe où.</p>
+      ${BUILDINGS.map(b => `<p>${ck(S.works[b.id])} ${b.e} <b>${b.n}</b> — tanière niv ${b.den} · ${fmt(b.c)} 🪙 ${b.w} 🪵${b.s ? ' ' + b.s + ' 🪨' : ''} · ${{ moulin: 'blé → farine', boulangerie: 'pains, bretzels, croissants', patisserie: 'biscuits, gâteaux, tartes, donuts', cuisine: 'sandwichs, pizzas, burgers', restaurant: 'vend tes recettes tout seul à 160 % de leur prix', atelier: 'chaudron + recettes secrètes' }[b.id]}</p>`).join('')}
+      <p>💡 Choisis une recette et clique sur <b>Lancer</b> : les ingrédients sont pris dans le garde-manger, la recette cuit pendant que tu joues (et même hors ligne, 8 h max), puis arrive dans le garde-manger.</p>
+      <p>💡 Plusieurs recettes peuvent attendre dans la file. Améliorer un atelier le rend plus rapide et allonge sa file.</p></div>`;
+    h += `<h3 id="g4">📕 4. Les recettes</h3><div class="box gstep"><p class="sub">Toutes les recettes sont dans le <b>📕 Livre</b>. Une recette s'y inscrit la première fois que tu la prépares.</p>
+      <table class="gtab"><tr><th>Recette</th><th>Ingrédients</th><th>Atelier</th></tr>${RECIPES.filter(r => r.tier < 2).map(r => `<tr class="${S.book[r.id] ? 'ok' : ''}"><td>${r.e} ${r.n}${r.tier === 1 ? ' <small>⭐ parchemin ' + fmt(r.cost) + ' 🪙</small>' : ''}</td><td>${Object.entries(r.in).map(([k, n]) => `${info(k).e} ${n > 1 ? n + '× ' : ''}${info(k).n}`).join(' + ')}</td><td>${BMAP[r.b].e} ${BMAP[r.b].n}</td></tr>`).join('')}</table>
+      <p>⭐ <b>Recettes avancées</b> : achète leur parchemin dans le Livre (bouton « 📜 Parchemin »), puis prépare-les dans leur atelier.</p>
+      <p>🔮 <b>Recettes secrètes</b> (8) : elles sont cachées. Dans l'onglet <b>🧪 Chaudron</b> (Atelier légendaire), mets 2 à 4 ingrédients ou recettes et clique sur « Mélanger ». Le chaudron te dit si tu chauffes 🔥 ou si c'est froid ❄️. Les indices du Livre apparaissent quand tu as trouvé un ingrédient rare lié à la recette.</p>
+      <p>🏆 Livre à 25 / 50 / 75 / 100 % = récompenses exclusives (skins, Toque d'or, titre de Grand Chef du Royaume).</p></div>`;
+    const fromWorld = { egg: 'Village, Ferme, poules 🐔', honey: 'Ferme, Forêt, ruche 🐝', milk: 'Marché, Ferme, vache 🐮', cheese: 'Village, Marché, chèvre 🐐', strawberry: 'Ferme, Forêt, Collines', cherries: 'Village, Forêt, Château', corn: 'Ferme, Collines', steak: 'Marché, Ferme, Château, Volcan', mushroom: 'Forêt, Montagne, Marais, Grotte' };
+    h += `<h3 id="g5">🧺 5. Où trouver les ingrédients</h3><div class="box gstep">
+      <p class="sub">Ramasse-les dans le monde puis rapporte-les au <b>dépôt</b> : ils vont au garde-manger. ${S.works.moulin ? '' : '<b>Construis d\'abord le Moulin</b> : avant lui, œufs, miel, lait… sont vendus au dépôt.'}</p>
+      <table class="gtab"><tr><th>Ingrédient</th><th>Où ?</th></tr>
+      <tr><td>🌾 Blé</td><td>Ta ferme</td></tr>
+      ${Object.entries(fromWorld).map(([k, w]) => `<tr><td>${info(k).e} ${info(k).n}</td><td>${w}</td></tr>`).join('')}
+      ${Object.keys(ING).filter(k => k !== 'wheat').map(k => { const zs = ZONES.filter(z => (z.ings && z.ings.includes(k)) || z.legend === k).map(z => z.n); if (k === 'goldwheat') zs.push('récoltes de ta ferme'); if (LEG_RES.includes(k)) zs.push('coffres d\'argent et d\'or'); return `<tr class="${S.seen[k] ? 'ok' : ''}"><td>${ING[k].e} ${ING[k].n}${ING[k].leg ? ' <small>légendaire</small>' : ''}</td><td>${zs.join(', ')}</td></tr>`; }).join('')}
+      </table><p>💡 Le <b>Hibou explorateur</b> rapporte tout seul des ingrédients des territoires débloqués, et les <b>coffres rares</b> 🧰 en contiennent beaucoup.</p></div>`;
+    h += `<h3 id="g6">🗺️ 6. Les territoires</h3><div class="box gstep"><p class="sub">Les territoires verrouillés sont couverts de brume. Agrandis la tanière pour les ouvrir.</p>
+      ${ZONES.map((z, i) => `<p>${unlocked(i) ? '✅' : '🔒'} ${z.ico} <b>${z.n}</b> — tanière niv ${z.lvl}</p>`).join('')}</div>`;
+    h += `<h3 id="g7">🐕 7. Les dangers</h3><div class="box gstep">
+      <p>🐕 Les <b>chiens de garde</b> patrouillent (cercle rouge en pointillé = leur zone de vision). S'ils t'attrapent, ils volent la moitié de ton sac.</p>
+      <p>🌿 Cache-toi dans les <b>buissons</b> : les chiens ne te voient plus. La ferme, les ateliers et le dépôt sont des zones sûres.</p>
+      <p>⚡ <b>Ruée</b> (Espace) pour t'échapper · 🌭 <b>Leurre</b> (E) · 👻 <b>Ombre</b> (R) · 👃 <b>Flair</b> (F). Les pouvoirs se débloquent dans 🎩 Garde-robe avec des os dorés 🦴.</p>
+      <p>📢 Les <b>bonnes affaires</b> 🎁 et les <b>coffres</b> 🧰 apparaissent avec une flèche et un compte à rebours : fonce avant les habitants !</p></div>`;
+    h += `<h3 id="g8">📅 8. Revenir chaque jour</h3><div class="box gstep">
+      <p>🎁 <b>Récompense de connexion</b> : une série de 7 jours, de plus en plus généreuse.</p>
+      <p>📜 <b>3 quêtes par jour</b> + un coffre bonus quand elles sont toutes faites.</p>
+      <p>🎉 <b>Un événement par jour</b> (aujourd'hui : ${EV.n}) et <b>un événement par semaine</b> (${WEV.n}) avec des points de saison 🎟️ et 3 paliers de récompenses.</p>
+      <p>🐾 Tes <b>assistants</b>, tes <b>ateliers</b> et le <b>garde-manger de la tanière</b> continuent de travailler quand tu n'es pas là. Reviens récolter et relancer les recettes plusieurs fois par jour !</p>
+      <p>🥇 Ta <b>renommée de chef</b> grandit avec tout ce que tu fais : regarde ton rang dans l'onglet Classement.</p></div>`;
   }
   if (curPanel === 'farm') {
     const counts = [0, 0, 0, 0, 0]; for (let i = 0; i < S.plotsOwned; i++) { const p = S.plots[i]; counts[p.s + 1]++; }
@@ -2238,6 +2289,27 @@ function renderPanel() {
   c.innerHTML = h; c.scrollTop = keepScroll; G.lastPanel = curPanel; G.panelDirty = false;
   if (G.focusWork && curPanel === 'works') { const el = document.getElementById('w-' + G.focusWork); if (el) el.scrollIntoView({ block: 'start' }); G.focusWork = null; }
 }
+function guideNext() {
+  const c = BMAP;
+  if (!S.stats.deposits) return { e: '🎒', t: 'Ramasse de la nourriture et rapporte ton sac au 🏠 DÉPÔT', d: 'Le dépôt est le cercle doré devant la tanière. Tu gagnes des pièces pour construire.' };
+  if (!S.works.moulin) return { e: '🌀', t: `Construis le Moulin (${c.moulin.c} 🪙 + ${c.moulin.w} 🪵)`, d: `Tu as ${fmt(S.coins)} 🪙 et ${fmt(S.wood)} 🪵. Ramasse du bois 🪵 dans le village si besoin.`, tab: 'works' };
+  if (!S.stats.harvest) return { e: '🌱', t: 'Plante, arrose 3 fois et récolte ton premier blé', d: 'Ferme sous la tanière · eau au puits à droite · le blé a soif toutes les 45 s.' };
+  if (!S.book.farine) return { e: '🥣', t: 'Lance ta première Farine au Moulin (3 🌾)', d: `Tu as ${invQ('wheat')} 🌾.`, tab: 'works' };
+  if (S.den < 2) return { e: '🏠', t: 'Agrandis la tanière au niveau 2', d: 'Elle débloque la Boulangerie et Le Marché.', tab: 'den' };
+  if (!S.works.boulangerie) return { e: '🥖', t: 'Construis la Boulangerie', tab: 'works' };
+  if (!S.book.pain) return { e: '🍞', t: 'Prépare ton premier Pain (2 farines)', tab: 'works' };
+  if (!S.helpers.hen) return { e: '🐔', t: 'Recrute des poules pour avoir des œufs', d: 'Onglet Ferme → Assistants animaux.', tab: 'farm' };
+  if (S.den < 3) return { e: '🏠', t: 'Agrandis la tanière au niveau 3', d: 'Elle débloque la Pâtisserie et La Ferme.', tab: 'den' };
+  if (!S.works.patisserie) return { e: '🧁', t: 'Construis la Pâtisserie', tab: 'works' };
+  if (!S.book.gateau && !S.book.biscuits) return { e: '🍪', t: 'Fais des Biscuits (farine + miel) ou un Gâteau (2 farines + 2 œufs)', tab: 'works' };
+  if (!S.recipesKnown.bretzel) return { e: '📜', t: 'Achète ton premier parchemin de recette avancée dans le Livre', tab: 'book' };
+  if (!S.works.cuisine) return { e: '🍳', t: 'Vise la Cuisine (tanière niveau 4)', tab: S.den >= 4 ? 'works' : 'den' };
+  if (!S.works.restaurant) return { e: '🍽️', t: 'Vise le Restaurant (tanière niveau 5) : il vend tes recettes tout seul', tab: S.den >= 5 ? 'works' : 'den' };
+  if (!S.works.atelier) return { e: '🔮', t: 'Construis l\'Atelier légendaire (tanière niveau 6) pour ouvrir le chaudron', tab: S.den >= 6 ? 'works' : 'den' };
+  if ((S.stats.secret || 0) < 8) return { e: '🧪', t: `Découvre les recettes secrètes au chaudron (${S.stats.secret || 0}/8)`, d: 'Explore les nouveaux territoires pour trouver les ingrédients rares, puis lis les indices du Livre.', tab: 'cauldron' };
+  if (bookPct() < 100) return { e: '📕', t: `Complète le Livre des Recettes (${bookPct()} %)`, tab: 'book' };
+  return { e: '👑', t: 'Tu es le Grand Chef du Royaume ! Grimpe au classement', tab: 'rank' };
+}
 async function loadLeaderboard() {
   const e = await Platform.entries(), el = document.getElementById('lb-list'); if (!el) return;
   if (!e || !e.length) { el.innerHTML = '<p class="sub">Aucune entrée pour le moment.</p>'; return; }
@@ -2255,7 +2327,8 @@ $('#panel-content').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
   const act = b.dataset.act, id = b.dataset.id;
   if (act === 'den') upgradeDen();
-  if (act === 'tab') { curPanel = id; }
+  if (act === 'tab') { curPanel = id; G.lastPanel = null; }
+  if (act === 'gjump') { const el = document.getElementById(id); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
   if (act === 'buyplot') { const c2 = plotCost(S.plotsOwned); if (S.coins >= c2 && S.plotsOwned < PLOT_N) { S.coins -= c2; S.plotsOwned++; sfx('level'); toast('🌾 Nouvelle parcelle !', 'gold'); } }
   if (act === 'rain') { G.lastRainAd = G.time; Platform.rewarded(() => { for (let i = 0; i < S.plotsOwned; i++) waterPlot(i, true); toast('🌧️ Pluie magique : toutes les parcelles sont arrosées !', 'gold'); renderPanel(); }); }
   if (act === 'fupg') { const u = FARM_UPG.find(x => x.id === id), cst = fupgCost(u, S.fupg[id]); if (S.coins >= cst && S.fupg[id] < u.max) { S.coins -= cst; S.fupg[id]++; sfx('level'); } }
@@ -2389,6 +2462,7 @@ function startGame() {
   simulateOffline();
   genQuests(); updateHUD(); updateBadges(); drawMinimap();
   checkOffline(); showDaily();
+  if (!S.guideSeen) { S.guideSeen = true; popup(`<div class="big-e">❓</div><h2>Besoin d'aide ?</h2><p>Le <b>Tuto</b> explique tout : la ferme, le blé, les ateliers, les recettes, où trouver les ingrédients… et te donne ton prochain objectif.</p><p class="sub">Tu le retrouves à tout moment avec le bouton ❓ en haut à droite.</p>`, [{ label: 'Ouvrir le tuto', cls: 'orange', fn: () => openPanel('guide') }, { label: 'Plus tard' }]); }
   G.zoneNow = zoneAt(P.x, P.y); showZoneTitle(ZONES[G.zoneNow]);
   Platform.start(); save();
 }
