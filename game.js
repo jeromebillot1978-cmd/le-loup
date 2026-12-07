@@ -980,7 +980,8 @@ function renown() { return Math.floor(S.stats.coinsEarned / 50 + bookCount() * 4
 const denBoost = () => 1 + .05 * Math.max(0, S.den - 10) + (S.den >= 12 ? .1 : 0) + (S.den >= 14 ? .1 : 0) + (S.den >= 15 ? .15 : 0);
 const cropOf = p => CMAP[p.c] || CMAP.wheat;
 const cropAvail = c => c.home || unlocked(c.zi);
-const growTime = (c = CMAP.wheat) => c.t / (1 + .1 * S.fupg.grow) / (WEV.grow || 1) / denBoost();
+const GROW_MULT = 3; // temps entre deux arrosages x3 (blé : 2 min 15 par stade)
+const growTime = (c = CMAP.wheat) => c.t * GROW_MULT / (1 + .1 * S.fupg.grow) / (WEV.grow || 1) / denBoost();
 const fieldPlotCost = (zi, own) => Math.round(300 * Math.pow(1.6, own - FIELD_FREE) * (1 + ZONES[zi].tier * .5));
 function fieldList(all) {
   const L = [{ id: 'home', zi: 0, name: 'Ferme du Loup', plots: S.plots, own: S.plotsOwned, sel: S.homeSel, rect: FARM, pr: plotRect, well: WELL }];
@@ -1586,7 +1587,7 @@ const TUTO = [
 const FTUTO = [
   () => '🌾 Va à ta ferme (sous la tanière) et marche sur une parcelle pour planter du blé',
   () => '💧 Remplis ton arrosoir au puits, puis marche sur les pousses pour les arroser',
-  () => '⏳ Toutes les 45 s le blé a soif : arrose-le à chaque stade, puis récolte-le quand il est doré',
+  () => '⏳ Toutes les 2 min 15 le blé a soif : arrose-le à chaque stade, puis récolte-le quand il est doré',
   () => S.works.moulin ? '🌀 Entre dans le Moulin et transforme 3 blés en farine' : '🌀 Construis le Moulin (en haut, au-dessus de la tanière) pour faire de la farine',
 ];
 function updateTutorial(dt) {
@@ -2486,7 +2487,7 @@ function renderPanel() {
       <div class="toggle">🎵 Musique <button class="btn small ${S.music ? '' : 'red'}" data-act="music">${S.music ? 'Activée' : 'Coupée'}</button></div>
       <h3>Comment jouer</h3><div class="box" style="font-size:14px;line-height:1.6">
       🐺 Ramasse la nourriture et les ressources, puis rapporte ton sac au <b>dépôt de la tanière</b> pour le vendre.<br>
-      🌾 À la <b>ferme</b>, marche sur une parcelle pour planter, arroser (eau du puits 💧) et récolter. Le blé a soif toutes les 45 s.<br>
+      🌾 À la <b>ferme</b>, marche sur une parcelle pour planter, arroser (eau du puits 💧) et récolter. Le blé a soif toutes les 2 min 15.<br>
       🏭 Les <b>ateliers</b> transforment blé et ingrédients : farine, pain, biscuits, gâteaux… Le restaurant vend tes recettes tout seul.<br>
       🧪 Au <b>chaudron</b> de l'Atelier légendaire, mélange les ingrédients rares des territoires pour découvrir les recettes secrètes du <b>Livre</b>.<br>
       🏠 Agrandis la tanière pour débloquer de nouveaux territoires plus riches.<br>
@@ -2511,7 +2512,7 @@ function renderPanel() {
       <p>${ck(S.den >= 2)} <b>Grandir</b> : avec 🪙, 🪵 et 🪨, agrandis ta tanière (bouton 🏠). Chaque niveau agrandit le sac, augmente le revenu et débloque territoires et ateliers.</p></div>`;
     h += `<h3 id="g2">🌾 2. La ferme du loup</h3><div class="box gstep">
       <p class="sub">La ferme se trouve juste <b>sous la tanière</b>. Tout se fait en marchant sur les parcelles, aucun bouton à chercher.</p>
-      <div class="gflow"><span>🌱<small>Marche sur une parcelle vide : tu plantes</small></span>➜<span>💧<small>Remplis l'arrosoir au puits, marche sur la pousse : tu arroses</small></span>➜<span>⏳<small>Elle pousse ${Math.round(growTime())} s puis a de nouveau soif</small></span>➜<span>🌾<small>Après 3 arrosages, le blé est doré : marche dessus pour récolter</small></span></div>
+      <div class="gflow"><span>🌱<small>Marche sur une parcelle vide : tu plantes</small></span>➜<span>💧<small>Remplis l'arrosoir au puits, marche sur la pousse : tu arroses</small></span>➜<span>⏳<small>Elle pousse ${fmtT(growTime())} puis a de nouveau soif</small></span>➜<span>🌾<small>Après 3 arrosages, le blé est doré : marche dessus pour récolter</small></span></div>
       <p>${ck(plantedEver)} Planter · ${ck(S.stats.water)} Arroser · ${ck(S.stats.harvest)} Récolter</p>
       <p>💡 Une goutte 💧 au-dessus d'une parcelle = elle a soif. Une barre bleue = elle pousse. ✨ = prête à récolter.</p>
       <p>💡 L'arrosoir contient ${canCap()} gouttes. Reste près du <b>puits</b> (à droite de la ferme) pour le remplir.</p>
@@ -2519,7 +2520,7 @@ function renderPanel() {
       <p>🌟 Chaque récolte a une petite chance de donner du <b>Blé d'or</b>, une ressource légendaire.</p>
       <p>🗺️ <b>Champs régionaux</b> : chaque territoire (sauf Village et Marché) possède son propre champ avec un puits. On y cultive les cultures de la région, avec un bonus <b>+1 terroir</b> à chaque récolte. Ta ferme du village peut planter toutes les cultures débloquées.</p>
       <p>🌱 <b>Changer de semence</b> : approche-toi du panneau d'un champ et clique sur « Semence », ou choisis-la dans l'onglet 🌾 Ferme.</p>
-      <table class="gtab"><tr><th>Territoire</th><th>Cultures (durée d'un stade)</th></tr>${[...new Set(CROPS.map(c => c.zi))].map(zi => `<tr class="${unlocked(zi) ? '' : 'lockrow'}"><td>${ZONES[zi].ico} ${ZONES[zi].n}${unlocked(zi) ? '' : ' 🔒' + ZONES[zi].lvl}</td><td>${CROPS.filter(c => c.zi === zi).map(c => `${c.e} ${c.n} <small>${Math.round(growTime(c))} s</small>${S.cropH[c.id] ? ' ✅' : ''}`).join(' · ')}</td></tr>`).join('')}</table></div>`;
+      <table class="gtab"><tr><th>Territoire</th><th>Cultures (durée d'un stade)</th></tr>${[...new Set(CROPS.map(c => c.zi))].map(zi => `<tr class="${unlocked(zi) ? '' : 'lockrow'}"><td>${ZONES[zi].ico} ${ZONES[zi].n}${unlocked(zi) ? '' : ' 🔒' + ZONES[zi].lvl}</td><td>${CROPS.filter(c => c.zi === zi).map(c => `${c.e} ${c.n} <small>${fmtT(growTime(c))}</small>${S.cropH[c.id] ? ' ✅' : ''}`).join(' · ')}</td></tr>`).join('')}</table></div>`;
     h += `<h3 id="g3">🏭 3. Les ateliers</h3><div class="box gstep">
       <p class="sub">Les ateliers sont alignés <b>au-dessus de la tanière</b>. Approche-toi de leur porte et clique sur le bouton qui apparaît (ou Entrée), ou ouvre l'onglet <b>🏭 Ateliers</b> depuis n'importe où.</p>
       ${BUILDINGS.map(b => `<p>${ck(S.works[b.id])} ${b.e} <b>${b.n}</b> — tanière niv ${b.den} · ${fmt(b.c)} 🪙 ${b.w} 🪵${b.s ? ' ' + b.s + ' 🪨' : ''} · ${{ moulin: 'blé → farine', boulangerie: 'pains, bretzels, croissants', patisserie: 'biscuits, gâteaux, tartes, donuts', cuisine: 'sandwichs, pizzas, burgers', restaurant: 'vend tes recettes tout seul à 160 % de leur prix', atelier: 'chaudron + recettes secrètes' }[b.id]}</p>`).join('')}
@@ -2605,7 +2606,7 @@ function renderPanel() {
       const cs = f.id === 'home' ? CROPS : CROPS.filter(c => c.zi === f.zi);
       h += `<div class="wcard ${lock ? 'locked' : ''}"><div class="top"><div class="ic">${f.id === 'home' ? '🏡' : ZONES[f.zi].ico}</div><div style="flex:1"><b>${f.name}</b> <span class="lv">${lock ? '🔒 Tanière niv ' + ZONES[f.zi].lvl : f.own + '/' + N + ' parcelles'}</span></div>
         ${!lock && f.own < N ? (() => { const c2 = f.id === 'home' ? plotCost(f.own) : fieldPlotCost(f.zi, f.own); return `<button class="btn small orange" data-act="buyplot" data-id="${f.id}" ${S.coins >= c2 ? '' : 'disabled'}>＋ Parcelle 🪙 ${fmt(c2)}</button>${S.coins < c2 && Date.now() > (S.adCD.plot || 0) ? `<button class="btn small purple" data-act="plotad" data-id="${f.id}">▶ Débloquer maintenant</button>` : ''}`; })() : ''}</div>
-        <div class="row">${cs.map(c => { const av = f.id === 'home' ? cropAvail(c) : !lock; return `<button class="seed ${f.sel === c.id ? 'on' : ''}" data-act="seed" data-id="${f.id}:${c.id}" ${av ? '' : 'disabled'} title="${c.n}">${c.e}<small>${av ? c.n : '🔒'}</small><i>${Math.round(growTime(c))} s</i></button>`; }).join('')}</div></div>`;
+        <div class="row">${cs.map(c => { const av = f.id === 'home' ? cropAvail(c) : !lock; return `<button class="seed ${f.sel === c.id ? 'on' : ''}" data-act="seed" data-id="${f.id}:${c.id}" ${av ? '' : 'disabled'} title="${c.n}">${c.e}<small>${av ? c.n : '🔒'}</small><i>${fmtT(growTime(c))}</i></button>`; }).join('')}</div></div>`;
     }
     h += `<h3>Outils de la ferme</h3><div class="grid">`;
     for (const u of FARM_UPG) {
@@ -2730,7 +2731,7 @@ function guideNext() {
   const c = BMAP;
   if (!S.stats.deposits) return { e: '🎒', t: 'Ramasse de la nourriture et rapporte ton sac au 🏠 DÉPÔT', d: 'Le dépôt est le cercle doré devant la tanière. Tu gagnes des pièces pour construire.' };
   if (!S.works.moulin) return { e: '🌀', t: `Construis le Moulin (${c.moulin.c} 🪙 + ${c.moulin.w} 🪵)`, d: `Tu as ${fmt(S.coins)} 🪙 et ${fmt(S.wood)} 🪵. Ramasse du bois 🪵 dans le village si besoin.`, tab: 'works' };
-  if (!S.stats.harvest) return { e: '🌱', t: 'Plante, arrose 3 fois et récolte ton premier blé', d: 'Ferme sous la tanière · eau au puits à droite · le blé a soif toutes les 45 s.' };
+  if (!S.stats.harvest) return { e: '🌱', t: 'Plante, arrose 3 fois et récolte ton premier blé', d: 'Ferme sous la tanière · eau au puits à droite · le blé a soif toutes les 2 min 15.' };
   if (!S.book.farine) return { e: '🥣', t: 'Lance ta première Farine au Moulin (3 🌾)', d: `Tu as ${invQ('wheat')} 🌾.`, tab: 'works' };
   if (S.den < 2) return { e: '🏠', t: 'Agrandis la tanière au niveau 2', d: 'Elle débloque la Boulangerie et Le Marché.', tab: 'den' };
   if (!S.works.boulangerie) return { e: '🥖', t: 'Construis la Boulangerie', tab: 'works' };

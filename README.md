@@ -17,7 +17,7 @@ Ouvrir `index.html` dans un navigateur (ou déployer le dossier tel quel sur Ver
 - Sauvegarde locale (localStorage)
 
 ## Ferme & cuisine (mise à jour 2)
-- **Ferme du Loup** (sous la tanière) : 4 à 18 parcelles. Marcher sur une parcelle pour planter, arroser (eau du puits) et récolter. Après chaque arrosage, le blé grandit pendant 45 s puis a de nouveau soif ; 3 arrosages = blé mûr. 2 % de chance de **blé d'or** légendaire.
+- **Ferme du Loup** (sous la tanière) : 4 à 18 parcelles. Marcher sur une parcelle pour planter, arroser (eau du puits) et récolter. Après chaque arrosage, le blé grandit pendant 2 min 15 puis a de nouveau soif ; 3 arrosages = blé mûr. 2 % de chance de **blé d'or** légendaire.
 - **6 ateliers** au-dessus de la tanière : Moulin, Boulangerie, Pâtisserie, Cuisine, Restaurant (vend tout seul tes recettes), Atelier légendaire. Files de production, niveaux 1 à 5, production hors ligne (8 h max).
 - **20 recettes** : 5 de base, 7 avancées (parchemins), 8 secrètes à découvrir au **chaudron** en mélangeant les ingrédients des nouveaux territoires (avec indices « tu chauffes / froid »).
 - **Livre des Recettes du Loup** (façon Pokédex) avec récompenses à 25/50/75/100 % : skins exclusifs, toque d'or, titre « Grand Chef du Royaume ».
