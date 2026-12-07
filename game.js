@@ -282,12 +282,12 @@ const LEG_RES = ['goldwheat', 'prism', 'phoenix'];
 // aliments du monde gardés comme ingrédients (une fois le moulin construit)
 const FOOD_ING = ['egg', 'honey', 'milk', 'cheese', 'strawberry', 'cherries', 'corn', 'steak', 'mushroom', 'fish'];
 const BUILDINGS = [
-  { id: 'moulin', n: 'Moulin', e: '🌀', den: 1, c: 120, w: 15, s: 0, wall: '#f2e6cc', roof: '#b8552e' },
-  { id: 'boulangerie', n: 'Boulangerie', e: '🥖', den: 2, c: 450, w: 35, s: 10, wall: '#fbe7d0', roof: '#e07b39' },
-  { id: 'patisserie', n: 'Pâtisserie', e: '🧁', den: 3, c: 1400, w: 70, s: 35, wall: '#fff0f5', roof: '#f27aa6' },
-  { id: 'cuisine', n: 'Cuisine', e: '🍳', den: 4, c: 3500, w: 130, s: 70, wall: '#f4e1c1', roof: '#4a90c2' },
-  { id: 'restaurant', n: 'Restaurant', e: '🍽️', den: 5, c: 7000, w: 220, s: 140, wall: '#fff6e0', roof: '#d9534f' },
-  { id: 'atelier', n: 'Atelier légendaire', e: '🔮', den: 6, c: 16000, w: 320, s: 260, wall: '#e8e0f8', roof: '#7a4fd6' },
+  { id: 'moulin', n: 'Moulin', e: '🌀', den: 1, c: 160, w: 6, s: 0, wall: '#f2e6cc', roof: '#b8552e' },
+  { id: 'boulangerie', n: 'Boulangerie', e: '🥖', den: 2, c: 600, w: 14, s: 10, wall: '#fbe7d0', roof: '#e07b39' },
+  { id: 'patisserie', n: 'Pâtisserie', e: '🧁', den: 3, c: 1800, w: 28, s: 35, wall: '#fff0f5', roof: '#f27aa6' },
+  { id: 'cuisine', n: 'Cuisine', e: '🍳', den: 4, c: 4500, w: 50, s: 70, wall: '#f4e1c1', roof: '#4a90c2' },
+  { id: 'restaurant', n: 'Restaurant', e: '🍽️', den: 5, c: 9000, w: 90, s: 140, wall: '#fff6e0', roof: '#d9534f' },
+  { id: 'atelier', n: 'Atelier légendaire', e: '🔮', den: 6, c: 20000, w: 130, s: 260, wall: '#e8e0f8', roof: '#7a4fd6' },
 ];
 const BMAP = Object.fromEntries(BUILDINGS.map(b => [b.id, b]));
 const workRect = i => ({ x: 40 + i * 100, y: 1012, w: 86, h: 66 });
@@ -753,7 +753,7 @@ const denIncome = () => Math.round(1.5 * Math.pow(S.den, 1.45) * 10) / 10;
 const xpNeed = l => Math.round(40 * Math.pow(1.32, l - 1));
 const upgCost = (u, l) => Math.round(u.base * Math.pow(1.6, l));
 const upgMax = () => Math.min(10, S.den + 2);
-function denCost(l) { return { c: Math.round(60 * Math.pow(1.85, l - 1)), w: Math.round(12 * Math.pow(1.6, l - 1)), s: l >= 2 ? Math.round(8 * Math.pow(1.65, l - 2)) : 0 }; }
+function denCost(l) { return { c: Math.round(80 * Math.pow(1.85, l - 1)), w: Math.round(6 * Math.pow(1.5, l - 1)), s: l >= 2 ? Math.round(8 * Math.pow(1.65, l - 2)) : 0 }; }
 const discCount = () => ITEM_KEYS.filter(k => S.disc[k]).length;
 
 /* ================= Objets au sol ================= */
