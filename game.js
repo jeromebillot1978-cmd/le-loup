@@ -711,7 +711,7 @@ const G = {
   state: 'title', paused: false, adPause: false, time: 0, t: 0,
   cam: { x: 600, y: 1400 }, shake: 0,
   items: [], deal: null, dealTimer: 22, lure: null, floats: [], parts: [],
-  rainT: 0, rainNext: 600 + R() * 300, spawnT: 0, hudT: 0, saveT: 0, incomeAcc: 0,
+  rainT: 0, rainNext: 300, spawnT: 0, hudT: 0, saveT: 0, incomeAcc: 0,
   sessT: 0, giftIdx: 0, gifts: [], adBusy: false,
   chest: null, chestNext: 70 + R() * 60, caul: [], caulMsg: '', offline: false, offSum: {}, panelDirty: false, panelT: 0, lbT: 30,
   lastDoubleOffer: -999, lastFullHint: -99, zoneNow: -1, mmT: 0, hintT: 0, depositCount: 0,
@@ -1576,7 +1576,7 @@ function updateEvents(dt) {
     if (G.rainT <= 0) toast('🌤️ La pluie de pièces est finie');
   } else {
     G.rainNext -= dt;
-    if (G.rainNext <= 0 && S.tut >= 3) { G.rainT = 15; G.rainNext = 900 + R() * 600; toast('🌧️🪙 Pluie de pièces ! Ramasse-en un max !', 'gold'); sfx('deal'); }
+    if (G.rainNext <= 0 && S.tut >= 3) { G.rainT = 15; G.rainNext = 300; toast('🌧️🪙 Pluie de pièces ! Ramasse-en un max !', 'gold'); sfx('deal'); }
   }
 }
 const TUTO = [

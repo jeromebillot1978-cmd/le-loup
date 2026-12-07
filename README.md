@@ -24,7 +24,7 @@ Ouvrir `index.html` dans un navigateur, ou déployer le dossier tel quel (Vercel
 - **28 chiens de garde**, buissons pour se cacher, 4 pouvoirs, 6 améliorations du loup.
 - **8 assistants animaux** qui travaillent aussi hors ligne.
 - **8 skins**, **9 chapeaux**, **9 décorations** à bonus, **50 succès**.
-- **Rétention** : calendrier de connexion sur 30 jours, 3 quêtes par jour + coffre bonus, événement quotidien et hebdomadaire (tickets et paliers), cadeaux de session (3 à 10 min puis toutes les 10 min), coffres rares, marchand ambulant, pluie de pièces (toutes les 15 à 25 min).
+- **Rétention** : calendrier de connexion sur 30 jours, 3 quêtes par jour + coffre bonus, événement quotidien et hebdomadaire (tickets et paliers), cadeaux de session (3 à 10 min puis toutes les 10 min), coffres rares, marchand ambulant, pluie de pièces (toutes les 5 min).
 - **Onglet Tuto** avec objectif conseillé selon la partie.
 - Sauvegarde locale (localStorage).
 
