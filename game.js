@@ -190,7 +190,7 @@ const ACH = [
   { id: 'cropall', e: '🌿', n: 'Botaniste du roi', d: 'Récolte les 29 cultures', k: 'cropTypes', g: 29, b: 50 },
   { id: 'rh100', e: '🗺️', n: 'Fermier sans frontières', d: 'Récolte 100 fois dans les champs régionaux', k: 'regionHarvest', g: 100, b: 15 },
   { id: 'leg1', e: '👑', n: 'Chef légendaire', d: 'Prépare une recette légendaire', k: 'legendCraft', g: 1, b: 25 },
-  { id: 'leg5', e: '🏆', n: 'Festin des 12 Royaumes', d: 'Inscris les 5 recettes légendaires au Livre', k: 'legendBook', g: 5, b: 100 },
+  { id: 'leg5', e: '🏆', n: 'Légende des fourneaux', d: 'Inscris les 5 recettes légendaires au Livre', k: 'legendBook', g: 5, b: 100 },
   { id: 'bk50', e: '📕', n: 'Livre à moitié plein', d: 'Livre des recettes à 50 %', k: 'bookpct', g: 50, b: 20 },
   { id: 'bk100', e: '📚', n: 'Grand Chef du Royaume', d: 'Livre des recettes à 100 %', k: 'bookpct', g: 100, b: 100 },
   { id: 'rs100', e: '🧾', n: 'Salle comble', d: 'Sers 100 clients au restaurant', k: 'restoSold', g: 100, b: 15 },
@@ -210,9 +210,6 @@ const DAILY_EVENTS = [
   { n: 'Jeudi Dodo', d: 'Les chiens sont somnolents (lents et distraits)', sleep: true },
   { n: 'Vendredi Festin', d: '+25% de pièces sur tout le butin', coin: .25 },
   { n: 'Samedi des Os', d: 'Os dorés des quêtes x2', bones: 2 },
-];
-const DAILY_REWARDS = [
-  { c: 100, e: '🪙' }, { w: 15, s: 8, e: '🪵' }, { b: 2, e: '🦴' }, { c: 300, e: '💰' }, { w: 30, s: 20, e: '🪨' }, { b: 4, e: '🦴' }, { c: 800, b: 8, e: '🎁' },
 ];
 const EV = DAILY_EVENTS[new Date().getDay()];
 
@@ -824,7 +821,7 @@ function addXP(a) {
 function checkZoneSets() {
   ZONES.forEach((z, zi) => {
     if (S.zoneSets[zi]) return;
-    if (z.items.every(k => S.disc[k])) { S.zoneSets[zi] = true; S.bones += 5; addCoins(200 * (z.tier + 1)); toast(`📖 Collection « ${z.n} » complète ! +5 🦴 +${200 * (z.tier + 1)} 🪙`, 'legend'); sfx('legend'); }
+    if (z.items.every(k => S.disc[k])) { S.zoneSets[zi] = true; S.bones += 5; addCoins(200 * (z.tier + 1)); toast(`📖 Aliments « ${z.n} » tous trouvés ! +5 🦴 +${200 * (z.tier + 1)} 🪙`, 'legend'); sfx('legend'); }
   });
 }
 
@@ -1050,7 +1047,7 @@ function finishCraft(rid) {
   addInv(rid, 1); if (R() < deco('crit')) { addInv(rid, 1); if (!G.offline) toast(`✨ Fabrication critique : ${r.e} ${r.n} x2 !`, 'gold'); } track('craft'); weekPts(r.tier === 3 ? 30 : r.tier === 2 ? 5 : 2); if (r.tier === 3) track('legendCraft');
   const first = !S.book[rid];
   S.book[rid] = (S.book[rid] || 0) + 1;
-  if (first) { checkAch(); if (!G.offline) { toast(`📕 Nouvelle recette dans le Livre : ${r.e} ${r.n} !`, 'legend'); sfx('legend'); } }
+  if (first) { if (r.tier === 2) track('secret'); checkAch(); if (!G.offline) { toast(`📕 Nouvelle recette dans le Livre : ${r.e} ${r.n} !`, 'legend'); sfx('legend'); } }
   if (rid === 'farine' && S.ftut === 3) S.ftut = 4;
   G.panelDirty = true;
 }
@@ -1103,11 +1100,6 @@ function simulateOffline() {
   const step = el > 3600 ? 10 : 3;
   while (el > 0) { const d = Math.min(step, el); tickEconomy(d); el -= d; }
   G.offline = false;
-  const keys = Object.keys(G.offSum).filter(k => k !== 'coins');
-  if (!keys.length && !G.offSum.coins) return;
-  const list = keys.map(k => `<span class="cost">${info(k).e} ${G.offSum[k]}</span>`).join(' ');
-  popup(`<div class="big-e">🌾🐾</div><h2>Ta ferme a travaillé !</h2><p>Pendant ton absence, tes assistants et tes ateliers ont produit :</p><div class="row" style="justify-content:center;margin:10px 0">${list}</div>${G.offSum.coins ? `<p>Ventes du restaurant : <b>+${fmt(G.offSum.coins)} 🪙</b></p>` : ''}`,
-    [{ label: 'Super !', cls: 'orange' }]);
 }
 function farmUpdate(dt) {
   const FL = fieldList();
@@ -1159,7 +1151,7 @@ function ctxAction() {
   }
   openWorks(btn.dataset.id);
 }
-function openWorks(id) { G.focusWork = id; openPanel(id === 'atelier' && S.works.atelier ? 'cauldron' : 'works'); }
+function openWorks(id) { G.focusWork = id; openPanel('works'); }
 
 /* coffres rares dans le monde */
 function spawnChest() {
@@ -1396,7 +1388,6 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyE') useLure();
   if (e.code === 'KeyR') useShadow();
   if (e.code === 'KeyF') useFlair();
-  if (e.code === 'Escape' || e.code === 'KeyP') openPanel('den');
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('keydown', e => { if (G.state === 'play' && (e.code === 'Enter' || e.code === 'KeyC') && !$('#ctx-btn').classList.contains('hidden') && $('#modal').classList.contains('hidden')) ctxAction(); });
@@ -1632,7 +1623,6 @@ function drawEmo(e, s, x, y, flip) {
 function ell(x, y, rx, ry, fill) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, TAU); if (fill) { ctx.fillStyle = fill; ctx.fill(); } }
 const OUT = '#3a2a20';
 
-const WOLF = { body: '#8e9aab', light: '#cdd6e2', body2: '#6c7788', belly: '#f1f3f7', dark: '#2b3140' };
 const DOG = { body: '#b9773f', light: '#e6b277', body2: '#8f5a2c', belly: '#f6e2c0', dark: '#3a2414', dog: true };
 function drawCanine(x, y, face, t, moving, o) {
   ctx.save(); ctx.translate(x, y);
@@ -2335,11 +2325,8 @@ function pointer(wx, wy, col, icon, label) {
     return;
   }
   const cx = VW / 2, cy = VH / 2, a = Math.atan2(sy - cy, sx - cx);
-  const ex = clamp(sx, m, VW - m), ey = clamp(sy, m + 50, VH - m - 30);
-  let px = cx + Math.cos(a) * 9999, py = cy + Math.sin(a) * 9999;
   const tX = (Math.cos(a) > 0 ? VW - m - cx : m - cx) / (Math.cos(a) || 1e-6), tY = (Math.sin(a) > 0 ? VH - m - 30 - cy : m + 50 - cy) / (Math.sin(a) || 1e-6);
-  const t = Math.min(Math.abs(tX), Math.abs(tY)); px = cx + Math.cos(a) * t; py = cy + Math.sin(a) * t;
-  void ex; void ey;
+  const t = Math.min(Math.abs(tX), Math.abs(tY)), px = cx + Math.cos(a) * t, py = cy + Math.sin(a) * t;
   ctx.save(); ctx.translate(px, py);
   ctx.fillStyle = col; ctx.strokeStyle = OUT; ctx.lineWidth = 3;
   ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(38, 0); ctx.lineTo(22, -11); ctx.lineTo(22, 11); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
@@ -2392,7 +2379,7 @@ function updateBadges() {
   if (wq) $('#b-quests').textContent = (+$('#b-quests').textContent || 0) + wq;
   const bk = BOOK_REW.filter(r => bookPct() >= r.p && !S.bookRew[r.p]).length;
   $('#b-book').textContent = bk ? '!' : '';
-  const idle = BUILDINGS.filter(b => S.works[b.id] && !S.works[b.id].jobs.length && b.id !== 'restaurant').length;
+  const idle = BUILDINGS.filter(b => S.works[b.id] && !(S.works[b.id].build > 0) && !S.works[b.id].jobs.length && b.id !== 'restaurant').length;
   $('#b-farm').textContent = idle ? idle : '';
 }
 function showZoneTitle(z) { const el = $('#zone-title'); el.textContent = `${z.ico} ${z.n}`; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
@@ -2410,10 +2397,13 @@ function promptToast(txt, label, fn, cls = 'gold') {
 }
 
 /* ================= Panneaux ================= */
-const TABS = [['guide', '❓ Tuto'], ['den', '🏠 Tanière'], ['farm', '🌾 Ferme'], ['works', '🏭 Ateliers'], ['pantry', '🧺 Garde-manger'], ['merchant', '🛒 Marchand'], ['decos', '🏛️ Décos'], ['cauldron', '🧪 Chaudron'], ['book', '📕 Livre'], ['collection', '📖 Collection'], ['quests', '📜 Quêtes'], ['wardrobe', '🎩 Garde-robe'], ['ach', '🏆 Succès'], ['rank', '🥇 Classement'], ['settings', '⚙️ Options']];
+const TABS = [['guide', '❓ Tuto'], ['den', '🏠 Tanière'], ['farm', '🌾 Ferme'], ['works', '🏭 Ateliers'], ['cauldron', '🧪 Chaudron'], ['pantry', '🧺 Garde-manger'], ['book', '📕 Livre'], ['quests', '📜 Quêtes'], ['wardrobe', '🎩 Garde-robe'], ['decos', '🏛️ Décos'], ['ach', '🏆 Succès'], ['settings', '⚙️ Options']];
+// anciens onglets fusionnés : on ouvre l'onglet parent à la bonne section
+const TAB_ALIAS = { collection: ['book', 's-coll'], rank: ['ach', 's-rank'], merchant: ['pantry', 's-merch'] };
 let curPanel = 'den';
 function openPanel(p) {
   if (G.state !== 'play') return;
+  if (TAB_ALIAS[p]) { G.focusSec = TAB_ALIAS[p][1]; p = TAB_ALIAS[p][0]; }
   curPanel = p; G.paused = true; $('#modal').classList.remove('hidden'); sfx('click'); renderPanel();
 }
 function closeModal() { $('#modal').classList.add('hidden'); G.paused = !$('#popup').classList.contains('hidden'); save(); }
@@ -2425,13 +2415,13 @@ function renderPanel() {
     const cost = denCost(S.den), next = ZONES.find(z => z.lvl === S.den + 1);
     const can = S.coins >= cost.c && S.wood >= cost.w && S.stone >= cost.s;
     h += `<div class="box den-head"><div class="den-ico">🏠</div><div style="flex:1"><h2>Tanière niveau ${S.den}/${DEN_MAX}</h2><div class="stars">${'★'.repeat(S.den)}${'☆'.repeat(DEN_MAX - S.den)}</div>
-      <p class="sub">Garde-manger : <b>${denIncome()} 🪙/min</b> (même hors ligne, 4 h max) · Sac : <b>${bagCap()} places</b>${denBoost() > 1 ? ` · Bonus global : <b>+${Math.round((denBoost() - 1) * 100)} %</b> production et cultures, +${Math.round((denBoost() - 1) * 50)} % valeur` : ''}</p></div></div>`;
+      <p class="sub">Revenu passif : <b>${denIncome()} 🪙/min</b> (même hors ligne, 8 h max) · Sac : <b>${bagCap()} places</b>${denBoost() > 1 ? ` · Bonus global : <b>+${Math.round((denBoost() - 1) * 100)} %</b> production et cultures, +${Math.round((denBoost() - 1) * 50)} % valeur` : ''}</p></div></div>`;
     if (S.den < DEN_MAX) {
       const nb = BUILDINGS.filter(b => b.den === S.den + 1).map(b => b.e + ' ' + b.n);
       const nextBoost = (() => { const o = S.den; S.den++; const v = denBoost(); S.den = o; return v; })();
       const ncrops = next ? CROPS.filter(c => c.zi === ZONES.indexOf(next)).map(c => c.e).join(' ') : '';
       h += `<h3>Prochain niveau</h3><div class="box"><div class="row">${costChip('🪙', cost.c, S.coins)}${costChip('🪵', cost.w, S.wood)}${cost.s ? costChip('🪨', cost.s, S.stone) : ''}</div>
-        <p class="sub" style="margin:8px 0">+2 places de sac · revenu ${Math.round(1.5 * Math.pow(S.den + 1, 1.45) * 10) / 10} 🪙/min${next ? ` · <b>Débloque ${next.ico} ${next.n}</b>${ncrops ? ' (cultures ' + ncrops + ')' : ''}` : nextBoost > denBoost() ? ` · <b>Bonus global +${Math.round((nextBoost - 1) * 100)} %</b> (vitesse de production, croissance, valeur)` : ''}${nb.length ? ` · <b>Atelier : ${nb.join(', ')}</b>` : ''} · améliorations jusqu'au niv ${Math.min(10, S.den + 3)}</p>
+        <p class="sub" style="margin:8px 0">+2 places de sac · revenu ${Math.round(1.5 * Math.pow(S.den + 1, 1.45) * 10) / 10} 🪙/min${next ? ` · <b>Débloque ${next.ico} ${next.n}</b>${ncrops ? ' (cultures ' + ncrops + ')' : ''}` : nextBoost > denBoost() ? ` · <b>Bonus global +${Math.round((nextBoost - 1) * 100)} %</b> (vitesse de production, croissance, valeur)` : ''}${nb.length ? ` · <b>Atelier : ${nb.join(', ')}</b>` : ''} · améliorations du loup jusqu'au niv ${Math.min(10, S.den + 3)}</p>
         <button class="btn orange" data-act="den" ${can ? '' : 'disabled'}>⬆️ Agrandir la tanière</button></div>`;
     } else h += `<h3>Niveau maximum atteint 👑</h3>`;
     h += `<h3>Territoires</h3><div class="zones">${ZONES.map((z, i) => `<span class="zchip ${unlocked(i) ? '' : 'lock'}">${unlocked(i) ? z.ico : '🔒'} ${z.n}${unlocked(i) ? '' : ' (niv ' + z.lvl + ')'}</span>`).join('')}</div>`;
@@ -2448,7 +2438,7 @@ function renderPanel() {
     h += `<div class="event-card">🎉 Événement du jour : ${EV.n}<small>${EV.d}</small></div>`;
     const daysLeft = 7 - ((dayNum() + 3) % 7);
     h += `<div class="event-card" style="margin-top:8px;background:linear-gradient(135deg,#e8742a,#f5b042);border-color:#8a4b12">📅 Événement de la semaine : ${WEV.n}<small>${WEV.d}${WEV.ad ? ' · <b>' + WEV.ad + '</b>' : ''} · encore ${daysLeft} jour${daysLeft > 1 ? 's' : ''}</small>
-      <div class="pbar" style="margin-top:6px;background:rgba(255,255,255,.35)"><i style="width:${Math.min(100, S.week.pts / WEEK_TIERS[2].g * 100)}%"></i></div><small>🎟️ ${S.week.pts} points de saison (récoltes, recettes, coffres, clients…)</small>
+      <div class="pbar" style="margin-top:6px;background:rgba(255,255,255,.35)"><i style="width:${Math.min(100, S.week.pts / WEEK_TIERS[2].g * 100)}%"></i></div><small>🎟️ ${S.week.pts} tickets d'événement (récoltes, recettes, coffres, clients…)</small>
       <div class="row" style="margin-top:6px">${WEEK_TIERS.map((t, i) => `<span class="cost" style="color:#5a3315">${t.g} 🎟️ : ${t.t} ${S.week.got.includes(i) ? '✅' : S.week.pts >= t.g ? `<button class="btn small" data-act="week" data-id="${i}">Prendre</button>` : ''}</span>`).join('')}</div></div>`;
     const dc = S.daily.claimed === dayNum();
     h += `<h3>Récompense quotidienne · série de ${S.daily.streak} jour${S.daily.streak > 1 ? 's' : ''}</h3><div class="box row" style="justify-content:space-between"><span>${dc ? '✅ Déjà récupérée aujourd\'hui. Reviens demain pour continuer ta série !' : '🎁 Ta récompense du jour t\'attend !'}</span>${dc ? (S.daily.second === dayNum() ? '' : '<button class="btn purple small" data-act="daily2">🎁 2e récompense ▶ pub</button>') : '<button class="btn orange small" data-act="daily">Ouvrir</button>'}</div>`;
@@ -2461,21 +2451,6 @@ function renderPanel() {
     const all = S.quests.list.length && S.quests.list.every(q => q.claimed);
     h += `<div class="box row" style="justify-content:space-between"><span>🧰 <b>Coffre bonus</b> — termine les 3 quêtes : 5 🦴 + bois et pierre</span>${S.quests.bonus ? '✅' : `<button class="btn orange small" data-act="bonus" ${all ? '' : 'disabled'}>Ouvrir</button>`}</div>
       <p class="sub" style="margin-top:8px">Nouvelles quêtes chaque jour à minuit.</p>`;
-  }
-  if (curPanel === 'collection') {
-    h += `<h2>🌿 Herbier des cultures : ${Object.keys(S.cropH).length}/${CROPS.length}</h2><p class="sub">Récolter toutes les cultures d'un champ régional rapporte 3 🦴 et des pièces.</p><div class="coll" style="margin:8px 0 14px">`;
-    for (const c of CROPS) { const n = S.cropH[c.id]; h += `<div class="citem ${n ? 'r1' : 'unk'}"><div class="c">${n ? 'x' + fmt(n) : ''}</div><div class="e">${c.e}</div><div class="n">${n ? c.n : '???'}</div><div class="n">${ZONES[c.zi].ico}${c.home ? ' 🏡' : ''}</div></div>`; }
-    h += `</div>`;
-    h += `<h2>Collection gourmande : ${discCount()}/${ITEM_KEYS.length}</h2><p class="sub">Compléter tous les aliments d'un territoire rapporte 5 🦴 et des pièces.</p>`;
-    ZONES.forEach((z, zi) => {
-      const got = z.items.filter(k => S.disc[k]).length;
-      h += `<h3>${z.ico} ${z.n} — ${got}/${z.items.length} ${S.zoneSets[zi] ? '✅' : ''}${unlocked(zi) ? '' : ' 🔒'}</h3><div class="coll">`;
-      for (const k of z.items.slice().sort((a, b) => ITEMS[a].r - ITEMS[b].r)) {
-        const d = ITEMS[k], has = S.disc[k];
-        h += `<div class="citem r${d.r} ${has ? '' : 'unk'}"><div class="c">${has ? 'x' + fmt(has) : ''}</div><div class="e">${d.e}</div><div class="n">${has ? d.n : '???'}</div><div class="n" style="color:${RARITY[d.r].c}">${RARITY[d.r].n}</div></div>`;
-      }
-      h += `</div>`;
-    });
   }
   if (curPanel === 'wardrobe') {
     h += `<h2>Garde-robe</h2><p class="sub">Dépense tes os dorés 🦴 (quêtes, succès, objets légendaires, niveaux). Tu en as <b>${S.bones}</b>.</p><h3>Skins du loup</h3><div class="grid">`;
@@ -2498,28 +2473,12 @@ function renderPanel() {
     }
     h += `</div>`;
   }
-  if (curPanel === 'ach') {
-    const n = ACH.filter(a => S.ach[a.id]).length;
-    h += `<h2>Succès : ${n}/${ACH.length}</h2><p class="sub" style="margin-bottom:10px">Chaque succès rapporte des os dorés 🦴.</p>`;
-    for (const a of ACH) {
-      const v = Math.min(a.g, statVal(a.k)), ok = S.ach[a.id];
-      h += `<div class="ach ${ok ? 'ok' : ''}"><div class="ai">${ok ? a.e : '🔒'}</div><div class="at"><b>${a.n}</b><div>${a.d}</div>${ok ? '' : `<div class="pbar"><i style="width:${v / a.g * 100}%"></i></div>`}</div><b>${ok ? '✅' : `+${a.b} 🦴`}</b></div>`;
-    }
-  }
   if (curPanel === 'settings') {
     h += `<h2>Options</h2>
       <div class="toggle">🔊 Effets sonores <button class="btn small ${S.sound ? '' : 'red'}" data-act="sound">${S.sound ? 'Activés' : 'Coupés'}</button></div>
       <div class="toggle">🎵 Musique <button class="btn small ${S.music ? '' : 'red'}" data-act="music">${S.music ? 'Activée' : 'Coupée'}</button></div>
-      <h3>Comment jouer</h3><div class="box" style="font-size:14px;line-height:1.6">
-      🐺 Ramasse la nourriture et les ressources, puis rapporte ton sac au <b>dépôt de la tanière</b> pour le vendre.<br>
-      🌾 À la <b>ferme</b>, marche sur une parcelle pour planter, arroser (eau du puits 💧) et récolter. Le blé a soif toutes les 2 min 15.<br>
-      🏭 Les <b>ateliers</b> transforment blé et ingrédients : farine, pain, biscuits, gâteaux… Le restaurant vend tes recettes tout seul.<br>
-      🧪 Au <b>chaudron</b> de l'Atelier légendaire, mélange les ingrédients rares des territoires pour découvrir les recettes secrètes du <b>Livre</b>.<br>
-      🏠 Agrandis la tanière pour débloquer de nouveaux territoires plus riches.<br>
-      📢 Les <b>bonnes affaires</b> apparaissent régulièrement : arrive avant les habitants !<br>
-      🐕 Les chiens te volent la moitié de ton sac. Cache-toi dans les buissons 🌿, fais une ruée ⚡ ou lance un leurre 🌭.<br>
-      📅 Reviens chaque jour : récompense, quêtes et événement changent quotidiennement.<br>
-      <span class="desktop-only">⌨️ ZQSD/WASD/flèches · Maj sprint · Espace ruée · E leurre · R ombre · F flair · Échap menu</span></div>
+      <div class="toggle">❓ Besoin d'aide ? <button class="btn small orange" data-act="tab" data-id="guide">Ouvrir le tuto</button></div>
+      <p class="sub desktop-only" style="margin:6px 0 10px">⌨️ ZQSD/WASD/flèches · Maj sprint · Espace ruée · E leurre · R ombre · F flair · Entrée action · Échap fermer</p>
       <h3>Statistiques</h3><div class="box" style="font-size:13px;line-height:1.7">Aliments ramassés : <b>${fmt(S.stats.pick)}</b> · Légendaires : <b>${S.stats.legend}</b> · Promos raflées : <b>${S.stats.deal}</b><br>
       Évasions : <b>${S.stats.escape}</b> · Captures : <b>${S.stats.caught}</b> · Pièces gagnées : <b>${fmt(S.stats.coinsEarned)}</b> · Temps de jeu : <b>${Math.floor(S.playTime / 60)} min</b></div>
       <h3>Zone dangereuse</h3><button class="btn small red" data-act="reset">🗑️ Effacer la sauvegarde</button>`;
@@ -2574,25 +2533,25 @@ function renderPanel() {
       <p>🌿 Cache-toi dans les <b>buissons</b> : les chiens ne te voient plus. La ferme, les ateliers et le dépôt sont des zones sûres.</p>
       <p>⚡ <b>Ruée</b> (Espace) pour t'échapper · 🌭 <b>Leurre</b> (E) · 👻 <b>Ombre</b> (R) · 👃 <b>Flair</b> (F). Les pouvoirs se débloquent dans 🎩 Garde-robe avec des os dorés 🦴.</p>
       <p>📢 Les <b>bonnes affaires</b> 🎁 et les <b>coffres</b> 🧰 apparaissent avec une flèche et un compte à rebours : fonce avant les habitants !</p></div>`;
-    h += `<h3 id="g9">🧩 Bonus, cadeaux et décorations</h3><div class="box gstep">
+    h += `<h3 id="g8">📅 8. Revenir chaque jour</h3><div class="box gstep">
+      <p>🎁 <b>Récompense de connexion</b> : une série de 7 jours, de plus en plus généreuse.</p>
+      <p>📜 <b>3 quêtes par jour</b> + un coffre bonus quand elles sont toutes faites.</p>
+      <p>🎉 <b>Un événement par jour</b> (aujourd'hui : ${EV.n}) et <b>un événement par semaine</b> (${WEV.n}) avec des points de saison 🎟️ et 3 paliers de récompenses.</p>
+      <p>🐾 Tes <b>assistants</b>, tes <b>ateliers</b> et le <b>revenu passif de la tanière</b> continuent de travailler quand tu n'es pas là. Reviens récolter et relancer les recettes plusieurs fois par jour !</p>
+      <p>🥇 Ta <b>renommée de chef</b> grandit avec tout ce que tu fais : regarde ton rang en haut de l'onglet 🏆 Succès.</p></div>`;
+    h += `<h3 id="g9">🧩 9. Cadeaux, publicités et décorations</h3><div class="box gstep">
       <p>🎁 <b>Cadeaux de session</b> : en jouant, un cadeau arrive à 3, 4, 5… 10 minutes (du Petit Cadeau au Coffre Mythique), puis un coffre toutes les 10 minutes. Le bouton 🎁 sous tes ressources indique le temps restant.</p>
       <p>▶ <b>Publicités facultatives</b> : elles ne sont jamais obligatoires, mais font gagner beaucoup de temps : doubler une récolte, une vente, une quête ou la récompense du jour, remplir l'arrosoir, avancer les cultures de 10 min, terminer une recette ou une construction, ouvrir un coffre en plus, recevoir une graine rare, relancer le marchand ou une quête.</p>
       <p>🧩 <b>Chaque publicité donne 1 Fragment Déco.</b> Avec 10 / 50 / 200 / 500 fragments, installe des décorations communes, rares, épiques ou légendaires dans le Jardin du Royaume : elles donnent des bonus permanents (récolte, fabrication, XP, stockage, critique, découverte de recettes, objets rares).</p>
       <p>🦡 <b>Marchand ambulant</b> : à côté du jardin, il vend des graines rares 🔆 (récolte x3) et des ingrédients rares. Ses offres changent toutes les 30 minutes.</p>
       <p>📅 <b>Calendrier de 30 jours</b> : coffre rare au jour 7, coffre épique au jour 14, décoration exclusive au jour 21, skin exclusif au jour 30.</p></div>`;
-    h += `<h3 id="g8">📅 8. Revenir chaque jour</h3><div class="box gstep">
-      <p>🎁 <b>Récompense de connexion</b> : une série de 7 jours, de plus en plus généreuse.</p>
-      <p>📜 <b>3 quêtes par jour</b> + un coffre bonus quand elles sont toutes faites.</p>
-      <p>🎉 <b>Un événement par jour</b> (aujourd'hui : ${EV.n}) et <b>un événement par semaine</b> (${WEV.n}) avec des points de saison 🎟️ et 3 paliers de récompenses.</p>
-      <p>🐾 Tes <b>assistants</b>, tes <b>ateliers</b> et le <b>garde-manger de la tanière</b> continuent de travailler quand tu n'es pas là. Reviens récolter et relancer les recettes plusieurs fois par jour !</p>
-      <p>🥇 Ta <b>renommée de chef</b> grandit avec tout ce que tu fais : regarde ton rang dans l'onglet Classement.</p></div>`;
   }
   if (curPanel === 'decos') {
     const next = DECOS.filter(d => d.cost > 0 && !S.decos[d.id]).sort((a, b) => a.cost - b.cost)[0];
     h += `<div class="box den-head"><div class="den-ico">🧩</div><div style="flex:1"><h2>${fmt(S.frag || 0)} Fragments Déco</h2>
-      <p class="sub">Chaque publicité récompensée regardée donne <b>1 fragment</b> (les cadeaux et coffres en donnent parfois). Échange-les contre des décorations exclusives qui donnent des <b>bonus permanents</b>, installées dans le Jardin du Royaume à côté de la tanière.</p>
+      <p class="sub">1 publicité regardée = <b>1 fragment</b> (les cadeaux en donnent aussi). Les décorations donnent des <b>bonus permanents</b> et s'installent dans le Jardin du Royaume.</p>
       ${next ? `<div class="pbar" style="height:14px"><i style="width:${Math.min(100, (S.frag || 0) / next.cost * 100)}%"></i></div><small>Prochaine : ${next.e} ${next.n} (${S.frag || 0}/${next.cost})</small>` : ''}</div></div>
-      <p class="sub" style="margin:8px 0">10 fragments = commune · 50 = rare · 200 = épique · 500 = légendaire. Les publicités ne sont jamais obligatoires.</p><div class="grid">`;
+      <p class="sub" style="margin:8px 0">Commune 10 🧩 · Rare 50 · Épique 200 · Légendaire 500. Les publicités sont toujours facultatives.</p><div class="grid">`;
     const tot = ['harvest', 'craft', 'xp', 'storage', 'crit', 'disc', 'rare'].map(k => [k, deco(k)]).filter(x => x[1] > 0);
     for (const d of DECOS) {
       const own = S.decos[d.id];
@@ -2601,26 +2560,13 @@ function renderPanel() {
     }
     h += `</div>${tot.length ? `<h3>Bonus actifs</h3><div class="row">${tot.map(([k, v]) => `<span class="cost">${{ harvest: '🌾 Récolte', craft: '🏭 Fabrication', xp: '⭐ XP', storage: '🎒 Stockage', crit: '💥 Critique', disc: '📜 Découverte', rare: '💎 Objets rares' }[k]} +${Math.round(v * 100)} %</span>`).join('')}</div>` : ''}`;
   }
-  if (curPanel === 'merchant') {
-    checkMerchant();
-    const left = Math.max(0, (S.merchant.t - Date.now()) / 1000);
-    h += `<div class="box den-head"><div class="den-ico">🦡</div><div style="flex:1"><h2>Marchand ambulant</h2><p class="sub">Le blaireau marchand passe au village avec des marchandises rares, dont des <b>graines rares 🔆</b> (une parcelle plantée avec donne une récolte x3 et une bonne chance de blé d'or).</p>
-      <p class="sub">Nouvelles offres dans <b>${fmtT(left)}</b>.</p></div></div>
-      <div class="row" style="margin:10px 0"><button class="btn purple small" data-act="merchreroll" ${G.time - (G.lastMerchAd || -999) > 120 ? '' : 'disabled'}>🔄 Faire revenir le marchand maintenant ▶ pub</button></div><div class="grid">`;
-    S.merchant.offers.forEach((o, i) => {
-      const d = info(o.k), have = o.cur === 'b' ? S.bones : S.coins;
-      h += `<div class="ucard ${o.sold ? 'eq' : ''}"><div class="top"><div class="ic">${d.e}</div><div><b>${o.n} × ${d.n}</b><div class="lv" style="color:${RARITY[d.r || 0].c}">${RARITY[d.r || 0].n}</div></div></div>
-        ${o.sold ? '<button class="btn small" disabled>Vendu ✅</button>' : `<button class="btn small orange" data-act="buyoffer" data-id="${i}" ${have >= o.price ? '' : 'disabled'}>${o.cur === 'b' ? '🦴' : '🪙'} ${fmt(o.price)}</button>`}</div>`;
-    });
-    h += `</div>`;
-  }
   if (curPanel === 'farm') {
     const FLa = fieldList(true);
     const allP = fieldList().flatMap(f => f.plots.slice(0, f.own));
     const thirsty = allP.filter(p => p.s >= 0 && p.s < 3 && !p.w).length, ready = allP.filter(p => p.s === 3).length;
     h += `<div class="box den-head"><div class="den-ico">🌾</div><div style="flex:1"><h2>Ferme & champs</h2>
       <p class="sub">💧 ${S.water}/${canCap()} · ${thirsty} parcelle${thirsty > 1 ? 's' : ''} assoiffée${thirsty > 1 ? 's' : ''} · ${ready} prête${ready > 1 ? 's' : ''} à récolter · ${Object.keys(S.cropH).length}/${CROPS.length} cultures découvertes</p>
-      <p class="sub">Marche sur une parcelle pour planter la <b>semence choisie</b>, arroser ou récolter. Change de semence ici ou avec le bouton près du panneau du champ. Dans un champ régional, les cultures locales donnent <b>+1 (terroir)</b>.</p></div></div>
+      <p class="sub">Marche sur une parcelle : elle est plantée, arrosée ou récoltée. Choisis la semence de chaque champ ci-dessous. Culture locale dans un champ régional = <b>+1 par récolte</b>.</p></div></div>
       <div class="row" style="margin-top:10px"><button class="btn purple small" data-act="rain" ${thirsty && G.time - (G.lastRainAd || -999) > 300 ? '' : 'disabled'}>🌧️ Pluie magique sur tous les champs ▶ pub</button>
       <button class="btn purple small" data-act="grow10" ${allP.some(p => p.s >= 0 && p.s < 3) && G.time - (G.lastGrowAd || -999) > 180 ? '' : 'disabled'}>⏩ Avancer toutes les cultures de 10 min ▶ pub</button>
       <button class="btn purple small" data-act="seedad" ${G.time - (G.lastSeedAd || -999) > 300 ? '' : 'disabled'}>🔆 Graine rare gratuite ▶ pub</button>
@@ -2706,12 +2652,25 @@ function renderPanel() {
   if (curPanel === 'pantry') {
     const keys = Object.keys(S.inv).filter(k => S.inv[k] > 0);
     const ings = keys.filter(k => !RMAP[k]).sort((a, b) => info(a).r - info(b).r), prods = keys.filter(k => RMAP[k]);
-    h += `<h2>Garde-manger</h2><p class="sub">Les ingrédients rapportés à la tanière, les produits de la ferme et tes recettes. ${S.works.moulin ? '' : 'Construis le Moulin pour garder aussi œufs, miel, lait, fromage… au lieu de les vendre.'}</p>`;
+    h += `<div class="gnav" style="margin-top:0"><button class="btn small" data-act="jump" data-id="s-merch">🦡 Marchand ambulant</button></div><h2>🧺 Garde-manger</h2><p class="sub">Tes récoltes, ingrédients et recettes.${S.works.moulin ? '' : ' Tant que le Moulin n\'est pas construit, œufs, miel, lait… sont vendus au dépôt.'}</p>`;
     const row = (k, prod) => { const d = info(k), val = Math.round(d.v * (prod ? valMul() : 1)); return `<div class="rec">${d.e}<div style="flex:1"><b>${d.n}</b> <span class="cost">×${fmt(S.inv[k])}</span><br><small style="color:${RARITY[d.r || 0].c}">${prod ? TIER_N[RMAP[k].tier] : RARITY[d.r || 0].n}</small> <small>· ${fmt(val)} 🪙 pièce</small></div>
-      ${prod ? `<button class="btn small ${S.keep[k] ? 'red' : ''}" data-act="keep" data-id="${k}" title="Le restaurant ne vendra pas cette recette">${S.keep[k] ? '🔒 Gardé' : '🔓'}</button>` : ''}
+      ${prod ? `<button class="btn small ${S.keep[k] ? 'red' : 'ghost'}" data-act="keep" data-id="${k}" title="Le restaurant ne vendra pas cette recette">${S.keep[k] ? '🔒 Gardé' : 'Garder'}</button>` : ''}
       <button class="btn small orange" data-act="sell" data-id="${k}">Vendre 1</button><button class="btn small orange" data-act="sellall" data-id="${k}">Tout</button></div>`; };
     h += `<h3>🍽️ Recettes</h3>${prods.length ? prods.map(k => row(k, true)).join('') : '<p class="sub">Aucune recette en stock.</p>'}`;
     h += `<h3>🧺 Ingrédients</h3>${ings.length ? ings.map(k => row(k, false)).join('') : '<p class="sub">Vide. Récolte du blé et explore le monde !</p>'}`;
+  }
+  if (curPanel === 'pantry') {
+    checkMerchant();
+    const left = Math.max(0, (S.merchant.t - Date.now()) / 1000);
+    h += `<div class="box den-head" id="s-merch" style="margin-top:18px"><div class="den-ico">🦡</div><div style="flex:1"><h2>Marchand ambulant</h2><p class="sub">Il vend des ingrédients rares et des <b>graines rares 🔆</b> (récolte ×3). Il se trouve à côté du Jardin du Royaume.</p>
+      <p class="sub">Nouvelles offres dans <b>${fmtT(left)}</b>.</p></div></div>
+      <div class="row" style="margin:10px 0"><button class="btn purple small" data-act="merchreroll" ${G.time - (G.lastMerchAd || -999) > 120 ? '' : 'disabled'}>🔄 Faire revenir le marchand maintenant ▶ pub</button></div><div class="grid">`;
+    S.merchant.offers.forEach((o, i) => {
+      const d = info(o.k), have = o.cur === 'b' ? S.bones : S.coins;
+      h += `<div class="ucard ${o.sold ? 'eq' : ''}"><div class="top"><div class="ic">${d.e}</div><div><b>${o.n} × ${d.n}</b><div class="lv" style="color:${RARITY[d.r || 0].c}">${RARITY[d.r || 0].n}</div></div></div>
+        ${o.sold ? '<button class="btn small" disabled>Vendu ✅</button>' : `<button class="btn small orange" data-act="buyoffer" data-id="${i}" ${have >= o.price ? '' : 'disabled'}>${o.cur === 'b' ? '🦴' : '🪙'} ${fmt(o.price)}</button>`}</div>`;
+    });
+    h += `</div>`;
   }
   if (curPanel === 'cauldron') {
     if (!S.works.atelier) h += `<div class="box" style="text-align:center"><div style="font-size:60px">🧪</div><h2>Chaudron d'expérimentation</h2><p>Construis l'<b>Atelier légendaire</b> (tanière niveau 6) pour mélanger des ingrédients et découvrir les 8 recettes secrètes.</p></div>`;
@@ -2731,7 +2690,8 @@ function renderPanel() {
   }
   if (curPanel === 'book') {
     const pct = bookPct();
-    h += `<div class="box"><h2>📕 Livre des Recettes du Loup — ${bookCount()}/${RECIPES.length} (${pct} %)</h2><div class="pbar" style="height:16px"><i style="width:${pct}%"></i></div>
+    h += `<div class="gnav" style="margin-top:0"><button class="btn small" data-act="jump" data-id="s-rec">📕 Recettes</button><button class="btn small" data-act="jump" data-id="s-coll">🌿 Herbier</button><button class="btn small" data-act="jump" data-id="s-food">📖 Aliments</button></div>`;
+    h += `<div class="box" id="s-rec"><h2>📕 Livre des Recettes du Loup — ${bookCount()}/${RECIPES.length} (${pct} %)</h2><div class="pbar" style="height:16px"><i style="width:${pct}%"></i></div>
       <div class="row" style="margin-top:10px">${BOOK_REW.map(r => `<div class="brew ${S.bookRew[r.p] ? 'got' : ''}"><b>${r.p} %</b><small>${r.t}</small>${S.bookRew[r.p] ? '✅' : `<button class="btn small orange" data-act="bookrew" data-id="${r.p}" ${pct >= r.p ? '' : 'disabled'}>Récupérer</button>`}</div>`).join('')}</div></div>`;
     for (const [tier, title] of [[0, '🥖 Recettes communes'], [1, '⭐ Recettes rares'], [2, '🔮 Recettes secrètes'], [3, '👑 Recettes légendaires multi-régions']]) {
       h += `<h3>${title}</h3><div class="book">`;
@@ -2739,7 +2699,7 @@ function renderPanel() {
         const got = S.book[r.id];
         if (got) { h += `<div class="bentry r${tier + 1}"><div class="e">${r.e}</div><b>${r.n}</b><small>${Object.entries(r.in).map(([k, n]) => `${info(k).e}${n > 1 ? '×' + n : ''}`).join(' + ')} → ${BMAP[r.b].e}</small><small>Préparée ${fmt(got)} fois · ${fmt(r.v)} 🪙</small></div>`; continue; }
         if (tier === 3) {
-          const zs = [...new Set(Object.keys(r.in).map(k => { const c = CROPS.find(x => x.out === k); return c ? ZONES[c.zi].ico : null; }).filter(Boolean))].join('');
+          const zs = recipeZones(r.id).map(i => ZONES[i].ico).join('');
           h += `<div class="bentry unk leg"><div class="e" style="opacity:.6">${r.e}</div><b>${r.n}</b><small>${Object.entries(r.in).map(([k, n]) => `${info(k).e}${n > 1 ? '×' + n : ''}`).join(' + ')}</small><small>Régions : ${zs || '—'} · ${fmt(r.v)} 🪙</small><small>${S.den >= r.den ? '✨ Prête à préparer dans l\'Atelier légendaire' : '🔒 Tanière niv ' + r.den}</small></div>`; continue;
         }
         if (tier === 2 && S.revealed[r.id]) { h += `<div class="bentry unk"><div class="e">${r.e}</div><b>${r.n}</b><small>${Object.entries(r.in).map(([k, n]) => `${info(k).e}${n > 1 ? '×' + n : ''}`).join(' + ')}</small><small>📜 Révélée par un parchemin : prépare-la à l'Atelier légendaire</small></div>`; continue; }
@@ -2754,9 +2714,24 @@ function renderPanel() {
       h += `</div>`;
     }
   }
-  if (curPanel === 'rank') {
+  if (curPanel === 'book') {
+    h += `<h2 id="s-coll" style="margin-top:18px">🌿 Herbier des cultures : ${Object.keys(S.cropH).length}/${CROPS.length}</h2><p class="sub">Toutes les cultures d'un champ régional récoltées = 3 🦴 + pièces.</p><div class="coll" style="margin:8px 0 14px">`;
+    for (const c of CROPS) { const n = S.cropH[c.id]; h += `<div class="citem ${n ? 'r1' : 'unk'}"><div class="c">${n ? 'x' + fmt(n) : ''}</div><div class="e">${c.e}</div><div class="n">${n ? c.n : '???'}</div><div class="n">${ZONES[c.zi].ico}${c.home ? ' 🏡' : ''}</div></div>`; }
+    h += `</div>`;
+    h += `<h2 id="s-food" style="margin-top:18px">📖 Aliments trouvés : ${discCount()}/${ITEM_KEYS.length}</h2><p class="sub">Tous les aliments d'un territoire trouvés = 5 🦴 + pièces.</p>`;
+    ZONES.forEach((z, zi) => {
+      const got = z.items.filter(k => S.disc[k]).length;
+      h += `<h3>${z.ico} ${z.n} — ${got}/${z.items.length} ${S.zoneSets[zi] ? '✅' : ''}${unlocked(zi) ? '' : ' 🔒'}</h3><div class="coll">`;
+      for (const k of z.items.slice().sort((a, b) => ITEMS[a].r - ITEMS[b].r)) {
+        const d = ITEMS[k], has = S.disc[k];
+        h += `<div class="citem r${d.r} ${has ? '' : 'unk'}"><div class="c">${has ? 'x' + fmt(has) : ''}</div><div class="e">${d.e}</div><div class="n">${has ? d.n : '???'}</div><div class="n" style="color:${RARITY[d.r].c}">${RARITY[d.r].n}</div></div>`;
+      }
+      h += `</div>`;
+    });
+  }
+  if (curPanel === 'ach') {
     const sc = renown(), lb = Platform.lbType();
-    h += `<div class="box den-head"><div class="den-ico">🥇</div><div><h2>Renommée du chef : ${fmt(sc)}</h2><p class="sub">Elle grandit avec tes pièces gagnées, ton Livre des Recettes, ta tanière, ton niveau et tes recettes secrètes.</p></div></div>`;
+    h += `<div class="box den-head" id="s-rank"><div class="den-ico">🥇</div><div><h2>Renommée du chef : ${fmt(sc)}</h2><p class="sub">Elle augmente avec tes pièces, ton Livre, ta tanière et ton niveau.</p></div></div>`;
     if (lb === 'in_game') { h += `<h3>🌍 Classement mondial</h3><div id="lb-list"><p class="sub">Chargement…</p></div>`; loadLeaderboard(); }
     else if (lb === 'native' || lb === 'native_popup') h += `<h3>🌍 Classement mondial</h3><p class="sub">Ton score est envoyé au classement de la plateforme.</p>`;
     else h += `<h3>🌍 Classement mondial</h3><p class="sub">Le classement mondial s'affiche quand le jeu tourne sur une plateforme qui le propose (Playgama). Ton score y sera envoyé automatiquement.</p>`;
@@ -2764,8 +2739,17 @@ function renderPanel() {
     h += `<h3>👑 Rivaux du royaume <small style="font-weight:600">(personnages du jeu)</small></h3>`;
     all.forEach((r, i) => { h += `<div class="ach ${r.me ? 'ok' : ''}"><b style="width:28px">#${i + 1}</b><div class="ai">${r.e}</div><div class="at"><b>${r.n}</b></div><b>${fmt(r.s)}</b></div>`; });
   }
+  if (curPanel === 'ach') {
+    const n = ACH.filter(a => S.ach[a.id]).length;
+    h += `<h2 style="margin-top:18px">🏆 Succès : ${n}/${ACH.length}</h2><p class="sub" style="margin-bottom:10px">Chaque succès rapporte des os dorés 🦴.</p>`;
+    for (const a of ACH) {
+      const v = Math.min(a.g, statVal(a.k)), ok = S.ach[a.id];
+      h += `<div class="ach ${ok ? 'ok' : ''}"><div class="ai">${ok ? a.e : '🔒'}</div><div class="at"><b>${a.n}</b><div>${a.d}</div>${ok ? '' : `<div class="pbar"><i style="width:${v / a.g * 100}%"></i></div>`}</div><b>${ok ? '✅' : `+${a.b} 🦴`}</b></div>`;
+    }
+  }
   const keepScroll = G.lastPanel === curPanel ? c.scrollTop : 0;
   c.innerHTML = h; c.scrollTop = keepScroll; G.lastPanel = curPanel; G.panelDirty = false;
+  if (G.focusSec) { const el = document.getElementById(G.focusSec); if (el) el.scrollIntoView({ block: 'start' }); G.focusSec = null; }
   if (G.focusWork && curPanel === 'works') { const el = document.getElementById('w-' + G.focusWork); if (el) el.scrollIntoView({ block: 'start' }); G.focusWork = null; }
 }
 function ingZones(k) {
@@ -2774,6 +2758,12 @@ function ingZones(k) {
   CROPS.filter(c => c.out === k).forEach(c => zs.add(c.home ? 0 : c.zi));
   if (k === 'goldwheat') zs.add(0);
   return [...zs];
+}
+function recipeZones(k, acc = new Set(), depth = 0) {
+  const r = RMAP[k];
+  if (r && depth < 6) Object.keys(r.in).forEach(i => recipeZones(i, acc, depth + 1));
+  else if (!r) ingZones(k).forEach(z => acc.add(z));
+  return [...acc].sort((a, b) => ZONES[a].lvl - ZONES[b].lvl);
 }
 function ingLock(k, depth = 0) {
   if (depth > 5) return null;
@@ -2821,8 +2811,8 @@ function guideNext() {
   if (S.den < DEN_MAX) return { e: '🏠', t: `Agrandis la tanière au niveau ${S.den + 1} (bonus global de production)`, tab: 'den' };
   if (secN < 9) return { e: '🧪', t: `Découvre les dernières recettes secrètes (${secN}/9)`, tab: 'cauldron' };
   if (bookPct() < 100) return { e: '📕', t: `Complète le Livre des Recettes (${bookPct()} %)`, tab: 'book' };
-  if (Object.keys(S.cropH).length < CROPS.length) return { e: '🌿', t: `Complète l'herbier (${Object.keys(S.cropH).length}/${CROPS.length} cultures)`, tab: 'collection' };
-  return { e: '👑', t: 'Tu es le Grand Chef du Royaume ! Grimpe au classement', tab: 'rank' };
+  if (Object.keys(S.cropH).length < CROPS.length) return { e: '🌿', t: `Complète l'herbier (${Object.keys(S.cropH).length}/${CROPS.length} cultures)`, tab: 'book' };
+  return { e: '👑', t: 'Tu es le Grand Chef du Royaume ! Grimpe au classement', tab: 'ach' };
 }
 async function loadLeaderboard() {
   const e = await Platform.entries(), el = document.getElementById('lb-list'); if (!el) return;
@@ -2841,7 +2831,8 @@ $('#panel-content').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
   const act = b.dataset.act, id = b.dataset.id;
   if (act === 'den') upgradeDen();
-  if (act === 'tab') { curPanel = id; G.lastPanel = null; }
+  if (act === 'tab') { if (TAB_ALIAS[id]) { G.focusSec = TAB_ALIAS[id][1]; curPanel = TAB_ALIAS[id][0]; } else curPanel = id; G.lastPanel = null; }
+  if (act === 'jump') { const el = document.getElementById(id); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
   if (act === 'gjump') { const el = document.getElementById(id); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
   if (act === 'buyplot') {
     if (!id || id === 'home') { const c2 = plotCost(S.plotsOwned); if (S.coins >= c2 && S.plotsOwned < PLOT_N) { S.coins -= c2; S.plotsOwned++; sfx('level'); toast('🌾 Nouvelle parcelle !', 'gold'); } }
@@ -2913,12 +2904,6 @@ function nextPopup() {
   const box = $('#popbox'); box.innerHTML = p.html + `<div class="btns">${p.buttons.map((b, i) => `<button class="btn ${b.cls || ''}" data-i="${i}">${b.label}</button>`).join('')}</div>`;
   box.querySelectorAll('[data-i]').forEach(btn => btn.addEventListener('click', () => { audio(); sfx('click'); const b = p.buttons[+btn.dataset.i]; nextPopup(); if (b.fn) b.fn(); updateHUD(); updateBadges(); save(); }));
 }
-function dailyReward(i) {
-  const r = DAILY_REWARDS[i], f = 1 + .35 * (S.den - 1);
-  return { c: Math.round((r.c || 0) * f), w: Math.round((r.w || 0) * f), s: Math.round((r.s || 0) * f), b: r.b || 0 };
-}
-function rewardTxt(r) { return [r.c && `${fmt(r.c)} 🪙`, r.w && `${r.w} 🪵`, r.s && `${r.s} 🪨`, r.b && `${r.b} 🦴`].filter(Boolean).join(' + '); }
-function giveReward(r, m = 1) { addCoins(r.c * m); S.wood += r.w * m; S.stone += r.s * m; S.bones += r.b * m; }
 function showDaily() {
   const dn = dayNum();
   if (S.daily.claimed === dn) return;
@@ -2932,11 +2917,13 @@ function showDaily() {
     [{ label: 'Récupérer', cls: 'orange', fn: () => claim(1) }, { label: `x${adMult()} ▶ Pub`, cls: 'purple', fn: () => Platform.rewarded(() => claim(adMult()), () => claim(1)) }]);
 }
 function checkOffline() {
-  const mins = Math.min(240, (Date.now() - (S.lastSeen || Date.now())) / 60000);
+  const mins = Math.min(480, (Date.now() - (S.lastSeen || Date.now())) / 60000);
   if (mins < 2) return;
   const c = Math.round(mins * denIncome());
-  if (c < 1) return;
-  popup(`<div class="big-e">🐺💤</div><h2>Bon retour !</h2><p>Pendant ton absence (${Math.round(mins)} min), le garde-manger de la tanière a rapporté :</p><h2 style="margin-top:8px">+${fmt(c)} 🪙</h2>`,
+  const keys = Object.keys(G.offSum || {}).filter(k => k !== 'coins');
+  const prod = keys.length ? `<p>Tes assistants et tes ateliers ont produit :</p><div class="row" style="justify-content:center;margin:8px 0">${keys.map(k => `<span class="cost">${info(k).e} ${G.offSum[k]}</span>`).join(' ')}</div>` : '';
+  const resto = G.offSum && G.offSum.coins ? `<p>Ventes du restaurant : <b>+${fmt(G.offSum.coins)} 🪙</b> (déjà ajoutées)</p>` : '';
+  popup(`<div class="big-e">🐺💤</div><h2>Bon retour !</h2><p>Absent ${mins >= 60 ? Math.floor(mins / 60) + ' h ' : ''}${Math.round(mins % 60)} min. Revenu passif de la tanière :</p><h2 style="margin-top:6px">+${fmt(c)} 🪙</h2>${prod}${resto}`,
     [{ label: 'Récupérer', cls: 'orange', fn: () => { addCoins(c); sfx('deposit'); } }, { label: 'x2 ▶ Pub', cls: 'purple', fn: () => Platform.rewarded(() => { addCoins(c * 2); sfx('deposit'); toast(`💰 +${fmt(c * 2)} 🪙`, 'gold'); }) }]);
 }
 function genQuests() {
