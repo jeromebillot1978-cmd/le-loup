@@ -95,7 +95,7 @@ const PLOT_N = 18;
 const plotRect = i => ({ x: 52 + (i % 6) * 84, y: 1560 + Math.floor(i / 6) * 72, w: 72, h: 58 });
 const WELL = { x: 586, y: 1572, w: 50, h: 38, kind: 'well' };
 const inRect = (x, y, r, pad = 0) => x > r.x - pad && x < r.x + r.w + pad && y > r.y - pad && y < r.y + r.h + pad;
-const inReserved = (x, y, pad = 0) => inRect(x, y, FARM, pad) || inRect(x, y, WORKS, pad);
+const inReserved = (x, y, pad = 0) => inRect(x, y, FARM, pad) || inRect(x, y, WORKS, pad) || FIELDS.some(f => inRect(x, y, f.rect, pad));
 const WATER = { x: 3260, y: 900, w: 340, h: 900 };
 
 const UPGRADES = [
@@ -136,6 +136,7 @@ const QUEST_TYPES = [
   { id: 'water', e: '💧', t: n => `Arrose ${n} fois tes cultures`, n: [10, 25, 50], k: 'water', farm: true },
   { id: 'craft', e: '🍞', t: n => `Prépare ${n} recettes dans tes ateliers`, n: [3, 10, 25], k: 'craft', farm: true, req: () => S.works.moulin },
   { id: 'resto', e: '🍽️', t: n => `Sers ${n} clients au restaurant`, n: [5, 15, 40], k: 'restoSold', farm: true, req: () => S.works.restaurant },
+  { id: 'region', e: '🗺️', t: n => `Récolte ${n} fois dans tes champs régionaux`, n: [4, 10, 20], k: 'regionHarvest', farm: true, req: () => S.den >= 3 },
   { id: 'chest', e: '🧰', t: n => `Ouvre ${n} coffre${n > 1 ? 's' : ''} rare${n > 1 ? 's' : ''}`, n: [1, 2, 3], k: 'chest' },
 ];
 const ACH = [
@@ -173,7 +174,12 @@ const ACH = [
   { id: 'cr100', e: '👨‍🍳', n: 'Cuisinier', d: 'Prépare 100 recettes', k: 'craft', g: 100, b: 15 },
   { id: 'cr1000', e: '🍽️', n: 'Chef étoilé', d: 'Prépare 1 000 recettes', k: 'craft', g: 1000, b: 50 },
   { id: 'sec1', e: '🧪', n: 'Apprenti alchimiste', d: 'Découvre une recette secrète', k: 'secret', g: 1, b: 10 },
-  { id: 'sec8', e: '📜', n: 'Gardien des secrets', d: 'Découvre les 8 recettes secrètes', k: 'secret', g: 8, b: 60 },
+  { id: 'sec8', e: '📜', n: 'Gardien des secrets', d: 'Prépare les 9 recettes secrètes', k: 'secretBook', g: 9, b: 60 },
+  { id: 'crop10', e: '🌱', n: 'Jardinier des royaumes', d: 'Récolte 10 cultures différentes', k: 'cropTypes', g: 10, b: 10 },
+  { id: 'cropall', e: '🌿', n: 'Botaniste du roi', d: 'Récolte les 29 cultures', k: 'cropTypes', g: 29, b: 50 },
+  { id: 'rh100', e: '🗺️', n: 'Fermier sans frontières', d: 'Récolte 100 fois dans les champs régionaux', k: 'regionHarvest', g: 100, b: 15 },
+  { id: 'leg1', e: '👑', n: 'Chef légendaire', d: 'Prépare une recette légendaire', k: 'legendCraft', g: 1, b: 25 },
+  { id: 'leg5', e: '🏆', n: 'Festin des 12 Royaumes', d: 'Inscris les 5 recettes légendaires au Livre', k: 'legendBook', g: 5, b: 100 },
   { id: 'bk50', e: '📕', n: 'Livre à moitié plein', d: 'Livre des recettes à 50 %', k: 'bookpct', g: 50, b: 20 },
   { id: 'bk100', e: '📚', n: 'Grand Chef du Royaume', d: 'Livre des recettes à 100 %', k: 'bookpct', g: 100, b: 100 },
   { id: 'rs100', e: '🧾', n: 'Salle comble', d: 'Sers 100 clients au restaurant', k: 'restoSold', g: 100, b: 15 },
@@ -210,12 +216,59 @@ const ING = {
   moonflower: { n: 'Fleur de lune', e: '🌙', v: 55, r: 2 },
   icefruit: { n: 'Glaçon sucré', e: '🧊', v: 18, r: 1 },
   snowflake: { n: 'Flocon éternel', e: '❄️', v: 60, r: 2 },
-  lavapepper: { n: 'Piment de lave', e: '🌶️', v: 20, r: 1 },
+  lavapepper: { n: 'Piment infernal', e: '🌶️', v: 20, r: 1 },
   ember: { n: 'Braise éternelle', e: '🔥', v: 65, r: 2 },
+  barley: { n: 'Orge', e: '🍚', v: 3, r: 0 }, rye: { n: 'Seigle', e: '🎋', v: 3, r: 0 },
+  edelweiss: { n: 'Edelweiss', e: '🏵️', v: 14, r: 1 }, mint: { n: 'Menthe', e: '🍃', v: 7, r: 0 }, potato: { n: 'Pomme de terre', e: '🥔', v: 6, r: 0 },
+  lemon: { n: 'Citron', e: '🍋', v: 8, r: 0 }, seaweed: { n: 'Algues', e: '🥬', v: 7, r: 0 }, seaspice: { n: 'Épices marines', e: '🐚', v: 18, r: 1 }, cocoa: { n: 'Cacao', e: '🫘', v: 14, r: 1 },
+  blackberry: { n: 'Baie noire', e: '🫒', v: 12, r: 0 }, marshflower: { n: 'Fleur de marais', e: '🌸', v: 16, r: 1 }, oddroot: { n: 'Racine étrange', e: '🧄', v: 22, r: 1 },
+  royalgrape: { n: 'Raisin royal', e: '🍇', v: 20, r: 1 }, truffle: { n: 'Truffe', e: '🌰', v: 38, r: 2 }, nobleherb: { n: 'Herbes nobles', e: '☘️', v: 18, r: 1 },
+  sugarcrystal: { n: 'Cristal sucré', e: '💎', v: 32, r: 2 },
+  sunflower: { n: 'Graines de tournesol', e: '🌻', v: 12, r: 0 }, pumpkin: { n: 'Citrouille', e: '🎃', v: 22, r: 1 },
+  polarberry: { n: 'Baie polaire', e: '💠', v: 28, r: 1 }, frostflower: { n: 'Fleur de givre', e: '💮', v: 34, r: 2 },
+  firetomato: { n: 'Tomate de feu', e: '🍅', v: 26, r: 1 }, volcspice: { n: 'Épice volcanique', e: '♨️', v: 42, r: 2 },
 };
+// cultures : zi = territoire d'origine (champ régional), t = durée d'un stade après arrosage
+const CROPS = [
+  { id: 'wheat', n: 'Blé', e: '🌾', zi: 2, home: true, t: 45, out: 'wheat', g: 'grain', col: '#e8b33a' },
+  { id: 'barley', n: 'Orge', e: '🍚', zi: 2, t: 50, out: 'barley', g: 'grain', col: '#d9c27a' },
+  { id: 'rye', n: 'Seigle', e: '🎋', zi: 2, t: 55, out: 'rye', g: 'grain', col: '#b8a05a' },
+  { id: 'berrybush', n: 'Baies', e: '🫐', zi: 3, t: 60, out: 'berries' },
+  { id: 'mushcrop', n: 'Champignons', e: '🍄', zi: 3, t: 60, out: 'mushroom' },
+  { id: 'honeyflower', n: 'Fleurs à miel', e: '💐', zi: 3, t: 75, out: 'honey' },
+  { id: 'edelweiss', n: 'Edelweiss', e: '🏵️', zi: 7, t: 80, out: 'edelweiss' },
+  { id: 'mint', n: 'Menthe', e: '🍃', zi: 7, t: 60, out: 'mint' },
+  { id: 'potato', n: 'Pomme de terre', e: '🥔', zi: 7, t: 70, out: 'potato' },
+  { id: 'lemon', n: 'Citron', e: '🍋', zi: 4, t: 70, out: 'lemon' },
+  { id: 'seaweed', n: 'Algues', e: '🥬', zi: 4, t: 60, out: 'seaweed' },
+  { id: 'seaspice', n: 'Épices marines', e: '🐚', zi: 4, t: 90, out: 'seaspice' },
+  { id: 'cocoa', n: 'Cacao', e: '🫘', zi: 4, t: 100, out: 'cocoa' },
+  { id: 'blackberry', n: 'Baie noire', e: '🫒', zi: 8, t: 75, out: 'blackberry' },
+  { id: 'marshflower', n: 'Fleur de marais', e: '🌸', zi: 8, t: 85, out: 'marshflower' },
+  { id: 'oddroot', n: 'Racine étrange', e: '🧄', zi: 8, t: 95, out: 'oddroot' },
+  { id: 'royalgrape', n: 'Raisin royal', e: '🍇', zi: 5, t: 90, out: 'royalgrape' },
+  { id: 'truffle', n: 'Truffe', e: '🌰', zi: 5, t: 120, out: 'truffle' },
+  { id: 'nobleherb', n: 'Herbes nobles', e: '☘️', zi: 5, t: 80, out: 'nobleherb' },
+  { id: 'sugarcrystal', n: 'Cristal sucré', e: '💎', zi: 9, t: 110, out: 'sugarcrystal' },
+  { id: 'glowcrop', n: 'Champignon lumineux', e: '🔮', zi: 9, t: 100, out: 'glowspore' },
+  { id: 'corncrop', n: 'Maïs', e: '🌽', zi: 6, t: 70, out: 'corn', g: 'grain', col: '#f2c94c' },
+  { id: 'sunflower', n: 'Tournesol', e: '🌻', zi: 6, t: 80, out: 'sunflower' },
+  { id: 'pumpkin', n: 'Citrouille', e: '🎃', zi: 6, t: 100, out: 'pumpkin' },
+  { id: 'polarberry', n: 'Baie polaire', e: '💠', zi: 10, t: 110, out: 'polarberry' },
+  { id: 'frostflower', n: 'Fleur de givre', e: '💮', zi: 10, t: 120, out: 'frostflower' },
+  { id: 'hellpepper', n: 'Piment infernal', e: '🌶️', zi: 11, t: 110, out: 'lavapepper' },
+  { id: 'firetomato', n: 'Tomate de feu', e: '🍅', zi: 11, t: 100, out: 'firetomato' },
+  { id: 'volcspice', n: 'Épice volcanique', e: '♨️', zi: 11, t: 130, out: 'volcspice' },
+];
+const CMAP = Object.fromEntries(CROPS.map(c => [c.id, c]));
+// champ régional de chaque territoire (coin haut-gauche)
+const FIELD_POS = { 2: [880, 560], 3: [880, 2380], 4: [2700, 1530], 5: [3050, 560], 6: [2300, 2380], 7: [70, 2780], 8: [790, 2780], 9: [1480, 2780], 10: [2200, 2780], 11: [2930, 2780] };
+const FIELD_N = 6, FIELD_FREE = 3;
+const FIELDS = Object.entries(FIELD_POS).map(([zi, [x, y]]) => ({ zi: +zi, rect: { x, y, w: 340, h: 180 }, well: { x: x + 276, y: y + 52, w: 50, h: 38, kind: 'well' } }));
+const fPlotRect = (f, i) => ({ x: f.rect.x + 14 + (i % 3) * 84, y: f.rect.y + 36 + Math.floor(i / 3) * 70, w: 72, h: 58 });
 const LEG_RES = ['goldwheat', 'prism', 'phoenix'];
 // aliments du monde gardés comme ingrédients (une fois le moulin construit)
-const FOOD_ING = ['egg', 'honey', 'milk', 'cheese', 'strawberry', 'cherries', 'corn', 'steak', 'mushroom'];
+const FOOD_ING = ['egg', 'honey', 'milk', 'cheese', 'strawberry', 'cherries', 'corn', 'steak', 'mushroom', 'fish'];
 const BUILDINGS = [
   { id: 'moulin', n: 'Moulin', e: '🌀', den: 1, c: 120, w: 15, s: 0, wall: '#f2e6cc', roof: '#b8552e' },
   { id: 'boulangerie', n: 'Boulangerie', e: '🥖', den: 2, c: 450, w: 35, s: 10, wall: '#fbe7d0', roof: '#e07b39' },
@@ -227,31 +280,61 @@ const BUILDINGS = [
 const BMAP = Object.fromEntries(BUILDINGS.map(b => [b.id, b]));
 const workRect = i => ({ x: 40 + i * 100, y: 1012, w: 86, h: 66 });
 const RECIPES = [
+  // ---- communes
   { id: 'farine', n: 'Farine', e: '🥣', b: 'moulin', in: { wheat: 3 }, t: 20, v: 15, tier: 0 },
   { id: 'pain', n: 'Pain', e: '🍞', b: 'boulangerie', in: { farine: 2 }, t: 40, v: 45, tier: 0 },
   { id: 'sandwich', n: 'Sandwich', e: '🥪', b: 'cuisine', in: { pain: 1 }, t: 45, v: 80, tier: 0 },
   { id: 'biscuits', n: 'Biscuits', e: '🍪', b: 'patisserie', in: { farine: 1, honey: 1 }, t: 50, v: 95, tier: 0 },
   { id: 'gateau', n: 'Gâteau', e: '🍰', b: 'patisserie', in: { farine: 2, egg: 2 }, t: 80, v: 110, tier: 0 },
+  { id: 'galette', n: 'Galette d\'orge', e: '🫓', b: 'boulangerie', in: { barley: 3 }, t: 45, v: 55, tier: 0 },
+  { id: 'painseigle', n: 'Pain de seigle', e: '🥖', b: 'boulangerie', in: { rye: 2, farine: 1 }, t: 50, v: 75, tier: 0 },
+  { id: 'confiture', n: 'Confiture de baies', e: '🥫', b: 'patisserie', in: { berries: 3 }, t: 45, v: 50, tier: 0 },
+  { id: 'popcorn', n: 'Pop-corn', e: '🍿', b: 'cuisine', in: { corn: 2 }, t: 30, v: 40, tier: 0 },
+  { id: 'chocobar', n: 'Chocolat', e: '🍫', b: 'patisserie', in: { cocoa: 2 }, t: 50, v: 60, tier: 0 },
+  { id: 'huile', n: 'Huile de tournesol', e: '🧴', b: 'moulin', in: { sunflower: 3 }, t: 40, v: 55, tier: 0 },
+  { id: 'tisane', n: 'Tisane de menthe', e: '🍵', b: 'cuisine', in: { mint: 2 }, t: 35, v: 40, tier: 0 },
+  { id: 'limonade', n: 'Limonade', e: '🥤', b: 'cuisine', in: { lemon: 2, honey: 1 }, t: 40, v: 75, tier: 0 },
+  { id: 'frites', n: 'Frites', e: '🍟', b: 'cuisine', in: { potato: 2, huile: 1 }, t: 50, v: 120, tier: 0 },
+  { id: 'soupe', n: 'Soupe de citrouille', e: '🍲', b: 'cuisine', in: { pumpkin: 1, potato: 1 }, t: 70, v: 120, tier: 0 },
+  // ---- rares (parchemins)
   { id: 'bretzel', n: 'Bretzel du Loup', e: '🥨', b: 'boulangerie', in: { farine: 2, egg: 1 }, t: 60, v: 125, tier: 1, cost: 400, den: 2 },
   { id: 'croissantdore', n: 'Croissant Doré', e: '🥐', b: 'boulangerie', in: { farine: 2, milk: 1, honey: 1 }, t: 90, v: 190, tier: 1, cost: 900, den: 3 },
   { id: 'pizza', n: 'Pizza Fermière', e: '🍕', b: 'cuisine', in: { farine: 2, cheese: 1, corn: 1 }, t: 120, v: 230, tier: 1, cost: 1500, den: 4 },
   { id: 'burger', n: 'Burger du Berger', e: '🍔', b: 'cuisine', in: { pain: 1, steak: 1, cheese: 1 }, t: 120, v: 280, tier: 1, cost: 2200, den: 4 },
   { id: 'tartebaies', n: 'Tarte aux Baies', e: '🥧', b: 'patisserie', in: { farine: 2, berries: 2 }, t: 100, v: 210, tier: 1, cost: 1800, den: 4 },
+  { id: 'the', n: 'Thé des Cimes', e: '🫖', b: 'cuisine', in: { edelweiss: 1, mint: 1, honey: 1 }, t: 90, v: 230, tier: 1, cost: 2800, den: 5 },
   { id: 'donut', n: 'Donut Arc-en-ciel', e: '🍩', b: 'patisserie', in: { farine: 1, honey: 1, strawberry: 1, cherries: 1 }, t: 140, v: 320, tier: 1, cost: 3000, den: 5 },
+  { id: 'sushiroll', n: 'Rouleau des Marées', e: '🍙', b: 'cuisine', in: { seaweed: 2, fish: 1, lemon: 1 }, t: 110, v: 260, tier: 1, cost: 2500, den: 6 },
+  { id: 'chocochaud', n: 'Chocolat Chaud', e: '☕', b: 'patisserie', in: { chocobar: 1, milk: 1 }, t: 60, v: 160, tier: 1, cost: 1500, den: 6 },
+  { id: 'muffin', n: 'Muffin à la Baie Noire', e: '🧁', b: 'patisserie', in: { farine: 1, blackberry: 2, egg: 1 }, t: 90, v: 240, tier: 1, cost: 3200, den: 7 },
+  { id: 'risotto', n: 'Risotto à la Truffe', e: '🍛', b: 'cuisine', in: { truffle: 1, nobleherb: 1, barley: 2 }, t: 150, v: 430, tier: 1, cost: 6000, den: 8 },
+  { id: 'sucette', n: 'Sucette de Cristal', e: '🍭', b: 'patisserie', in: { sugarcrystal: 1, honey: 1 }, t: 120, v: 320, tier: 1, cost: 5000, den: 9 },
   { id: 'painmagique', n: 'Pain Magique', e: '🥯', b: 'boulangerie', in: { pain: 1, glowspore: 1 }, t: 180, v: 480, tier: 1, cost: 6000, den: 9 },
-  { id: 'painarc', n: 'Pain Arc-en-ciel', e: '🌈', in: { pain: 1, prism: 1, strawberry: 1 }, t: 240, v: 1000, hint: 'Un pain qui a capturé toutes les couleurs du ciel… et une touche de fruit rouge.' },
-  { id: 'gateauroi', n: 'Gâteau du Roi Loup', e: '🎂', in: { gateau: 1, goldwheat: 1, honey: 1 }, t: 300, v: 1600, hint: 'Un gâteau digne d\'un roi, doré comme les blés les plus rares, sucré comme une ruche.' },
-  { id: 'painvolcan', n: 'Pain Volcanique', e: '🌋', in: { pain: 1, lavapepper: 1, ember: 1 }, t: 240, v: 900, hint: 'Un pain cuit au cœur de la montagne de feu.' },
-  { id: 'croissantgele', n: 'Croissant Gelé', e: '🥶', in: { croissantdore: 1, snowflake: 1, icefruit: 1 }, t: 240, v: 1050, hint: 'Un croissant doré qui aurait dormi dans les neiges éternelles.' },
-  { id: 'biscuitelec', n: 'Biscuit Électrique', e: '⚡', in: { biscuits: 1, thunderberry: 1, peaksalt: 1 }, t: 200, v: 800, hint: 'Ça crépite sous la dent, comme l\'orage sur les cimes.' },
-  { id: 'tartelune', n: 'Tarte de la Pleine Lune', e: '🌕', in: { tartebaies: 1, moonflower: 1, milk: 1 }, t: 260, v: 1100, hint: 'Une tarte aux baies qui brille quand la lune se lève dans la grotte.' },
-  { id: 'painfantome', n: 'Pain Fantôme', e: '👻', in: { pain: 1, ghostmist: 1, swampherb: 1 }, t: 220, v: 850, hint: 'Un pain si léger qu\'il flotte au-dessus du marais.' },
-  { id: 'festin', n: 'Festin Légendaire du Loup', e: '🐺', in: { burger: 1, pizza: 1, gateauroi: 1, phoenix: 1 }, t: 600, v: 7000, hint: 'Le repas ultime : un burger, une pizza, le gâteau d\'un roi… et une plume qui renaît du feu.' },
+  { id: 'tartecitrouille', n: 'Tarte à la Citrouille', e: '🎃', b: 'patisserie', in: { farine: 2, pumpkin: 1, egg: 1 }, t: 120, v: 280, tier: 1, cost: 4000, den: 10 },
+  { id: 'sorbet', n: 'Sorbet Polaire', e: '🍧', b: 'patisserie', in: { polarberry: 2, frostflower: 1 }, t: 140, v: 440, tier: 1, cost: 8000, den: 11 },
+  { id: 'fondue', n: 'Fondue du Volcan', e: '🫕', b: 'cuisine', in: { firetomato: 2, volcspice: 1, potato: 1 }, t: 160, v: 540, tier: 1, cost: 12000, den: 13 },
+  // ---- secrètes (chaudron ou parchemin trouvé en explorant)
+  { id: 'painarc', n: 'Pain Arc-en-ciel', e: '🌈', in: { pain: 1, prism: 1, strawberry: 1 }, t: 240, v: 1000, zone: 6, hint: 'Un pain qui a capturé toutes les couleurs du ciel… et une touche de fruit rouge.' },
+  { id: 'painvolcan', n: 'Pain Volcanique', e: '🌋', in: { pain: 1, lavapepper: 1, ember: 1 }, t: 240, v: 900, zone: 11, hint: 'Un pain cuit au cœur de la montagne de feu.' },
+  { id: 'croissantgele', n: 'Croissant Gelé', e: '🥶', in: { croissantdore: 1, snowflake: 1, icefruit: 1 }, t: 240, v: 1050, zone: 10, hint: 'Un croissant doré qui aurait dormi dans les neiges éternelles.' },
+  { id: 'biscuitelec', n: 'Biscuit Électrique', e: '⚡', in: { biscuits: 1, thunderberry: 1, peaksalt: 1 }, t: 200, v: 800, zone: 7, hint: 'Ça crépite sous la dent, comme l\'orage sur les cimes.' },
+  { id: 'tartelune', n: 'Tarte de la Pleine Lune', e: '🌕', in: { tartebaies: 1, moonflower: 1, milk: 1 }, t: 260, v: 1100, zone: 9, hint: 'Une tarte aux baies qui brille quand la lune se lève dans la grotte.' },
+  { id: 'painfantome', n: 'Pain Fantôme', e: '👻', in: { pain: 1, ghostmist: 1, swampherb: 1 }, t: 220, v: 850, zone: 8, hint: 'Un pain si léger qu\'il flotte au-dessus du marais.' },
+  { id: 'soupesorciere', n: 'Soupe de la Sorcière', e: '🧪', in: { oddroot: 1, marshflower: 1, blackberry: 1 }, t: 200, v: 780, zone: 3, hint: 'Une racine bizarre, une fleur des eaux dormantes et une baie couleur nuit…' },
+  { id: 'chocoardent', n: 'Chocolat Ardent', e: '☄️', in: { chocobar: 1, volcspice: 1, lavapepper: 1 }, t: 220, v: 950, zone: 4, hint: 'Du chocolat qui a traversé le feu deux fois : une épice et un piment.' },
+  { id: 'festin', n: 'Banquet du Roi Loup', e: '🐺', in: { burger: 1, pizza: 1, royalgrape: 1, truffle: 1 }, t: 400, v: 2400, zone: 5, hint: 'Le banquet préféré du roi : burger, pizza, et le meilleur du château (raisin et truffe).' },
+  // ---- légendaires multi-régions
+  { id: 'gateauroi', n: 'Gâteau du Roi Loup', e: '🎂', tier: 3, b: 'atelier', den: 9, in: { gateau: 1, goldwheat: 1, royalgrape: 2, sugarcrystal: 1, honey: 2 }, t: 600, v: 3500 },
+  { id: 'pizzacosmique', n: 'Pizza Cosmique', e: '🪐', tier: 3, b: 'atelier', den: 13, in: { pizza: 1, firetomato: 2, glowspore: 1, seaspice: 1, prism: 1 }, t: 900, v: 6000 },
+  { id: 'ambroisie', n: 'Ambroisie Éternelle', e: '🍶', tier: 3, b: 'atelier', den: 13, in: { honey: 3, frostflower: 1, edelweiss: 2, marshflower: 1, phoenix: 1 }, t: 1200, v: 9000 },
+  { id: 'painanciens', n: 'Pain des Anciens', e: '🗿', tier: 3, b: 'atelier', den: 13, in: { wheat: 3, barley: 3, rye: 3, oddroot: 1, truffle: 1, prism: 1 }, t: 1200, v: 8500 },
+  { id: 'festin12', n: 'Festin des 12 Royaumes', e: '👑', tier: 3, b: 'atelier', den: 13, in: { festin: 1, sorbet: 1, risotto: 1, fondue: 1, tartecitrouille: 1, phoenix: 1 }, t: 1800, v: 25000 },
 ];
 RECIPES.forEach(r => { if (r.hint) { r.tier = 2; r.b = 'atelier'; } });
 const RMAP = Object.fromEntries(RECIPES.map(r => [r.id, r]));
-// recettes utilisées comme ingrédients des secrets : le restaurant en garde toujours 2
-const SECRET_ING = new Set(RECIPES.filter(r => r.tier === 2).flatMap(r => Object.keys(r.in)).filter(k => RMAP[k] || RECIPES.some(x => x.id === k)));
+// recettes utilisées comme ingrédients des secrets et légendaires : le restaurant en garde toujours 2
+const SECRET_ING = new Set(RECIPES.filter(r => r.tier >= 2).flatMap(r => Object.keys(r.in)).filter(k => RMAP[k]));
+const TIER_N = ['Recette commune', 'Recette rare', 'Recette secrète', 'Recette légendaire'];
 const info = k => ING[k] || RMAP[k] || ITEMS[k] || { n: k, e: '❔', v: 0, r: 0 };
 const HELPERS = [
   { id: 'hen', n: 'Poules pondeuses', e: '🐔', d: 'Pondent des œufs', max: 5, c: 300, den: 1, prod: 'egg', int: 90 },
@@ -305,12 +388,13 @@ const DEFAULT = () => ({
   upg: { speed: 0, bag: 0, magnet: 0, stealth: 0, stamina: 0, haggle: 0 },
   bag: [], disc: {}, powers: { dash: true, lure: false, flair: false, shadow: false },
   costumes: { none: true }, costume: 'none', ach: {}, zoneSets: {},
-  stats: { pick: 0, pickRare: 0, legend: 0, deal: 0, escape: 0, caught: 0, wood: 0, stone: 0, dash: 0, lure: 0, coinsEarned: 0, quests: 0, deposits: 0, depositValue: 0, harvest: 0, water: 0, craft: 0, secret: 0, restoSold: 0, chest: 0, legres: 0, experiment: 0 },
+  stats: { pick: 0, pickRare: 0, legend: 0, deal: 0, escape: 0, caught: 0, wood: 0, stone: 0, dash: 0, lure: 0, coinsEarned: 0, quests: 0, deposits: 0, depositValue: 0, regionHarvest: 0, legendCraft: 0, harvest: 0, water: 0, craft: 0, secret: 0, restoSold: 0, chest: 0, legres: 0, experiment: 0 },
   daily: { last: 0, streak: 0, claimed: 0 }, quests: { day: 0, list: [], bonus: false },
   tut: 0, lastSeen: Date.now(), sound: true, music: true, px: 300, py: 1500, playTime: 0,
   inv: {}, keep: {}, water: 6, plotsOwned: 4, plots: [], works: {}, recipesKnown: {}, book: {}, tried: [], seen: {},
   helpers: {}, hacc: {}, fupg: { can: 0, grow: 0, yield: 0 }, skin: 'grey', skins: { grey: true }, bookRew: {},
   week: { n: 0, pts: 0, got: [] }, ftut: 0, title: '', restoAcc: 0, lbSent: 0,
+  homeSel: 'wheat', fields: {}, cropH: {}, cropSets: {}, revealed: {},
 });
 let S = DEFAULT();
 function load() {
@@ -323,6 +407,13 @@ function load() {
     }
   } catch (e) { S = DEFAULT(); }
   while (S.plots.length < PLOT_N) S.plots.push({ s: -1, w: false, p: 0 });
+  S.plots.forEach(p => { if (!p.c) p.c = 'wheat'; });
+  for (const f of FIELDS) {
+    const st = S.fields[f.zi] || (S.fields[f.zi] = { own: FIELD_FREE, sel: CROPS.find(c => c.zi === f.zi).id, plots: [] });
+    while (st.plots.length < FIELD_N) st.plots.push({ s: -1, w: false, p: 0, c: st.sel });
+  }
+  // une recette secrète découverte autrefois et devenue légendaire reste acquise
+  if (!S.stats.legendCraft) S.stats.legendCraft = 0;
   for (const k in S.works) if (!S.works[k].jobs) S.works[k].jobs = [];
   if (S.week.n !== weekNum()) S.week = { n: weekNum(), pts: 0, got: [] };
 }
@@ -456,7 +547,7 @@ function rectFree(x, y, w, h, pad) {
     else if (y < r.y2 && y + h > r.y1 && x < r.x1 + 42 + pad && x + w > r.x1 - 42 - pad) return false;
   }
   if (x < DEN.x + DEN.w + 140 && x + w > DEN.x - 80 && y < DEN.y + DEN.h + 200 && y + h > DEN.y - 100) return false;
-  for (const r of [FARM, WORKS]) if (x < r.x + r.w + pad + 40 && x + w + pad + 40 > r.x && y < r.y + r.h + pad + 50 && y + h + pad > r.y - 60) return false;
+  for (const r of [FARM, WORKS, ...FIELDS.map(f => f.rect)]) if (x < r.x + r.w + pad + 40 && x + w + pad + 40 > r.x && y < r.y + r.h + pad + 50 && y + h + pad > r.y - 60) return false;
   return true;
 }
 const HOUSE_WALLS = ['#f4e1c1', '#f7d6a0', '#e9c9a8', '#fbe7d0', '#e8d9c4'];
@@ -468,6 +559,7 @@ function genWorld() {
   rects.push(DEN);
   BUILDINGS.forEach((b, i) => rects.push(Object.assign({ kind: 'works', id: b.id, zone: 0 }, workRect(i))));
   rects.push(WELL);
+  FIELDS.forEach(f => rects.push(Object.assign({ field: f.zi, zone: f.zi }, f.well)));
   rects.push({ x: WATER.x, y: WATER.y, w: WATER.w, h: WATER.h, kind: 'water' });
   ZONES.forEach((z, zi) => {
     const r = mulberry32(1000 + zi * 77);
@@ -611,7 +703,7 @@ const bagCap = () => 8 + 2 * (S.den - 1) + 3 * S.upg.bag;
 const speed = () => 175 * (1 + .06 * S.upg.speed + (cos().speed || 0));
 const magnetR = () => 34 + 12 * S.upg.magnet;
 const stealth = () => Math.min(.75, .06 * S.upg.stealth + (cos().stealth || 0));
-const valMul = () => (1 + .08 * S.upg.haggle + (cos().val || 0)) * (1 + (EV.coin || 0));
+const valMul = () => (1 + .08 * S.upg.haggle + (cos().val || 0)) * (1 + (EV.coin || 0)) * (1 + (denBoost() - 1) * .5);
 const luck = () => (cos().luck || 0) + (S.lvl - 1) * .012;
 const denIncome = () => Math.round(1.5 * Math.pow(S.den, 1.45) * 10) / 10;
 const xpNeed = l => Math.round(40 * Math.pow(1.32, l - 1));
@@ -639,8 +731,10 @@ function spawnItem(zi, x, y, kind) {
     kind = roll < 7 ? rollItem(zi) : roll < 7 + z.res.wood ? 'wood' : roll < 7 + z.res.wood + z.res.stone ? 'stone' : roll < 7 + z.res.wood + z.res.stone + z.res.coin ? 'coin' : pick(z.ings);
     if (ING[kind] && ING[kind].r >= 2 && !WEV.ing && R() < .4) kind = z.ings[0];
     if (z.legend && R() < .006) kind = z.legend;
+    if (R() < .005) { const sec = RECIPES.find(r => r.tier === 2 && r.zone === zi && !S.book[r.id] && !S.revealed[r.id]); if (sec && !G.items.some(o => o.k === 'scroll' && o.rid === sec.id)) { kind = 'scroll'; G.nextRid = sec.id; } }
   }
   const it = { x, y, k: kind, zone: zi, ph: R() * TAU, drop: 0 };
+  if (kind === 'scroll') it.rid = G.nextRid;
   if (kind === 'wood' || kind === 'stone') it.a = 1 + Math.floor(R() * (1 + z.tier * .6)) + (kind === 'wood' && z.style === 'cabin' ? 1 : 0);
   if (kind === 'coin') it.a = 1 + z.tier * 2 + Math.floor(R() * 3);
   G.items.push(it); return it;
@@ -657,7 +751,7 @@ function maintainItems() {
 }
 
 /* ================= Suivi / progression ================= */
-function statVal(k) { return k === 'den' ? S.den : k === 'disc' ? discCount() : k === 'streak' ? S.daily.streak : k === 'lvl' ? S.lvl : k === 'bookpct' ? bookPct() : k === 'helperTypes' ? HELPERS.filter(h => S.helpers[h.id]).length : (S.stats[k] || 0); }
+function statVal(k) { return k === 'den' ? S.den : k === 'disc' ? discCount() : k === 'streak' ? S.daily.streak : k === 'lvl' ? S.lvl : k === 'bookpct' ? bookPct() : k === 'helperTypes' ? HELPERS.filter(h => S.helpers[h.id]).length : k === 'cropTypes' ? Object.keys(S.cropH || {}).length : k === 'secretBook' ? RECIPES.filter(r => r.tier === 2 && S.book[r.id]).length : k === 'legendBook' ? RECIPES.filter(r => r.tier === 3 && S.book[r.id]).length : (S.stats[k] || 0); }
 function track(k, a = 1) {
   S.stats[k] = (S.stats[k] || 0) + a;
   for (const q of S.quests.list) {
@@ -689,6 +783,12 @@ function checkZoneSets() {
 
 /* ================= Actions joueur ================= */
 function pickup(it) {
+  if (it.k === 'scroll') {
+    const r = RMAP[it.rid]; if (!r || S.book[r.id] || S.revealed[r.id]) return true;
+    S.revealed[r.id] = true; sfx('legend'); confetti(it.x, it.y, 60); G.shake = 8;
+    popup(`<div class="big-e">📜</div><h2>Parchemin secret !</h2><p>En explorant ${ZONES[it.zone].n}, le loup a trouvé la recette secrète :</p><h2>${r.e} ${r.n}</h2><p class="sub">${Object.keys(r.in).map(k => info(k).e + ' ' + info(k).n).join(' + ')}</p><p class="sub">Prépare-la dans l'Atelier légendaire pour l'inscrire au Livre.</p>`, [{ label: 'Génial !', cls: 'orange' }]);
+    return true;
+  }
   if (it.k === 'coin') { addCoins(it.a); floatText(it.x, it.y, `+${it.a} 🪙`, '#ffd34a'); sfx('coin'); return true; }
   if (S.bag.length >= bagCap()) return false;
   if (it.k === 'wood' || it.k === 'stone') {
@@ -820,13 +920,12 @@ function sparkle(x, y, c, n) { for (let i = 0; i < n; i++) { const a = R() * TAU
 function floatText(x, y, txt, c = '#fff', size = 1) { G.floats.push({ x, y: y - 20, txt, c, t: 0, size }); }
 
 /* ================= Ferme & économie ================= */
-const growTime = () => 45 / (1 + .1 * S.fupg.grow) / (WEV.grow || 1);
 const canCap = () => 6 + 3 * S.fupg.can;
 const plotCost = n => Math.round(120 * Math.pow(1.45, n - 4));
 const fupgCost = (u, l) => Math.round(u.base * Math.pow(1.7, l));
 const helperCost = (h, n) => Math.round(h.c * Math.pow(2.1, n));
 const workLvl = id => (S.works[id] && S.works[id].lvl) || 0;
-const workSpeed = id => (1 + .2 * (workLvl(id) - 1)) * (WEV.craft || 1);
+const workSpeed = id => (1 + .2 * (workLvl(id) - 1)) * (WEV.craft || 1) * denBoost();
 const workQueue = id => 2 + workLvl(id);
 const workUpCost = (b, l) => ({ c: Math.round(b.c * .8 * Math.pow(1.9, l)), w: Math.round(b.w * .6 * Math.pow(1.6, l)), s: Math.round(b.s * .6 * Math.pow(1.6, l)) });
 const restoInterval = () => 24 / (1 + .3 * (workLvl('restaurant') - 1));
@@ -839,24 +938,50 @@ function addInv(k, n) {
 }
 const hasAll = m => Object.entries(m).every(([k, n]) => invQ(k) >= n);
 function weekPts(n) { if (S.week.n !== weekNum()) S.week = { n: weekNum(), pts: 0, got: [] }; S.week.pts += n; }
-function recipeAvail(r) { return r.tier === 0 || (r.tier === 1 && S.recipesKnown[r.id]) || (r.tier === 2 && S.book[r.id]); }
+function recipeAvail(r) { return r.tier === 0 || (r.tier === 1 && S.recipesKnown[r.id]) || (r.tier === 2 && (S.book[r.id] || S.revealed[r.id])) || (r.tier === 3 && (S.den >= r.den || S.book[r.id])); }
 function renown() { return Math.floor(S.stats.coinsEarned / 50 + bookCount() * 400 + S.den * 250 + S.lvl * 40 + (S.stats.craft || 0) * 3 + (S.stats.secret || 0) * 600); }
 
-function plant(i) { const p = S.plots[i]; p.s = 0; p.w = false; p.p = 0; }
-function waterPlot(i, free) {
-  const p = S.plots[i]; if (p.s < 0 || p.s >= 3 || p.w) return false;
+const denBoost = () => 1 + .05 * Math.max(0, S.den - 10) + (S.den >= 12 ? .1 : 0) + (S.den >= 14 ? .1 : 0) + (S.den >= 15 ? .15 : 0);
+const cropOf = p => CMAP[p.c] || CMAP.wheat;
+const cropAvail = c => c.home || unlocked(c.zi);
+const growTime = (c = CMAP.wheat) => c.t / (1 + .1 * S.fupg.grow) / (WEV.grow || 1) / denBoost();
+const fieldPlotCost = (zi, own) => Math.round(300 * Math.pow(1.6, own - FIELD_FREE) * (1 + ZONES[zi].tier * .5));
+function fieldList(all) {
+  const L = [{ id: 'home', zi: 0, name: 'Ferme du Loup', plots: S.plots, own: S.plotsOwned, sel: S.homeSel, rect: FARM, pr: plotRect, well: WELL }];
+  for (const f of FIELDS) {
+    if (!all && !unlocked(f.zi)) continue;
+    const st = S.fields[f.zi];
+    L.push({ id: f.zi, zi: f.zi, name: 'Champ ' + ZONES[f.zi].n.replace(/^(Le|La|Les)\s/, m => ({ 'Le ': 'du ', 'La ': 'de la ', 'Les ': 'des ' })[m]), plots: st.plots, own: st.own, sel: st.sel, rect: f.rect, pr: i => fPlotRect(f, i), well: f.well });
+  }
+  return L;
+}
+const fieldCrops = f => f.id === 'home' ? CROPS.filter(cropAvail) : CROPS.filter(c => c.zi === f.zi);
+function setSel(f, cid) { if (f.id === 'home') S.homeSel = cid; else S.fields[f.id].sel = cid; }
+function plant(f, i, cid) { const p = f.plots[i]; p.c = cid || f.sel || 'wheat'; p.s = 0; p.w = false; p.p = 0; }
+function waterPlot(p, free) {
+  if (p.s < 0 || p.s >= 3 || p.w) return false;
   if (!free) { if (S.water <= 0) return false; S.water--; }
   p.w = true; p.p = 0; track('water'); return true;
 }
-function harvest(i, auto) {
-  const p = S.plots[i]; if (p.s !== 3) return;
-  const y = 2 + Math.floor(R() * 2) + S.fupg.yield + (WEV.yield || 0);
-  addInv('wheat', y); track('harvest'); weekPts(1);
+function harvest(f, i, auto) {
+  const p = f.plots[i]; if (p.s !== 3) return;
+  const c = cropOf(p), native = f.id !== 'home' && c.zi === f.zi;
+  const y = 2 + Math.floor(R() * 2) + S.fupg.yield + (WEV.yield || 0) + (native ? 1 : 0);
+  addInv(c.out, y); track('harvest'); if (f.id !== 'home') track('regionHarvest'); weekPts(1);
+  const first = !S.cropH[c.id]; S.cropH[c.id] = (S.cropH[c.id] || 0) + 1;
+  if (first) { if (!G.offline) toast(`🌱 Nouvelle culture récoltée : ${c.e} ${c.n} !`, 'gold'); checkCropSets(); checkAch(); }
   p.s = -1; p.w = false; p.p = 0;
-  if (R() < .02 + .004 * S.fupg.yield) { addInv('goldwheat', 1); track('legres'); if (!G.offline) { toast('🌟 Blé d\'or ! Une ressource légendaire a poussé dans ta ferme', 'legend'); sfx('legend'); } }
-  if (auto) plant(i);
-  else if (!G.offline) { const r = plotRect(i); floatText(r.x + r.w / 2, r.y, `+${y} 🌾`, '#ffd34a'); sfx('pick'); sparkle(r.x + r.w / 2, r.y + 30, '#ffd34a', 10); }
+  if (R() < .02 + .004 * S.fupg.yield) { addInv('goldwheat', 1); track('legres'); if (!G.offline) { toast('🌟 Blé d\'or ! Une ressource légendaire a poussé dans ton champ', 'legend'); sfx('legend'); } }
+  if (auto) plant(f, i, c.id);
+  else if (!G.offline) { const r = f.pr(i); floatText(r.x + r.w / 2, r.y, `+${y} ${info(c.out).e}${native ? ' (terroir +1)' : ''}`, '#ffd34a'); sfx('pick'); sparkle(r.x + r.w / 2, r.y + 30, '#ffd34a', 10); }
   if (S.ftut === 2) S.ftut = 3;
+}
+function checkCropSets() {
+  FIELDS.forEach(f => {
+    if (S.cropSets[f.zi]) return;
+    const cs = CROPS.filter(c => c.zi === f.zi);
+    if (cs.every(c => S.cropH[c.id])) { S.cropSets[f.zi] = true; S.bones += 3; addCoins(150 * (ZONES[f.zi].tier + 1)); if (!G.offline) { toast(`🌿 Herbier « ${ZONES[f.zi].n} » complet ! +3 🦴`, 'legend'); sfx('legend'); } }
+  });
 }
 function enqueue(rid, silent) {
   const r = RMAP[rid], w = S.works[r.b];
@@ -868,7 +993,7 @@ function enqueue(rid, silent) {
 }
 function finishCraft(rid) {
   const r = RMAP[rid];
-  addInv(rid, 1); track('craft'); weekPts(r.tier === 2 ? 5 : 2);
+  addInv(rid, 1); track('craft'); weekPts(r.tier === 3 ? 30 : r.tier === 2 ? 5 : 2); if (r.tier === 3) track('legendCraft');
   const first = !S.book[rid];
   S.book[rid] = (S.book[rid] || 0) + 1;
   if (first) { checkAch(); if (!G.offline) { toast(`📕 Nouvelle recette dans le Livre : ${r.e} ${r.n} !`, 'legend'); sfx('legend'); } }
@@ -880,7 +1005,7 @@ function restoSell() {
   for (const k in S.inv) { const r = RMAP[k]; if (!r || S.keep[k] || k === 'farine' || S.inv[k] <= (SECRET_ING.has(k) ? 2 : 0)) continue; if (!best || r.v > RMAP[best].v) best = k; }
   if (!best) return;
   addInv(best, -1);
-  const c = Math.round(RMAP[best].v * 1.6 * (WEV.resto || 1) * (1 + (cos().val || 0)));
+  const c = Math.round(RMAP[best].v * 1.6 * (WEV.resto || 1) * (1 + (cos().val || 0)) * denBoost());
   if (G.offline) G.offSum.coins = (G.offSum.coins || 0) + c;
   addCoins(c); track('restoSold'); weekPts(1);
   if (!G.offline) { const b = workRect(4); floatText(b.x + b.w / 2, b.y - 30, `${RMAP[best].e} +${fmt(c)} 🪙`, '#ffd34a'); }
@@ -888,21 +1013,21 @@ function restoSell() {
 }
 function helperAct(h) {
   if (h.prod) { addInv(h.prod, 1); return; }
-  if (h.id === 'frog') { for (let i = 0; i < S.plotsOwned; i++) if (waterPlot(i, true)) return; }
+  if (h.id === 'frog') { for (const f of fieldList()) for (let i = 0; i < f.own; i++) if (waterPlot(f.plots[i], true)) return; }
   if (h.id === 'hedgehog') {
-    for (let i = 0; i < S.plotsOwned; i++) if (S.plots[i].s === 3) { harvest(i, true); return; }
-    for (let i = 0; i < S.plotsOwned; i++) if (S.plots[i].s === -1) { plant(i); return; }
+    const FL = fieldList();
+    for (const f of FL) for (let i = 0; i < f.own; i++) if (f.plots[i].s === 3) { harvest(f, i, true); return; }
+    for (const f of FL) for (let i = 0; i < f.own; i++) if (f.plots[i].s === -1) { plant(f, i); return; }
   }
   if (h.id === 'squirrel' && S.works.moulin && invQ('wheat') >= 6) enqueue('farine', true);
   if (h.id === 'owl') {
     const pool = []; ZONES.forEach((z, i) => { if (unlocked(i) && z.ings) z.ings.forEach(k => pool.push(k)); });
-    FOOD_ING.forEach(k => pool.push(k));
+    FOOD_ING.forEach(k => pool.push(k)); CROPS.filter(cropAvail).forEach(c => pool.push(c.out));
     addInv(pick(pool), 1);
   }
 }
 function tickEconomy(dt) {
-  const gt = growTime();
-  for (let i = 0; i < S.plotsOwned; i++) { const p = S.plots[i]; if (p.s >= 0 && p.s < 3 && p.w) { p.p += dt; if (p.p >= gt) { p.s++; p.w = false; p.p = 0; } } }
+  for (const f of fieldList()) for (let i = 0; i < f.own; i++) { const p = f.plots[i]; if (p.s >= 0 && p.s < 3 && p.w) { p.p += dt; if (p.p >= growTime(cropOf(p))) { p.s++; p.w = false; p.p = 0; } } }
   for (const h of HELPERS) {
     const n = S.helpers[h.id] || 0; if (!n) continue;
     const iv = h.int / n; S.hacc[h.id] = (S.hacc[h.id] || 0) + dt;
@@ -930,31 +1055,47 @@ function simulateOffline() {
     [{ label: 'Super !', cls: 'orange' }]);
 }
 function farmUpdate(dt) {
-  // puits
-  if (dist(P.x, P.y, WELL.x + WELL.w / 2, WELL.y + WELL.h + 12) < 62 && S.water < canCap()) {
+  const FL = fieldList();
+  // puits (un par champ)
+  if (S.water < canCap() && FL.some(f => dist(P.x, P.y, f.well.x + f.well.w / 2, f.well.y + f.well.h + 12) < 62)) {
     G.wellAcc = (G.wellAcc || 0) + dt;
     if (G.wellAcc > .18) { G.wellAcc = 0; S.water++; tone(500 + S.water * 40, .07, 'sine', .05); if (S.water === canCap()) floatText(P.x, P.y - 60, '💧 Arrosoir plein !', '#6bd4ff'); }
   }
   G.farmCD = (G.farmCD || 0) - dt;
   if (G.farmCD <= 0) {
-    for (let i = 0; i < S.plotsOwned; i++) {
-      const r = plotRect(i); if (!inRect(P.x, P.y, r, 4)) continue;
-      const p = S.plots[i];
-      if (p.s === -1) { plant(i); sfx('pick'); floatText(r.x + r.w / 2, r.y, '🌱 Planté !', '#8fe36a'); G.farmCD = .2; if (S.ftut === 0) S.ftut = 1; }
-      else if (p.s === 3) { harvest(i); G.farmCD = .2; }
-      else if (!p.w) {
-        if (waterPlot(i)) { tone(900, .12, 'sine', .06); floatText(r.x + r.w / 2, r.y, '💧', '#6bd4ff'); G.farmCD = .2; if (S.ftut === 1) S.ftut = 2; for (let k = 0; k < 6; k++) G.parts.push({ x: r.x + R() * r.w, y: r.y + R() * 20, vx: 0, vy: 60, t: 0, life: .4, c: '#6bd4ff', s: 3 }); }
-        else if (G.time - (G.lastWaterHint || -9) > 3) { G.lastWaterHint = G.time; floatText(P.x, P.y - 60, 'Arrosoir vide ! Va au puits 💧', '#6bd4ff'); sfx('no'); }
+    outer: for (const f of FL) {
+      if (!inRect(P.x, P.y, f.rect, 10)) continue;
+      for (let i = 0; i < f.own; i++) {
+        const r = f.pr(i); if (!inRect(P.x, P.y, r, 4)) continue;
+        const p = f.plots[i];
+        if (p.s === -1) { plant(f, i); sfx('pick'); floatText(r.x + r.w / 2, r.y, `${cropOf(p).e} Planté !`, '#8fe36a'); G.farmCD = .2; if (S.ftut === 0) S.ftut = 1; }
+        else if (p.s === 3) { harvest(f, i); G.farmCD = .2; }
+        else if (!p.w) {
+          if (waterPlot(p)) { tone(900, .12, 'sine', .06); floatText(r.x + r.w / 2, r.y, '💧', '#6bd4ff'); G.farmCD = .2; if (S.ftut === 1) S.ftut = 2; for (let k = 0; k < 6; k++) G.parts.push({ x: r.x + R() * r.w, y: r.y + R() * 20, vx: 0, vy: 60, t: 0, life: .4, c: '#6bd4ff', s: 3 }); }
+          else if (G.time - (G.lastWaterHint || -9) > 3) { G.lastWaterHint = G.time; floatText(P.x, P.y - 60, 'Arrosoir vide ! Va au puits 💧', '#6bd4ff'); sfx('no'); }
+        }
+        break outer;
       }
-      break;
     }
   }
-  // atelier / chaudron à proximité
-  let ctxT = null;
+  // bouton contextuel : atelier, ou choix de semence près du panneau d'un champ
+  let ctxT = null, seedF = null;
   BUILDINGS.forEach((b, i) => { const r = workRect(i); if (dist(P.x, P.y, r.x + r.w / 2, r.y + r.h + 22) < 52) ctxT = b; });
+  if (!ctxT) for (const f of FL) { const sx = f.id === 'home' ? f.rect.x + 300 : f.rect.x + f.rect.w / 2; if (dist(P.x, P.y, sx, f.rect.y + 14) < 70) seedF = f; }
   const btn = $('#ctx-btn');
-  if (ctxT) { const txt = S.works[ctxT.id] ? `${ctxT.e} Entrer : ${ctxT.n}` : `🔨 ${ctxT.n} : construire`; if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.id = ctxT.id; btn.classList.remove('hidden'); }
+  if (ctxT) { const txt = S.works[ctxT.id] ? `${ctxT.e} Entrer : ${ctxT.n}` : `🔨 ${ctxT.n} : construire`; if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.id = ctxT.id; btn.dataset.kind = 'work'; btn.classList.remove('hidden'); }
+  else if (seedF) { const c = CMAP[seedF.sel] || CMAP.wheat, txt = `🌱 Semence : ${c.e} ${c.n} ▸ changer`; if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.id = seedF.id; btn.dataset.kind = 'seed'; btn.classList.remove('hidden'); }
   else btn.classList.add('hidden');
+}
+function ctxAction() {
+  const btn = $('#ctx-btn'); audio();
+  if (btn.dataset.kind === 'seed') {
+    const f = fieldList().find(x => String(x.id) === btn.dataset.id); if (!f) return;
+    const cs = fieldCrops(f), i = cs.findIndex(c => c.id === f.sel), nx = cs[(i + 1) % cs.length];
+    setSel(f, nx.id); sfx('click'); floatText(P.x, P.y - 60, `🌱 ${nx.e} ${nx.n}`, '#8fe36a'); btn.textContent = '';
+    return;
+  }
+  openWorks(btn.dataset.id);
 }
 function openWorks(id) { G.focusWork = id; openPanel(id === 'atelier' && S.works.atelier ? 'cauldron' : 'works'); }
 
@@ -972,6 +1113,7 @@ function spawnChest() {
 }
 function chestRewards(type) {
   const pool = [...FOOD_ING]; ZONES.forEach((z, i) => { if (unlocked(i) && z.ings) z.ings.forEach(k => pool.push(k)); });
+  CROPS.filter(cropAvail).forEach(c => pool.push(c.out));
   const r = { c: 0, b: 0, items: {} };
   const add = (k, n) => r.items[k] = (r.items[k] || 0) + n;
   if (type === 'wood') { r.c = 60 + S.den * 35; for (let i = 0; i < 2; i++) add(pick(pool), 1 + Math.floor(R() * 2)); add('wheat', 5); }
@@ -1038,8 +1180,8 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.code === 'KeyP') openPanel('den');
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
-addEventListener('keydown', e => { if (G.state === 'play' && (e.code === 'Enter' || e.code === 'KeyC') && !$('#ctx-btn').classList.contains('hidden') && $('#modal').classList.contains('hidden')) openWorks($('#ctx-btn').dataset.id); });
-$('#ctx-btn').addEventListener('click', () => { audio(); openWorks($('#ctx-btn').dataset.id); });
+addEventListener('keydown', e => { if (G.state === 'play' && (e.code === 'Enter' || e.code === 'KeyC') && !$('#ctx-btn').classList.contains('hidden') && $('#modal').classList.contains('hidden')) ctxAction(); });
+$('#ctx-btn').addEventListener('click', ctxAction);
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 const joyEl = $('#joy'), joyBase = $('#joy-base'), joyKnob = $('#joy-knob');
 joyEl.addEventListener('pointerdown', e => {
@@ -1186,7 +1328,7 @@ function updateItems(dt) {
     const it = G.items[i];
     if (it.drop > 0) { it.drop = Math.max(0, it.drop - dt * 2); continue; }
     const d = dist(it.x, it.y, P.x, P.y);
-    const canTake = it.k === 'coin' || !full;
+    const canTake = it.k === 'coin' || it.k === 'scroll' || !full;
     if (canTake && d < mr && P.stunT <= 0) {
       const pull = 420 * dt * (1.2 - d / mr);
       it.x += (P.x - it.x) / d * Math.min(d, pull); it.y += (P.y - it.y) / d * Math.min(d, pull);
@@ -1504,45 +1646,63 @@ function drawPools(vx0, vy0, vx1, vy1) {
     if (b.pool === 'crystal') { const gl = .4 + Math.sin(G.t * 2 + b.ph) * .2; ell(cx, cy, b.w * .3, b.h * .25, `rgba(255,255,255,${gl})`); }
   }
 }
-function drawWheat(cx, cy, s, t) {
+function drawWheat(cx, cy, s, t, mcol = '#e8b33a') {
   ctx.lineCap = 'round';
   if (s === 0) { ctx.strokeStyle = '#6fbf4a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - 3, cy - 5); ctx.moveTo(cx, cy); ctx.lineTo(cx + 3, cy - 6); ctx.stroke(); return; }
-  const hgt = s === 1 ? 11 : s === 2 ? 18 : 24, col = s === 3 ? '#e8b33a' : s === 2 ? '#8bd65a' : '#6fbf4a';
+  const hgt = s === 1 ? 11 : s === 2 ? 18 : 24, col = s === 3 ? mcol : s === 2 ? '#8bd65a' : '#6fbf4a';
   for (const dx of [-5, 0, 5]) {
     const sw = Math.sin(t * 2 + cx * .1 + dx) * (s === 3 ? 3 : 1.5);
     ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(cx + dx, cy); ctx.quadraticCurveTo(cx + dx, cy - hgt / 2, cx + dx + sw, cy - hgt); ctx.stroke();
-    if (s >= 2) { ctx.fillStyle = s === 3 ? '#f5cf4a' : '#b8e88a'; ctx.strokeStyle = s === 3 ? '#a8761a' : '#4a8a2a'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(cx + dx + sw, cy - hgt - 3, 2.6, 5.5, sw * .08, 0, TAU); ctx.fill(); ctx.stroke(); }
+    if (s >= 2) { ctx.fillStyle = s === 3 ? shade(mcol, .25) : '#b8e88a'; ctx.strokeStyle = s === 3 ? shade(mcol, -.35) : '#4a8a2a'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(cx + dx + sw, cy - hgt - 3, 2.6, 5.5, sw * .08, 0, TAU); ctx.fill(); ctx.stroke(); }
   }
   ctx.lineCap = 'butt';
 }
-function drawFarm(vx0, vy0, vx1, vy1) {
-  if (FARM.x > vx1 || FARM.x + FARM.w < vx0 || FARM.y > vy1 || FARM.y + FARM.h < vy0) return;
-  ctx.fillStyle = 'rgba(140,100,50,.16)'; ctx.beginPath(); ctx.roundRect(FARM.x, FARM.y, FARM.w, FARM.h, 16); ctx.fill();
-  ctx.strokeStyle = '#a8703c'; ctx.lineWidth = 5; ctx.setLineDash([4, 14]); ctx.lineCap = 'round'; ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'butt';
-  ctx.fillStyle = '#e9c08a'; ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(FARM.x + 200, FARM.y - 14, 200, 26, 8); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#5a3315'; ctx.font = '900 14px "Trebuchet MS",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🌾 FERME DU LOUP', FARM.x + 300, FARM.y);
-  const gt = growTime();
-  for (let i = 0; i < PLOT_N; i++) {
-    const r = plotRect(i);
-    if (i >= S.plotsOwned) {
-      if (i === S.plotsOwned) {
-        ctx.strokeStyle = 'rgba(90,50,20,.5)'; ctx.lineWidth = 2.5; ctx.setLineDash([6, 6]); ctx.strokeRect(r.x, r.y, r.w, r.h); ctx.setLineDash([]);
-        ctx.fillStyle = 'rgba(90,50,20,.75)'; ctx.font = '900 11px "Trebuchet MS",sans-serif'; ctx.fillText('＋ Parcelle', r.x + r.w / 2, r.y + r.h / 2 - 7); ctx.fillText(`🪙 ${fmt(plotCost(i))}`, r.x + r.w / 2, r.y + r.h / 2 + 9);
+function drawPlant(cx, cy, s, t, c) {
+  if (c.g === 'grain') return drawWheat(cx, cy, s, t, c.col);
+  if (s === 0) return drawWheat(cx, cy, 0, t);
+  const sz = s === 1 ? 6 : s === 2 ? 9 : 11, sw = Math.sin(t * 2 + cx * .13) * 1.5;
+  ctx.fillStyle = s === 1 ? '#7fd65a' : '#4fae3a'; ctx.strokeStyle = '#2a6a20'; ctx.lineWidth = 1.5;
+  for (const [dx, dy] of [[-sz * .7, 0], [sz * .7, 0], [0, -sz * .6]]) { ctx.beginPath(); ctx.ellipse(cx + dx + sw, cy + dy - sz * .4, sz * .65, sz * .45, dx * .05, 0, TAU); ctx.fill(); ctx.stroke(); }
+  if (s === 2) { ell(cx + sw, cy - sz - 2, 2.5, 2.5, '#ffe9a8'); }
+  if (s === 3) drawEmo(c.e, 15, cx + sw, cy - sz - 4);
+}
+function drawFields(vx0, vy0, vx1, vy1) {
+  for (const f of fieldList(true)) {
+    const R0 = f.rect;
+    if (R0.x > vx1 || R0.x + R0.w < vx0 || R0.y - 30 > vy1 || R0.y + R0.h < vy0) continue;
+    const home = f.id === 'home';
+    ctx.fillStyle = 'rgba(140,100,50,.18)'; ctx.beginPath(); ctx.roundRect(R0.x, R0.y, R0.w, R0.h, 16); ctx.fill();
+    ctx.strokeStyle = '#a8703c'; ctx.lineWidth = 5; ctx.setLineDash([4, 14]); ctx.lineCap = 'round'; ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'butt';
+    const sx = home ? R0.x + 300 : R0.x + R0.w / 2, sel = CMAP[f.sel] || CMAP.wheat;
+    const label = home ? '🌾 FERME DU LOUP' : `${ZONES[f.zi].ico} ${f.name.toUpperCase()}`;
+    ctx.font = '900 13px "Trebuchet MS",sans-serif'; const tw = Math.max(200, ctx.measureText(label).width + 30);
+    ctx.fillStyle = '#e9c08a'; ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(sx - tw / 2, R0.y - 22, tw, 40, 8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#5a3315'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, sx, R0.y - 10);
+    ctx.font = '800 11px "Trebuchet MS",sans-serif'; ctx.fillText(`Semence : ${sel.e} ${sel.n}`, sx, R0.y + 6);
+    const N = home ? PLOT_N : FIELD_N;
+    for (let i = 0; i < N; i++) {
+      const r = f.pr(i);
+      if (i >= f.own) {
+        if (i === f.own) {
+          ctx.strokeStyle = 'rgba(90,50,20,.5)'; ctx.lineWidth = 2.5; ctx.setLineDash([6, 6]); ctx.strokeRect(r.x, r.y, r.w, r.h); ctx.setLineDash([]);
+          ctx.fillStyle = 'rgba(90,50,20,.75)'; ctx.font = '900 11px "Trebuchet MS",sans-serif'; ctx.fillText('＋ Parcelle', r.x + r.w / 2, r.y + r.h / 2 - 7); ctx.fillText(`🪙 ${fmt(home ? plotCost(i) : fieldPlotCost(f.zi, i))}`, r.x + r.w / 2, r.y + r.h / 2 + 9);
+        }
+        continue;
       }
-      continue;
+      const p = f.plots[i], c = cropOf(p);
+      ctx.fillStyle = p.w ? '#6a4224' : '#a8784a'; ctx.strokeStyle = '#4a2a14'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 8); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = p.w ? 'rgba(40,20,10,.45)' : 'rgba(90,50,20,.35)'; ctx.lineWidth = 3;
+      for (let k = 1; k < 3; k++) { ctx.beginPath(); ctx.moveTo(r.x + 6, r.y + k * r.h / 3); ctx.lineTo(r.x + r.w - 6, r.y + k * r.h / 3); ctx.stroke(); }
+      if (p.s >= 0) for (let row = 0; row < 2; row++) for (let col = 0; col < 3; col++) drawPlant(r.x + 14 + col * 22, r.y + 22 + row * 24, p.s, G.t, c);
+      const by = r.y - 10 + Math.sin(G.t * 5 + i) * 3;
+      if (p.s === -1) { ctx.globalAlpha = .6; drawEmo(sel.e, 16, r.x + r.w / 2, r.y + r.h / 2); ctx.globalAlpha = 1; }
+      else if (p.s === 3) { drawEmo('✨', 14, r.x + r.w - 10, by); }
+      else if (!p.w) { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#2b7fc0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(r.x + r.w / 2, by, 11, 0, TAU); ctx.fill(); ctx.stroke(); drawEmo('💧', 13, r.x + r.w / 2, by); }
+      else { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(r.x + 8, r.y + r.h - 9, r.w - 16, 5); ctx.fillStyle = '#6bd4ff'; ctx.fillRect(r.x + 8, r.y + r.h - 9, (r.w - 16) * Math.min(1, p.p / growTime(c)), 5); }
     }
-    const p = S.plots[i];
-    ctx.fillStyle = p.w ? '#6a4224' : '#a8784a'; ctx.strokeStyle = '#4a2a14'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 8); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = p.w ? 'rgba(40,20,10,.45)' : 'rgba(90,50,20,.35)'; ctx.lineWidth = 3;
-    for (let k = 1; k < 3; k++) { ctx.beginPath(); ctx.moveTo(r.x + 6, r.y + k * r.h / 3); ctx.lineTo(r.x + r.w - 6, r.y + k * r.h / 3); ctx.stroke(); }
-    if (p.s >= 0) for (let row = 0; row < 2; row++) for (let col = 0; col < 3; col++) drawWheat(r.x + 14 + col * 22, r.y + 22 + row * 24, p.s, G.t);
-    const by = r.y - 10 + Math.sin(G.t * 5 + i) * 3;
-    if (p.s === -1) { ctx.globalAlpha = .7; drawEmo('🌱', 14, r.x + r.w / 2, r.y + r.h / 2); ctx.globalAlpha = 1; }
-    else if (p.s === 3) { drawEmo('✨', 14, r.x + r.w - 10, by); }
-    else if (!p.w) { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#2b7fc0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(r.x + r.w / 2, by, 11, 0, TAU); ctx.fill(); ctx.stroke(); drawEmo('💧', 13, r.x + r.w / 2, by); }
-    else { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(r.x + 8, r.y + r.h - 9, r.w - 16, 5); ctx.fillStyle = '#6bd4ff'; ctx.fillRect(r.x + 8, r.y + r.h - 9, (r.w - 16) * p.p / gt, 5); }
   }
+  if (FARM.x > vx1 || FARM.x + FARM.w < vx0 || FARM.y > vy1 || FARM.y + FARM.h < vy0) return;
   // animaux assistants
   const ax = FARM.x + 540, ay = FARM.y + 110;
   HELPERS.forEach((h, k) => {
@@ -1729,6 +1889,7 @@ function drawBush(b) {
 }
 function drawItem(it) {
   const bob = Math.sin(G.t * 3 + it.ph) * 3, dy = it.drop * 220;
+  if (it.k === 'scroll') { ctx.globalAlpha = .4 + Math.sin(G.t * 4) * .2; ell(it.x, it.y, 26, 10, '#b05cff'); ctx.globalAlpha = 1; drawEmo('📜', 28, it.x, it.y - 14 + bob); if (R() < .15) G.parts.push({ x: it.x + (R() - .5) * 24, y: it.y - 10, vx: 0, vy: -40, t: 0, life: .8, c: '#d9b8ff', s: 3 }); return; }
   if (it.k === 'coin' || it.k === 'wood' || it.k === 'stone') {
     ell(it.x, it.y + 2, 10, 4, 'rgba(0,0,0,.22)');
     drawEmo(RES[it.k].e, it.k === 'coin' ? 20 : 24, it.x, it.y - 12 + bob - dy);
@@ -1842,7 +2003,7 @@ function drawGround(vx0, vy0, vx1, vy1) {
     else { ctx.strokeStyle = '#3f8a35'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - 5, d.y - 10); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + 1, d.y - 12); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + 6, d.y - 9); ctx.stroke(); }
   }
   drawPools(vx0, vy0, vx1, vy1);
-  drawFarm(vx0, vy0, vx1, vy1);
+  drawFields(vx0, vy0, vx1, vy1);
   // zone de dépôt
   const pulse = Math.sin(G.t * 3) * 6;
   ctx.fillStyle = 'rgba(255,215,90,.22)'; ctx.beginPath(); ctx.arc(DEPOSIT.x, DEPOSIT.y, DEPOSIT.r + pulse * .3, 0, TAU); ctx.fill();
@@ -1955,6 +2116,7 @@ function drawMinimap() {
   ZONES.forEach((z, i) => { mctx.fillStyle = unlocked(i) ? z.g : '#3b3550'; mctx.fillRect(z.x * k, z.y * k, z.w * k, z.h * k); });
   mctx.fillStyle = '#2b7fc0'; mctx.fillRect(WATER.x * k, WATER.y * k, WATER.w * k, WATER.h * k);
   mctx.strokeStyle = '#e6cf9c'; mctx.lineWidth = 2.5; mctx.beginPath(); for (const r of ROADS) { mctx.moveTo(r.x1 * k, r.y1 * k); mctx.lineTo(r.x2 * k, r.y2 * k); } mctx.stroke();
+  mctx.fillStyle = '#8a5a2b'; for (const f of fieldList()) mctx.fillRect(f.rect.x * k, f.rect.y * k, f.rect.w * k, f.rect.h * k);
   mctx.fillStyle = 'rgba(80,50,30,.55)'; for (const b of rects) if (b.kind !== 'water') mctx.fillRect(b.x * k, b.y * k, Math.max(2, b.w * k), Math.max(2, b.h * k));
   mctx.strokeStyle = 'rgba(0,0,0,.3)'; mctx.lineWidth = 1; ZONES.forEach(z => mctx.strokeRect(z.x * k, z.y * k, z.w * k, z.h * k));
   if (P.flairT > 0) for (const it of G.items) { const d = ITEMS[it.k] || ING[it.k]; if (d && d.r >= 2) { mctx.fillStyle = RARITY[d.r].c; mctx.beginPath(); mctx.arc(it.x * k, it.y * k, d.r === 3 ? 3.5 : 2.5, 0, TAU); mctx.fill(); } }
@@ -2024,11 +2186,13 @@ function renderPanel() {
     const cost = denCost(S.den), next = ZONES.find(z => z.lvl === S.den + 1);
     const can = S.coins >= cost.c && S.wood >= cost.w && S.stone >= cost.s;
     h += `<div class="box den-head"><div class="den-ico">🏠</div><div style="flex:1"><h2>Tanière niveau ${S.den}/${DEN_MAX}</h2><div class="stars">${'★'.repeat(S.den)}${'☆'.repeat(DEN_MAX - S.den)}</div>
-      <p class="sub">Garde-manger : <b>${denIncome()} 🪙/min</b> (même hors ligne, 4 h max) · Sac : <b>${bagCap()} places</b></p></div></div>`;
+      <p class="sub">Garde-manger : <b>${denIncome()} 🪙/min</b> (même hors ligne, 4 h max) · Sac : <b>${bagCap()} places</b>${denBoost() > 1 ? ` · Bonus global : <b>+${Math.round((denBoost() - 1) * 100)} %</b> production et cultures, +${Math.round((denBoost() - 1) * 50)} % valeur` : ''}</p></div></div>`;
     if (S.den < DEN_MAX) {
       const nb = BUILDINGS.filter(b => b.den === S.den + 1).map(b => b.e + ' ' + b.n);
+      const nextBoost = (() => { const o = S.den; S.den++; const v = denBoost(); S.den = o; return v; })();
+      const ncrops = next ? CROPS.filter(c => c.zi === ZONES.indexOf(next)).map(c => c.e).join(' ') : '';
       h += `<h3>Prochain niveau</h3><div class="box"><div class="row">${costChip('🪙', cost.c, S.coins)}${costChip('🪵', cost.w, S.wood)}${cost.s ? costChip('🪨', cost.s, S.stone) : ''}</div>
-        <p class="sub" style="margin:8px 0">+2 places de sac · revenu ${Math.round(1.5 * Math.pow(S.den + 1, 1.45) * 10) / 10} 🪙/min${next ? ` · <b>Débloque ${next.ico} ${next.n}</b>` : ''}${nb.length ? ` · <b>Atelier : ${nb.join(', ')}</b>` : ''} · améliorations jusqu'au niv ${Math.min(10, S.den + 3)}</p>
+        <p class="sub" style="margin:8px 0">+2 places de sac · revenu ${Math.round(1.5 * Math.pow(S.den + 1, 1.45) * 10) / 10} 🪙/min${next ? ` · <b>Débloque ${next.ico} ${next.n}</b>${ncrops ? ' (cultures ' + ncrops + ')' : ''}` : nextBoost > denBoost() ? ` · <b>Bonus global +${Math.round((nextBoost - 1) * 100)} %</b> (vitesse de production, croissance, valeur)` : ''}${nb.length ? ` · <b>Atelier : ${nb.join(', ')}</b>` : ''} · améliorations jusqu'au niv ${Math.min(10, S.den + 3)}</p>
         <button class="btn orange" data-act="den" ${can ? '' : 'disabled'}>⬆️ Agrandir la tanière</button></div>`;
     } else h += `<h3>Niveau maximum atteint 👑</h3>`;
     h += `<h3>Territoires</h3><div class="zones">${ZONES.map((z, i) => `<span class="zchip ${unlocked(i) ? '' : 'lock'}">${unlocked(i) ? z.ico : '🔒'} ${z.n}${unlocked(i) ? '' : ' (niv ' + z.lvl + ')'}</span>`).join('')}</div>`;
@@ -2060,6 +2224,9 @@ function renderPanel() {
       <p class="sub" style="margin-top:8px">Nouvelles quêtes chaque jour à minuit.</p>`;
   }
   if (curPanel === 'collection') {
+    h += `<h2>🌿 Herbier des cultures : ${Object.keys(S.cropH).length}/${CROPS.length}</h2><p class="sub">Récolter toutes les cultures d'un champ régional rapporte 3 🦴 et des pièces.</p><div class="coll" style="margin:8px 0 14px">`;
+    for (const c of CROPS) { const n = S.cropH[c.id]; h += `<div class="citem ${n ? 'r1' : 'unk'}"><div class="c">${n ? 'x' + fmt(n) : ''}</div><div class="e">${c.e}</div><div class="n">${n ? c.n : '???'}</div><div class="n">${ZONES[c.zi].ico}${c.home ? ' 🏡' : ''}</div></div>`; }
+    h += `</div>`;
     h += `<h2>Collection gourmande : ${discCount()}/${ITEM_KEYS.length}</h2><p class="sub">Compléter tous les aliments d'un territoire rapporte 5 🦴 et des pièces.</p>`;
     ZONES.forEach((z, zi) => {
       const got = z.items.filter(k => S.disc[k]).length;
@@ -2136,24 +2303,30 @@ function renderPanel() {
       <p>💡 Une goutte 💧 au-dessus d'une parcelle = elle a soif. Une barre bleue = elle pousse. ✨ = prête à récolter.</p>
       <p>💡 L'arrosoir contient ${canCap()} gouttes. Reste près du <b>puits</b> (à droite de la ferme) pour le remplir.</p>
       <p>💡 Dans l'onglet <b>🌾 Ferme</b> : acheter des parcelles, améliorer l'arrosoir, l'engrais, la faux, et recruter des <b>assistants animaux</b> qui travaillent même quand tu n'es pas là.</p>
-      <p>🌟 Chaque récolte a une petite chance de donner du <b>Blé d'or</b>, une ressource légendaire.</p></div>`;
+      <p>🌟 Chaque récolte a une petite chance de donner du <b>Blé d'or</b>, une ressource légendaire.</p>
+      <p>🗺️ <b>Champs régionaux</b> : chaque territoire (sauf Village et Marché) possède son propre champ avec un puits. On y cultive les cultures de la région, avec un bonus <b>+1 terroir</b> à chaque récolte. Ta ferme du village peut planter toutes les cultures débloquées.</p>
+      <p>🌱 <b>Changer de semence</b> : approche-toi du panneau d'un champ et clique sur « Semence », ou choisis-la dans l'onglet 🌾 Ferme.</p>
+      <table class="gtab"><tr><th>Territoire</th><th>Cultures (durée d'un stade)</th></tr>${[...new Set(CROPS.map(c => c.zi))].map(zi => `<tr class="${unlocked(zi) ? '' : 'lockrow'}"><td>${ZONES[zi].ico} ${ZONES[zi].n}${unlocked(zi) ? '' : ' 🔒' + ZONES[zi].lvl}</td><td>${CROPS.filter(c => c.zi === zi).map(c => `${c.e} ${c.n} <small>${Math.round(growTime(c))} s</small>${S.cropH[c.id] ? ' ✅' : ''}`).join(' · ')}</td></tr>`).join('')}</table></div>`;
     h += `<h3 id="g3">🏭 3. Les ateliers</h3><div class="box gstep">
       <p class="sub">Les ateliers sont alignés <b>au-dessus de la tanière</b>. Approche-toi de leur porte et clique sur le bouton qui apparaît (ou Entrée), ou ouvre l'onglet <b>🏭 Ateliers</b> depuis n'importe où.</p>
       ${BUILDINGS.map(b => `<p>${ck(S.works[b.id])} ${b.e} <b>${b.n}</b> — tanière niv ${b.den} · ${fmt(b.c)} 🪙 ${b.w} 🪵${b.s ? ' ' + b.s + ' 🪨' : ''} · ${{ moulin: 'blé → farine', boulangerie: 'pains, bretzels, croissants', patisserie: 'biscuits, gâteaux, tartes, donuts', cuisine: 'sandwichs, pizzas, burgers', restaurant: 'vend tes recettes tout seul à 160 % de leur prix', atelier: 'chaudron + recettes secrètes' }[b.id]}</p>`).join('')}
       <p>💡 Choisis une recette et clique sur <b>Lancer</b> : les ingrédients sont pris dans le garde-manger, la recette cuit pendant que tu joues (et même hors ligne, 8 h max), puis arrive dans le garde-manger.</p>
       <p>💡 Plusieurs recettes peuvent attendre dans la file. Améliorer un atelier le rend plus rapide et allonge sa file.</p></div>`;
     h += `<h3 id="g4">📕 4. Les recettes</h3><div class="box gstep"><p class="sub">Toutes les recettes sont dans le <b>📕 Livre</b>. Une recette s'y inscrit la première fois que tu la prépares.</p>
-      <table class="gtab"><tr><th>Recette</th><th>Ingrédients</th><th>Atelier</th></tr>${RECIPES.filter(r => r.tier < 2).map(r => `<tr class="${S.book[r.id] ? 'ok' : ''}"><td>${r.e} ${r.n}${r.tier === 1 ? ' <small>⭐ parchemin ' + fmt(r.cost) + ' 🪙</small>' : ''}</td><td>${Object.entries(r.in).map(([k, n]) => `${info(k).e} ${n > 1 ? n + '× ' : ''}${info(k).n}`).join(' + ')}</td><td>${BMAP[r.b].e} ${BMAP[r.b].n}</td></tr>`).join('')}</table>
+      <p class="sub"><b>Chaîne de production</b> : récolte ➜ atelier ➜ produit transformé ➜ vente, restaurant ou nouvelle recette. Ex. : 🌾 Blé ➜ 🥣 Farine ➜ 🍞 Pain ➜ 🥪 Sandwich · 🌽 Maïs ➜ 🍿 Pop-corn · 🫘 Cacao ➜ 🍫 Chocolat ➜ ☕ Chocolat chaud · 🫐 Baies ➜ 🥫 Confiture.</p>
+      <table class="gtab"><tr><th>Recette</th><th>Ingrédients</th><th>Atelier</th></tr>${RECIPES.filter(r => r.tier < 2).map(r => `<tr class="${S.book[r.id] ? 'ok' : ''}"><td>${r.e} ${r.n}${r.tier === 1 ? ' <small>⭐ rare · parchemin ' + fmt(r.cost) + ' 🪙 · tanière ' + r.den + '</small>' : ''}</td><td>${Object.entries(r.in).map(([k, n]) => `${info(k).e} ${n > 1 ? n + '× ' : ''}${info(k).n}`).join(' + ')}</td><td>${BMAP[r.b].e} ${BMAP[r.b].n}</td></tr>`).join('')}</table>
       <p>⭐ <b>Recettes avancées</b> : achète leur parchemin dans le Livre (bouton « 📜 Parchemin »), puis prépare-les dans leur atelier.</p>
       <p>🔮 <b>Recettes secrètes</b> (8) : elles sont cachées. Dans l'onglet <b>🧪 Chaudron</b> (Atelier légendaire), mets 2 à 4 ingrédients ou recettes et clique sur « Mélanger ». Le chaudron te dit si tu chauffes 🔥 ou si c'est froid ❄️. Les indices du Livre apparaissent quand tu as trouvé un ingrédient rare lié à la recette.</p>
+      <p>👑 <b>Recettes légendaires</b> (5) : elles demandent des ingrédients de plusieurs régions et se préparent à l'Atelier légendaire : ${RECIPES.filter(r => r.tier === 3).map(r => `${r.e} ${r.n} (tanière ${r.den})`).join(', ')}.</p>
+      <p>📜 Les recettes secrètes peuvent aussi se trouver en <b>explorant</b> : un parchemin violet apparaît parfois dans la région liée à la recette.</p>
       <p>🏆 Livre à 25 / 50 / 75 / 100 % = récompenses exclusives (skins, Toque d'or, titre de Grand Chef du Royaume).</p></div>`;
     const fromWorld = { egg: 'Village, Ferme, poules 🐔', honey: 'Ferme, Forêt, ruche 🐝', milk: 'Marché, Ferme, vache 🐮', cheese: 'Village, Marché, chèvre 🐐', strawberry: 'Ferme, Forêt, Collines', cherries: 'Village, Forêt, Château', corn: 'Ferme, Collines', steak: 'Marché, Ferme, Château, Volcan', mushroom: 'Forêt, Montagne, Marais, Grotte' };
     h += `<h3 id="g5">🧺 5. Où trouver les ingrédients</h3><div class="box gstep">
       <p class="sub">Ramasse-les dans le monde puis rapporte-les au <b>dépôt</b> : ils vont au garde-manger. ${S.works.moulin ? '' : '<b>Construis d\'abord le Moulin</b> : avant lui, œufs, miel, lait… sont vendus au dépôt.'}</p>
       <table class="gtab"><tr><th>Ingrédient</th><th>Où ?</th></tr>
       <tr><td>🌾 Blé</td><td>Ta ferme</td></tr>
-      ${Object.entries(fromWorld).map(([k, w]) => `<tr><td>${info(k).e} ${info(k).n}</td><td>${w}</td></tr>`).join('')}
-      ${Object.keys(ING).filter(k => k !== 'wheat').map(k => { const zs = ZONES.filter(z => (z.ings && z.ings.includes(k)) || z.legend === k).map(z => z.n); if (k === 'goldwheat') zs.push('récoltes de ta ferme'); if (LEG_RES.includes(k)) zs.push('coffres d\'argent et d\'or'); return `<tr class="${S.seen[k] ? 'ok' : ''}"><td>${ING[k].e} ${ING[k].n}${ING[k].leg ? ' <small>légendaire</small>' : ''}</td><td>${zs.join(', ')}</td></tr>`; }).join('')}
+      ${Object.entries(fromWorld).map(([k, w]) => `<tr><td>${info(k).e} ${info(k).n}</td><td>${w}${CROPS.filter(c => c.out === k).map(c => ', 🌱 champ ' + ZONES[c.zi].n).join('')}</td></tr>`).join('')}
+      ${Object.keys(ING).filter(k => k !== 'wheat').map(k => { const zs = ZONES.filter(z => (z.ings && z.ings.includes(k)) || z.legend === k).map(z => z.n); if (k === 'goldwheat') zs.push('récoltes de ta ferme'); CROPS.filter(c => c.out === k).forEach(c => zs.push('🌱 champ ' + ZONES[c.zi].n)); if (LEG_RES.includes(k)) zs.push('coffres d\'argent et d\'or'); return `<tr class="${S.seen[k] ? 'ok' : ''}"><td>${ING[k].e} ${ING[k].n}${ING[k].leg ? ' <small>légendaire</small>' : ''}</td><td>${zs.join(', ')}</td></tr>`; }).join('')}
       </table><p>💡 Le <b>Hibou explorateur</b> rapporte tout seul des ingrédients des territoires débloqués, et les <b>coffres rares</b> 🧰 en contiennent beaucoup.</p></div>`;
     h += `<h3 id="g6">🗺️ 6. Les territoires</h3><div class="box gstep"><p class="sub">Les territoires verrouillés sont couverts de brume. Agrandis la tanière pour les ouvrir.</p>
       ${ZONES.map((z, i) => `<p>${unlocked(i) ? '✅' : '🔒'} ${z.ico} <b>${z.n}</b> — tanière niv ${z.lvl}</p>`).join('')}</div>`;
@@ -2170,13 +2343,21 @@ function renderPanel() {
       <p>🥇 Ta <b>renommée de chef</b> grandit avec tout ce que tu fais : regarde ton rang dans l'onglet Classement.</p></div>`;
   }
   if (curPanel === 'farm') {
-    const counts = [0, 0, 0, 0, 0]; for (let i = 0; i < S.plotsOwned; i++) { const p = S.plots[i]; counts[p.s + 1]++; }
-    const thirsty = S.plots.slice(0, S.plotsOwned).filter(p => p.s >= 0 && p.s < 3 && !p.w).length;
-    h += `<div class="box den-head"><div class="den-ico">🌾</div><div style="flex:1"><h2>Ferme du Loup</h2>
-      <p class="sub">${S.plotsOwned} parcelles · 💧 ${S.water}/${canCap()} · 🌾 ${fmt(invQ('wheat'))} blé · ${thirsty} parcelle${thirsty > 1 ? 's' : ''} assoiffée${thirsty > 1 ? 's' : ''} · ${counts[4]} prête${counts[4] > 1 ? 's' : ''} à récolter</p>
-      <p class="sub">Chaque stade de croissance dure <b>${Math.round(growTime())} s</b> après arrosage. 3 arrosages = blé mûr.</p></div></div>
-      <div class="row" style="margin-top:10px">${S.plotsOwned < PLOT_N ? `<button class="btn orange small" data-act="buyplot" ${S.coins >= plotCost(S.plotsOwned) ? '' : 'disabled'}>＋ Parcelle (🪙 ${fmt(plotCost(S.plotsOwned))})</button>` : '<span class="cost">Ferme complète ✅</span>'}
-      <button class="btn purple small" data-act="rain" ${thirsty && G.time - (G.lastRainAd || -999) > 300 ? '' : 'disabled'}>🌧️ Pluie magique ▶ pub</button></div>`;
+    const FLa = fieldList(true);
+    const allP = fieldList().flatMap(f => f.plots.slice(0, f.own));
+    const thirsty = allP.filter(p => p.s >= 0 && p.s < 3 && !p.w).length, ready = allP.filter(p => p.s === 3).length;
+    h += `<div class="box den-head"><div class="den-ico">🌾</div><div style="flex:1"><h2>Ferme & champs</h2>
+      <p class="sub">💧 ${S.water}/${canCap()} · ${thirsty} parcelle${thirsty > 1 ? 's' : ''} assoiffée${thirsty > 1 ? 's' : ''} · ${ready} prête${ready > 1 ? 's' : ''} à récolter · ${Object.keys(S.cropH).length}/${CROPS.length} cultures découvertes</p>
+      <p class="sub">Marche sur une parcelle pour planter la <b>semence choisie</b>, arroser ou récolter. Change de semence ici ou avec le bouton près du panneau du champ. Dans un champ régional, les cultures locales donnent <b>+1 (terroir)</b>.</p></div></div>
+      <div class="row" style="margin-top:10px"><button class="btn purple small" data-act="rain" ${thirsty && G.time - (G.lastRainAd || -999) > 300 ? '' : 'disabled'}>🌧️ Pluie magique sur tous les champs ▶ pub</button></div>`;
+    h += `<h3>Champs</h3>`;
+    for (const f of FLa) {
+      const lock = f.id !== 'home' && !unlocked(f.zi), N = f.id === 'home' ? PLOT_N : FIELD_N;
+      const cs = f.id === 'home' ? CROPS : CROPS.filter(c => c.zi === f.zi);
+      h += `<div class="wcard ${lock ? 'locked' : ''}"><div class="top"><div class="ic">${f.id === 'home' ? '🏡' : ZONES[f.zi].ico}</div><div style="flex:1"><b>${f.name}</b> <span class="lv">${lock ? '🔒 Tanière niv ' + ZONES[f.zi].lvl : f.own + '/' + N + ' parcelles'}</span></div>
+        ${!lock && f.own < N ? (() => { const c2 = f.id === 'home' ? plotCost(f.own) : fieldPlotCost(f.zi, f.own); return `<button class="btn small orange" data-act="buyplot" data-id="${f.id}" ${S.coins >= c2 ? '' : 'disabled'}>＋ Parcelle 🪙 ${fmt(c2)}</button>`; })() : ''}</div>
+        <div class="row">${cs.map(c => { const av = f.id === 'home' ? cropAvail(c) : !lock; return `<button class="seed ${f.sel === c.id ? 'on' : ''}" data-act="seed" data-id="${f.id}:${c.id}" ${av ? '' : 'disabled'} title="${c.n}">${c.e}<small>${av ? c.n : '🔒'}</small><i>${Math.round(growTime(c))} s</i></button>`; }).join('')}</div></div>`;
+    }
     h += `<h3>Outils de la ferme</h3><div class="grid">`;
     for (const u of FARM_UPG) {
       const l = S.fupg[u.id], cst = fupgCost(u, l);
@@ -2219,7 +2400,7 @@ function renderPanel() {
       for (const r of recs) {
         const av = recipeAvail(r);
         if (!av) {
-          h += `<div class="rec off">${r.tier === 2 ? '❓' : r.e}<div style="flex:1"><b>${r.tier === 2 ? '??? Recette secrète' : r.n}</b><br><small>${r.tier === 2 ? 'À découvrir au chaudron' : 'Parchemin à acheter dans le Livre des Recettes 📕'}</small></div></div>`;
+          h += `<div class="rec off">${r.tier === 2 ? '❓' : r.e}<div style="flex:1"><b>${r.tier === 2 ? '??? Recette secrète' : r.n}</b><br><small>${r.tier === 2 ? 'À découvrir au chaudron ou grâce à un parchemin caché' : r.tier === 3 ? '👑 Légendaire · tanière niv ' + r.den : 'Parchemin à acheter dans le Livre des Recettes 📕'}</small></div></div>`;
           continue;
         }
         const ok = hasAll(r.in), full = w.jobs.length >= workQueue(b.id);
@@ -2233,7 +2414,7 @@ function renderPanel() {
     const keys = Object.keys(S.inv).filter(k => S.inv[k] > 0);
     const ings = keys.filter(k => !RMAP[k]).sort((a, b) => info(a).r - info(b).r), prods = keys.filter(k => RMAP[k]);
     h += `<h2>Garde-manger</h2><p class="sub">Les ingrédients rapportés à la tanière, les produits de la ferme et tes recettes. ${S.works.moulin ? '' : 'Construis le Moulin pour garder aussi œufs, miel, lait, fromage… au lieu de les vendre.'}</p>`;
-    const row = (k, prod) => { const d = info(k), val = Math.round(d.v * (prod ? valMul() : 1)); return `<div class="rec">${d.e}<div style="flex:1"><b>${d.n}</b> <span class="cost">×${fmt(S.inv[k])}</span><br><small style="color:${RARITY[d.r || 0].c}">${prod ? (RMAP[k].tier === 2 ? 'Recette secrète' : RMAP[k].tier === 1 ? 'Recette avancée' : 'Recette de base') : RARITY[d.r || 0].n}</small> <small>· ${fmt(val)} 🪙 pièce</small></div>
+    const row = (k, prod) => { const d = info(k), val = Math.round(d.v * (prod ? valMul() : 1)); return `<div class="rec">${d.e}<div style="flex:1"><b>${d.n}</b> <span class="cost">×${fmt(S.inv[k])}</span><br><small style="color:${RARITY[d.r || 0].c}">${prod ? TIER_N[RMAP[k].tier] : RARITY[d.r || 0].n}</small> <small>· ${fmt(val)} 🪙 pièce</small></div>
       ${prod ? `<button class="btn small ${S.keep[k] ? 'red' : ''}" data-act="keep" data-id="${k}" title="Le restaurant ne vendra pas cette recette">${S.keep[k] ? '🔒 Gardé' : '🔓'}</button>` : ''}
       <button class="btn small orange" data-act="sell" data-id="${k}">Vendre 1</button><button class="btn small orange" data-act="sellall" data-id="${k}">Tout</button></div>`; };
     h += `<h3>🍽️ Recettes</h3>${prods.length ? prods.map(k => row(k, true)).join('') : '<p class="sub">Aucune recette en stock.</p>'}`;
@@ -2259,14 +2440,19 @@ function renderPanel() {
     const pct = bookPct();
     h += `<div class="box"><h2>📕 Livre des Recettes du Loup — ${bookCount()}/${RECIPES.length} (${pct} %)</h2><div class="pbar" style="height:16px"><i style="width:${pct}%"></i></div>
       <div class="row" style="margin-top:10px">${BOOK_REW.map(r => `<div class="brew ${S.bookRew[r.p] ? 'got' : ''}"><b>${r.p} %</b><small>${r.t}</small>${S.bookRew[r.p] ? '✅' : `<button class="btn small orange" data-act="bookrew" data-id="${r.p}" ${pct >= r.p ? '' : 'disabled'}>Récupérer</button>`}</div>`).join('')}</div></div>`;
-    for (const [tier, title] of [[0, '🥖 Recettes de base'], [1, '⭐ Recettes avancées'], [2, '🔮 Recettes secrètes']]) {
+    for (const [tier, title] of [[0, '🥖 Recettes communes'], [1, '⭐ Recettes rares'], [2, '🔮 Recettes secrètes'], [3, '👑 Recettes légendaires multi-régions']]) {
       h += `<h3>${title}</h3><div class="book">`;
       for (const r of RECIPES.filter(x => x.tier === tier)) {
         const got = S.book[r.id];
         if (got) { h += `<div class="bentry r${tier + 1}"><div class="e">${r.e}</div><b>${r.n}</b><small>${Object.entries(r.in).map(([k, n]) => `${info(k).e}${n > 1 ? '×' + n : ''}`).join(' + ')} → ${BMAP[r.b].e}</small><small>Préparée ${fmt(got)} fois · ${fmt(r.v)} 🪙</small></div>`; continue; }
+        if (tier === 3) {
+          const zs = [...new Set(Object.keys(r.in).map(k => { const c = CROPS.find(x => x.out === k); return c ? ZONES[c.zi].ico : null; }).filter(Boolean))].join('');
+          h += `<div class="bentry unk leg"><div class="e" style="opacity:.6">${r.e}</div><b>${r.n}</b><small>${Object.entries(r.in).map(([k, n]) => `${info(k).e}${n > 1 ? '×' + n : ''}`).join(' + ')}</small><small>Régions : ${zs || '—'} · ${fmt(r.v)} 🪙</small><small>${S.den >= r.den ? '✨ Prête à préparer dans l\'Atelier légendaire' : '🔒 Tanière niv ' + r.den}</small></div>`; continue;
+        }
+        if (tier === 2 && S.revealed[r.id]) { h += `<div class="bentry unk"><div class="e">${r.e}</div><b>${r.n}</b><small>${Object.entries(r.in).map(([k, n]) => `${info(k).e}${n > 1 ? '×' + n : ''}`).join(' + ')}</small><small>📜 Révélée par un parchemin : prépare-la à l'Atelier légendaire</small></div>`; continue; }
         if (tier === 2) {
           const clue = Object.keys(r.in).some(k => S.seen[k] && (ING[k] && ING[k].r >= 1));
-          h += `<div class="bentry unk"><div class="e">❓</div><b>???</b><small>${clue ? '💡 ' + r.hint : 'Explore de nouveaux territoires pour trouver un indice…'}</small></div>`; continue;
+          h += `<div class="bentry unk"><div class="e">❓</div><b>???</b><small>${clue ? '💡 ' + r.hint : 'Explore de nouveaux territoires pour trouver un indice…'}</small><small>📜 Un parchemin se cache peut-être ${ZONES[r.zone].n.replace(/^(Le|La|Les)\s/, m => ({ 'Le ': 'au ', 'La ': 'à la ', 'Les ': 'aux ' })[m])}</small></div>`; continue;
         }
         const known = tier === 0 || S.recipesKnown[r.id];
         h += `<div class="bentry unk"><div class="e" style="filter:none;opacity:.55">${r.e}</div><b>${r.n}</b><small>${Object.entries(r.in).map(([k, n]) => `${info(k).e}${n > 1 ? '×' + n : ''}`).join(' + ')} → ${BMAP[r.b].e} ${BMAP[r.b].n}</small>
@@ -2299,15 +2485,26 @@ function guideNext() {
   if (!S.works.boulangerie) return { e: '🥖', t: 'Construis la Boulangerie', tab: 'works' };
   if (!S.book.pain) return { e: '🍞', t: 'Prépare ton premier Pain (2 farines)', tab: 'works' };
   if (!S.helpers.hen) return { e: '🐔', t: 'Recrute des poules pour avoir des œufs', d: 'Onglet Ferme → Assistants animaux.', tab: 'farm' };
-  if (S.den < 3) return { e: '🏠', t: 'Agrandis la tanière au niveau 3', d: 'Elle débloque la Pâtisserie et La Ferme.', tab: 'den' };
+  if (S.den < 3) return { e: '🏠', t: 'Agrandis la tanière au niveau 3', d: 'Elle débloque la Pâtisserie, La Ferme et son champ (orge, seigle).', tab: 'den' };
   if (!S.works.patisserie) return { e: '🧁', t: 'Construis la Pâtisserie', tab: 'works' };
-  if (!S.book.gateau && !S.book.biscuits) return { e: '🍪', t: 'Fais des Biscuits (farine + miel) ou un Gâteau (2 farines + 2 œufs)', tab: 'works' };
-  if (!S.recipesKnown.bretzel) return { e: '📜', t: 'Achète ton premier parchemin de recette avancée dans le Livre', tab: 'book' };
-  if (!S.works.cuisine) return { e: '🍳', t: 'Vise la Cuisine (tanière niveau 4)', tab: S.den >= 4 ? 'works' : 'den' };
-  if (!S.works.restaurant) return { e: '🍽️', t: 'Vise le Restaurant (tanière niveau 5) : il vend tes recettes tout seul', tab: S.den >= 5 ? 'works' : 'den' };
-  if (!S.works.atelier) return { e: '🔮', t: 'Construis l\'Atelier légendaire (tanière niveau 6) pour ouvrir le chaudron', tab: S.den >= 6 ? 'works' : 'den' };
-  if ((S.stats.secret || 0) < 8) return { e: '🧪', t: `Découvre les recettes secrètes au chaudron (${S.stats.secret || 0}/8)`, d: 'Explore les nouveaux territoires pour trouver les ingrédients rares, puis lis les indices du Livre.', tab: 'cauldron' };
+  const fl = fieldList().find(f => f.id !== 'home' && !CROPS.some(x => x.zi === f.zi && S.cropH[x.id]));
+  if (fl) return { e: ZONES[fl.zi].ico, t: `Cultive ton ${fl.name} (${CROPS.filter(x => x.zi === fl.zi).map(x => x.e).join(' ')})`, d: 'Chaque territoire a son champ avec un puits. Les cultures locales y donnent +1 (terroir).', tab: 'farm' };
+  const todo = RECIPES.find(r => r.tier === 0 && !S.book[r.id] && S.works[r.b] && hasAll(r.in));
+  if (todo) return { e: todo.e, t: `Prépare ta première recette « ${todo.n} » (${BMAP[todo.b].n})`, d: 'Tu as tous les ingrédients !', tab: 'works' };
+  const nextB = BUILDINGS.find(b => !S.works[b.id]);
+  if (nextB && S.den >= nextB.den) return { e: nextB.e, t: `Construis : ${nextB.n}`, tab: 'works' };
+  const rare = RECIPES.find(r => r.tier === 1 && !S.recipesKnown[r.id] && S.den >= r.den);
+  if (rare) return { e: '📜', t: `Achète le parchemin rare « ${rare.e} ${rare.n} » (${fmt(rare.cost)} 🪙)`, tab: 'book' };
+  const leg = RECIPES.find(r => r.tier === 3 && !S.book[r.id] && S.den >= r.den && S.works.atelier);
+  if (leg) return { e: '👑', t: `Prépare la recette légendaire ${leg.e} ${leg.n}`, d: 'Ingrédients : ' + Object.entries(leg.in).map(([k, n]) => `${info(k).e}×${n}`).join(' '), tab: 'works' };
+  const secN = RECIPES.filter(r => r.tier === 2 && S.book[r.id]).length;
+  if (S.works.atelier && secN < 9 && S.tried.length < 5) return { e: '🧪', t: `Découvre les recettes secrètes (${secN}/9)`, d: 'Mélange au chaudron, lis les indices du Livre, ou trouve les parchemins violets cachés dans les territoires.', tab: 'cauldron' };
+  const nz = ZONES.find((z, i) => !unlocked(i));
+  if (nz) return { e: nz.ico, t: `Agrandis la tanière au niveau ${nz.lvl} pour débloquer ${nz.n}`, d: CROPS.filter(x => x.zi === ZONES.indexOf(nz)).length ? 'Nouvelles cultures : ' + CROPS.filter(x => x.zi === ZONES.indexOf(nz)).map(x => x.e + ' ' + x.n).join(', ') : '', tab: 'den' };
+  if (S.den < DEN_MAX) return { e: '🏠', t: `Agrandis la tanière au niveau ${S.den + 1} (bonus global de production)`, tab: 'den' };
+  if (secN < 9) return { e: '🧪', t: `Découvre les dernières recettes secrètes (${secN}/9)`, tab: 'cauldron' };
   if (bookPct() < 100) return { e: '📕', t: `Complète le Livre des Recettes (${bookPct()} %)`, tab: 'book' };
+  if (Object.keys(S.cropH).length < CROPS.length) return { e: '🌿', t: `Complète l'herbier (${Object.keys(S.cropH).length}/${CROPS.length} cultures)`, tab: 'collection' };
   return { e: '👑', t: 'Tu es le Grand Chef du Royaume ! Grimpe au classement', tab: 'rank' };
 }
 async function loadLeaderboard() {
@@ -2329,8 +2526,12 @@ $('#panel-content').addEventListener('click', e => {
   if (act === 'den') upgradeDen();
   if (act === 'tab') { curPanel = id; G.lastPanel = null; }
   if (act === 'gjump') { const el = document.getElementById(id); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
-  if (act === 'buyplot') { const c2 = plotCost(S.plotsOwned); if (S.coins >= c2 && S.plotsOwned < PLOT_N) { S.coins -= c2; S.plotsOwned++; sfx('level'); toast('🌾 Nouvelle parcelle !', 'gold'); } }
-  if (act === 'rain') { G.lastRainAd = G.time; Platform.rewarded(() => { for (let i = 0; i < S.plotsOwned; i++) waterPlot(i, true); toast('🌧️ Pluie magique : toutes les parcelles sont arrosées !', 'gold'); renderPanel(); }); }
+  if (act === 'buyplot') {
+    if (!id || id === 'home') { const c2 = plotCost(S.plotsOwned); if (S.coins >= c2 && S.plotsOwned < PLOT_N) { S.coins -= c2; S.plotsOwned++; sfx('level'); toast('🌾 Nouvelle parcelle !', 'gold'); } }
+    else { const st = S.fields[id], c2 = fieldPlotCost(+id, st.own); if (S.coins >= c2 && st.own < FIELD_N) { S.coins -= c2; st.own++; sfx('level'); toast(`🌾 Nouvelle parcelle au ${ZONES[+id].n} !`, 'gold'); } }
+  }
+  if (act === 'seed') { const [fid, cid] = id.split(':'); if (fid === 'home') { if (cropAvail(CMAP[cid])) S.homeSel = cid; } else S.fields[fid].sel = cid; sfx('click'); }
+  if (act === 'rain') { G.lastRainAd = G.time; Platform.rewarded(() => { for (const f of fieldList()) for (let i = 0; i < f.own; i++) waterPlot(f.plots[i], true); toast('🌧️ Pluie magique : tous les champs sont arrosés !', 'gold'); renderPanel(); }); }
   if (act === 'fupg') { const u = FARM_UPG.find(x => x.id === id), cst = fupgCost(u, S.fupg[id]); if (S.coins >= cst && S.fupg[id] < u.max) { S.coins -= cst; S.fupg[id]++; sfx('level'); } }
   if (act === 'helper') { const hp = HELPERS.find(x => x.id === id), n = S.helpers[id] || 0, cst = helperCost(hp, n); if (S.coins >= cst && n < hp.max && S.den >= hp.den) { S.coins -= cst; S.helpers[id] = n + 1; sfx('level'); toast(`${hp.e} ${hp.n} rejoint la ferme !`, 'gold'); checkAch(); } }
   if (act === 'build') { const bd = BMAP[id]; if (S.coins >= bd.c && S.wood >= bd.w && S.stone >= bd.s && S.den >= bd.den && !S.works[id]) { S.coins -= bd.c; S.wood -= bd.w; S.stone -= bd.s; S.works[id] = { lvl: 1, jobs: [] }; sfx('level'); toast(`${bd.e} ${bd.n} construit !`, 'legend'); const r = workRect(BUILDINGS.indexOf(bd)); confetti(r.x + 43, r.y, 50); } }
@@ -2366,7 +2567,8 @@ function upgradeDen() {
   if (S.coins < c.c || S.wood < c.w || S.stone < c.s) { sfx('no'); return; }
   S.coins -= c.c; S.wood -= c.w; S.stone -= c.s; S.den++;
   sfx('level'); toast(`🏠 Tanière niveau ${S.den} !`, 'gold'); confetti(DEN.x + DEN.w / 2, DEN.y, 60);
-  ZONES.forEach(z => { if (z.lvl === S.den) setTimeout(() => { toast(`🗺️ Nouveau territoire : ${z.ico} ${z.n} !`, 'legend', 4000); sfx('legend'); }, 600); });
+  ZONES.forEach((z, zi) => { if (z.lvl === S.den) setTimeout(() => { const cs = CROPS.filter(c => c.zi === zi); toast(`🗺️ Nouveau territoire : ${z.ico} ${z.n} !${cs.length ? ' Nouvelles cultures : ' + cs.map(c => c.e + ' ' + c.n).join(', ') : ''}`, 'legend', 5000); sfx('legend'); }, 600); });
+  if (!ZONES.some(z => z.lvl === S.den) && S.den > 10) setTimeout(() => toast(`✨ Bonus global de la tanière : +${Math.round((denBoost() - 1) * 100)} % production et cultures !`, 'legend', 4000), 600);
   checkAch(); save();
   setTimeout(() => Platform.interstitial(), 800);
 }

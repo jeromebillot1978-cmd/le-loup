@@ -26,6 +26,13 @@ Ouvrir `index.html` dans un navigateur (ou déployer le dossier tel quel sur Ver
 - **Coffres rares** (bois, argent, or) dans le monde, **ressources légendaires** (blé d'or, éclat de prisme, plume de phénix), **skins du loup**, **événements hebdomadaires** avec points de saison et paliers de récompenses, nouveaux succès et quêtes de ferme.
 - **Classement** : score « Renommée du chef » envoyé au leaderboard Playgama `chef_fermier` (voir `playgama-bridge-config.json`), plus un classement local contre les rivaux du royaume.
 
+## Farming des 12 royaumes (mise à jour 3)
+- **12 zones** débloquées par la tanière (niv. 1 à 11 puis 13). Les niveaux 12, 14 et 15 donnent un **bonus global** (+10 % / +10 % / +15 %, plus +5 % par niveau au-delà de 10) sur la vitesse des ateliers, la croissance des cultures et la valeur des ventes.
+- **29 cultures** réparties dans 10 territoires, chacun avec son **champ régional** (3 parcelles offertes, jusqu'à 6, puits sur place, bonus terroir +1). La ferme du village peut planter toutes les cultures débloquées. Semence choisie au panneau du champ ou dans l'onglet Ferme.
+- **Chaîne de production** : récolte → atelier → produit → vente, restaurant ou nouvelle recette (blé → farine → pain → sandwich, maïs → pop-corn, cacao → chocolat, baies → confiture…).
+- **Livre des recettes : 45 recettes** — 15 communes, 15 rares (parchemins), 9 secrètes (chaudron ou parchemin caché dans leur région), 5 légendaires multi-régions (Gâteau du Roi Loup, Pizza Cosmique, Ambroisie Éternelle, Pain des Anciens, Festin des 12 Royaumes).
+- Herbier des cultures avec bonus par région, nouveaux succès et quêtes, onglet Tuto qui propose toujours un prochain objectif.
+
 ## Plateformes
 Le jeu détecte automatiquement le SDK s'il est chargé dans `index.html` :
 - Playgama Bridge (`window.bridge`) : `game_ready`, pubs récompensées et interstitielles
