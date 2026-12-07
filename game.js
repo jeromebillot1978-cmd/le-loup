@@ -58,29 +58,29 @@ const ITEM_KEYS = Object.keys(ITEMS);
 const RES = { wood: { n: 'Bois', e: '🪵' }, stone: { n: 'Pierre', e: '🪨' }, coin: { n: 'Pièces', e: '🪙' } };
 
 const ZONES = [
-  { n: 'Le Village', ico: '🏘️', x: 0, y: 900, w: 1400, h: 900, lvl: 1, tier: 0, g: '#86cc5e', d: ['#76bd50', '#99da70', '#6cb046'], style: 'house', nb: 7, nt: 16, nbush: 10, guards: 2, rivals: ['🐷', '🐰'], tree: 'round',
+  { n: 'Le Village', ico: '🏘️', x: 0, y: 900, w: 1400, h: 900, lvl: 1, tier: 0, g: '#86cc5e', d: ['#76bd50', '#99da70', '#6cb046'], style: 'house', nb: 7, nt: 16, nbush: 10, guards: 1, rivals: ['🐷', '🐰'], tree: 'round',
     items: ['apple', 'bread', 'carrot', 'egg', 'cherries', 'cheese', 'croissant', 'pretzel', 'pie', 'cake', 'royalcake'], res: { wood: 2, stone: 1, coin: 3 } },
-  { n: 'Le Marché', ico: '🛒', x: 1400, y: 900, w: 1200, h: 900, lvl: 2, tier: 1, g: '#d8c597', d: ['#cbb585', '#e5d5ab', '#c2ab78'], style: 'stall', nb: 13, nt: 6, nbush: 6, guards: 3, rivals: ['🐷', '🐔', '🐮'], tree: 'round',
+  { n: 'Le Marché', ico: '🛒', x: 1400, y: 900, w: 1200, h: 900, lvl: 2, tier: 1, g: '#d8c597', d: ['#cbb585', '#e5d5ab', '#c2ab78'], style: 'stall', nb: 13, nt: 6, nbush: 6, guards: 2, rivals: ['🐷', '🐔', '🐮'], tree: 'round',
     items: ['bread', 'grapes', 'apple', 'milk', 'cheese', 'sausage', 'croissant', 'pretzel', 'chocolate', 'cake', 'steak', 'crystal'], res: { wood: 1, stone: 2, coin: 5 } },
-  { n: 'La Ferme', ico: '🌾', x: 0, y: 0, w: 1400, h: 900, lvl: 3, tier: 1, g: '#9ad46a', d: ['#8bc75c', '#a8de7a', '#7fbb52'], style: 'barn', nb: 4, nt: 12, nbush: 10, guards: 3, fields: 6, rivals: ['🐔', '🐮', '🐑'], tree: 'round',
+  { n: 'La Ferme', ico: '🌾', x: 0, y: 0, w: 1400, h: 900, lvl: 3, tier: 1, g: '#9ad46a', d: ['#8bc75c', '#a8de7a', '#7fbb52'], style: 'barn', nb: 4, nt: 12, nbush: 10, guards: 2, fields: 6, rivals: ['🐔', '🐮', '🐑'], tree: 'round',
     items: ['egg', 'corn', 'milk', 'carrot', 'drumstick', 'strawberry', 'cheese', 'honey', 'steak', 'turkey'], res: { wood: 2, stone: 1, coin: 2 } },
-  { n: 'La Forêt Profonde', ico: '🌲', x: 0, y: 1800, w: 1400, h: 900, lvl: 4, tier: 2, g: '#4f9a4a', d: ['#448c40', '#5aa854', '#3d7f39'], style: 'cabin', nb: 3, nt: 55, nbush: 22, guards: 4, rivals: ['🐻', '🦔', '🦉'], tree: 'pine',
+  { n: 'La Forêt Profonde', ico: '🌲', x: 0, y: 1800, w: 1400, h: 900, lvl: 4, tier: 2, g: '#4f9a4a', d: ['#448c40', '#5aa854', '#3d7f39'], style: 'cabin', nb: 3, nt: 55, nbush: 22, guards: 2, rivals: ['🐻', '🦔', '🦉'], tree: 'pine',
     items: ['mushroom', 'cherries', 'apple', 'chestnut', 'strawberry', 'honey', 'pie', 'amphora'], res: { wood: 6, stone: 1, coin: 2 } },
-  { n: 'Le Port', ico: '⚓', x: 2600, y: 900, w: 1000, h: 900, lvl: 6, tier: 3, g: '#e3d3a6', d: ['#d6c492', '#ede0b9', '#cbb886'], style: 'warehouse', nb: 5, nt: 6, nbush: 6, guards: 4, water: true, rivals: ['🦆', '🐧', '🦭'], tree: 'palm',
+  { n: 'Le Port', ico: '⚓', x: 2600, y: 900, w: 1000, h: 900, lvl: 6, tier: 3, g: '#e3d3a6', d: ['#d6c492', '#ede0b9', '#cbb886'], style: 'warehouse', nb: 5, nt: 6, nbush: 6, guards: 2, water: true, rivals: ['🦆', '🐧', '🦭'], tree: 'palm',
     items: ['fish', 'bread', 'milk', 'shrimp', 'sausage', 'lobster', 'sushi', 'oyster'], res: { wood: 2, stone: 2, coin: 4 } },
-  { n: 'Le Château Gourmand', ico: '🏰', x: 1400, y: 0, w: 2200, h: 900, lvl: 8, tier: 4, g: '#a5cf78', d: ['#97c26a', '#b2da86', '#8ab65e'], style: 'castle', nb: 6, nt: 22, nbush: 14, guards: 6, rivals: ['🦚', '🐴', '🦢'], tree: 'round',
+  { n: 'Le Château Gourmand', ico: '🏰', x: 1400, y: 0, w: 2200, h: 900, lvl: 8, tier: 4, g: '#a5cf78', d: ['#97c26a', '#b2da86', '#8ab65e'], style: 'castle', nb: 6, nt: 22, nbush: 14, guards: 3, rivals: ['🦚', '🐴', '🦢'], tree: 'round',
     items: ['grapes', 'bread', 'cherries', 'cheese', 'drumstick', 'croissant', 'cake', 'chocolate', 'steak', 'gigot'], res: { wood: 1, stone: 4, coin: 5 } },
-  { n: 'Les Collines Dorées', ico: '🌻', x: 1400, y: 1800, w: 2200, h: 900, lvl: 10, tier: 5, g: '#e2c46c', d: ['#d6b65c', '#ecd282', '#cba852'], style: 'mill', nb: 5, nt: 20, nbush: 12, guards: 6, fields: 8, rivals: ['🐑', '🐐', '🦙'], tree: 'golden',
+  { n: 'Les Collines Dorées', ico: '🌻', x: 1400, y: 1800, w: 2200, h: 900, lvl: 10, tier: 5, g: '#e2c46c', d: ['#d6b65c', '#ecd282', '#cba852'], style: 'mill', nb: 5, nt: 20, nbush: 12, guards: 3, fields: 8, rivals: ['🐑', '🐐', '🦙'], tree: 'golden',
     items: ['corn', 'grapes', 'apple', 'egg', 'strawberry', 'chestnut', 'pretzel', 'honey', 'pie', 'sushi', 'flan'], res: { wood: 2, stone: 4, coin: 4 }, legend: 'prism' },
-  { n: 'La Montagne', ico: '⛰️', x: 0, y: 2700, w: 720, h: 900, lvl: 5, tier: 2, g: '#a9b39c', d: ['#9aa48e', '#b8c2ab', '#8c9682'], style: 'chalet', nb: 3, nt: 18, nbush: 6, guards: 3, rivals: ['🐐', '🦅', '🐏'], tree: 'snowpine',
+  { n: 'La Montagne', ico: '⛰️', x: 0, y: 2700, w: 720, h: 900, lvl: 5, tier: 2, g: '#a9b39c', d: ['#9aa48e', '#b8c2ab', '#8c9682'], style: 'chalet', nb: 3, nt: 18, nbush: 6, guards: 2, rivals: ['🐐', '🦅', '🐏'], tree: 'snowpine',
     items: ['mushroom', 'cherries', 'milk', 'chestnut', 'cheese', 'honey', 'gigot'], res: { wood: 2, stone: 5, coin: 2 }, ings: ['peaksalt', 'peaksalt', 'thunderberry'] },
-  { n: 'Le Marais', ico: '🐸', x: 720, y: 2700, w: 720, h: 900, lvl: 7, tier: 3, g: '#6f8f5c', d: ['#62804f', '#7d9c68', '#577346'], style: 'hut', nb: 4, nt: 16, nbush: 16, guards: 4, rivals: ['🐸', '🦆', '🐊'], tree: 'willow', pools: 5, pool: 'swamp',
+  { n: 'Le Marais', ico: '🐸', x: 720, y: 2700, w: 720, h: 900, lvl: 7, tier: 3, g: '#6f8f5c', d: ['#62804f', '#7d9c68', '#577346'], style: 'hut', nb: 4, nt: 16, nbush: 16, guards: 2, rivals: ['🐸', '🦆', '🐊'], tree: 'willow', pools: 5, pool: 'swamp',
     items: ['fish', 'mushroom', 'shrimp', 'sausage', 'sushi', 'lobster', 'oyster'], res: { wood: 3, stone: 1, coin: 3 }, ings: ['swampherb', 'swampherb', 'ghostmist'] },
-  { n: 'La Grotte de Cristal', ico: '💎', x: 1440, y: 2700, w: 720, h: 900, lvl: 9, tier: 4, g: '#5e5068', d: ['#54476a', '#6a5c78', '#4a3e5a'], style: 'crystal', nb: 9, nt: 14, nbush: 4, guards: 5, rivals: ['🦇', '🐌', '🐛'], tree: 'shroom', pools: 2, pool: 'crystal',
+  { n: 'La Grotte de Cristal', ico: '💎', x: 1440, y: 2700, w: 720, h: 900, lvl: 9, tier: 4, g: '#5e5068', d: ['#54476a', '#6a5c78', '#4a3e5a'], style: 'crystal', nb: 9, nt: 14, nbush: 4, guards: 3, rivals: ['🦇', '🐌', '🐛'], tree: 'shroom', pools: 2, pool: 'crystal',
     items: ['mushroom', 'chestnut', 'honey', 'chocolate', 'amphora'], res: { wood: 1, stone: 6, coin: 4 }, ings: ['glowspore', 'glowspore', 'moonflower'] },
-  { n: 'Les Neiges Éternelles', ico: '❄️', x: 2160, y: 2700, w: 720, h: 900, lvl: 11, tier: 5, g: '#e8f0f8', d: ['#dbe6f2', '#f6faff', '#ccd9ea'], style: 'igloo', nb: 4, nt: 22, nbush: 4, guards: 5, rivals: ['🐧', '🦭', '🦌'], tree: 'snowpine', pools: 3, pool: 'ice',
+  { n: 'Les Neiges Éternelles', ico: '❄️', x: 2160, y: 2700, w: 720, h: 900, lvl: 11, tier: 5, g: '#e8f0f8', d: ['#dbe6f2', '#f6faff', '#ccd9ea'], style: 'igloo', nb: 4, nt: 22, nbush: 4, guards: 3, rivals: ['🐧', '🦭', '🦌'], tree: 'snowpine', pools: 3, pool: 'ice',
     items: ['fish', 'milk', 'cheese', 'lobster', 'sushi', 'oyster'], res: { wood: 2, stone: 3, coin: 4 }, ings: ['icefruit', 'icefruit', 'snowflake'] },
-  { n: 'Le Volcan Gourmand', ico: '🌋', x: 2880, y: 2700, w: 720, h: 900, lvl: 13, tier: 6, g: '#5a4440', d: ['#4e3a36', '#6a504a', '#40302c'], style: 'lavarock', nb: 6, nt: 12, nbush: 3, guards: 6, rivals: ['🦎', '🐉', '🦂'], tree: 'dead', pools: 5, pool: 'lava',
+  { n: 'Le Volcan Gourmand', ico: '🌋', x: 2880, y: 2700, w: 720, h: 900, lvl: 13, tier: 6, g: '#5a4440', d: ['#4e3a36', '#6a504a', '#40302c'], style: 'lavarock', nb: 6, nt: 12, nbush: 3, guards: 3, rivals: ['🦎', '🐉', '🦂'], tree: 'dead', pools: 5, pool: 'lava',
     items: ['steak', 'gigot', 'drumstick', 'sausage', 'turkey'], res: { wood: 1, stone: 5, coin: 5 }, ings: ['lavapepper', 'lavapepper', 'ember'], legend: 'phoenix' },
 ];
 ZONES[3].ings = ['berries', 'berries', 'berries'];
@@ -721,7 +721,7 @@ function spawnNPCs() {
       do { x = z.x + 90 + r() * (z.w - 180); y = z.y + 90 + r() * (z.h - 180); t++; }
       while ((blocked(x, y, 20) || dist(x, y, DEPOSIT.x, DEPOSIT.y) < 520 || inReserved(x, y, 80) || (z.water && x > WATER.x - 40)) && t < 120);
       guards.push({ x, y, hx: x, hy: y, zone: zi, state: 'patrol', wx: x, wy: y, face: 1, t: r() * 10, lost: 0, timer: 0, chased: false,
-        spd: 1 + z.tier * .05, det: 1 + z.tier * .05, moving: false });
+        spd: 1 + z.tier * .03, det: 1 + z.tier * .03, moving: false });
     }
     const n = zi === 0 ? 2 : 3;
     for (let k = 0; k < n; k++) {
@@ -1468,7 +1468,7 @@ function guardMove(g, tx, ty, s, dt) {
   return l < 8;
 }
 function updateGuards(dt) {
-  const det0 = 150 * (1 - stealth()) * (EV.sleep ? .75 : 1);
+  const det0 = 125 * (1 - stealth()) * (EV.sleep ? .75 : 1);
   for (const g of guards) {
     g.t += dt;
     if (!unlocked(g.zone)) continue;
@@ -1477,7 +1477,7 @@ function updateGuards(dt) {
     const det = det0 * g.det;
     const see = guardCanSee(g, det);
     if (G.lure && g.state !== 'eat' && g.state !== 'gloat' && dist(g.x, g.y, G.lure.x, G.lure.y) < 340) g.state = 'lure';
-    const base = 165 * g.spd * (EV.sleep ? .85 : 1);
+    const base = 155 * g.spd * (EV.sleep ? .85 : 1);
     switch (g.state) {
       case 'patrol':
         if (guardMove(g, g.wx, g.wy, 62, dt)) {
@@ -1488,7 +1488,7 @@ function updateGuards(dt) {
       case 'chase':
         guardMove(g, P.x, P.y, base, dt);
         if (see) g.lost = 0; else g.lost += dt;
-        if (g.lost > 1.4 || dP > det * 2.8) { g.state = 'search'; g.timer = 2.5; g.wx = P.x; g.wy = P.y; }
+        if (g.lost > 1.1 || dP > det * 2.3) { g.state = 'search'; g.timer = 2.5; g.wx = P.x; g.wy = P.y; }
         break;
       case 'search':
         g.timer -= dt;
@@ -2132,7 +2132,7 @@ function drawDeal(d) {
   ctx.strokeStyle = p > .35 ? '#ffd34a' : '#ff5a4a'; ctx.beginPath(); ctx.arc(d.x, d.y - 22, 30, -Math.PI / 2, -Math.PI / 2 + TAU * p); ctx.stroke();
 }
 function drawGuard(g) {
-  const det = 150 * (1 - stealth()) * (EV.sleep ? .75 : 1) * g.det;
+  const det = 125 * (1 - stealth()) * (EV.sleep ? .75 : 1) * g.det;
   const dP = dist(g.x, g.y, P.x, P.y);
   if ((g.state === 'patrol' || g.state === 'search') && dP < det * 1.7) {
     ctx.fillStyle = g.state === 'search' ? 'rgba(255,180,60,.12)' : 'rgba(255,80,60,.08)';
