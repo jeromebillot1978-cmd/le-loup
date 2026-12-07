@@ -31,7 +31,8 @@ function shade(hex, amt) {
 }
 
 /* ================= Données ================= */
-const W_WORLD = 3600, H_WORLD = 2700;
+const W_WORLD = 3600, H_WORLD = 3600;
+const DEN_MAX = 15;
 const RARITY = [
   { n: 'Commun', c: '#9aa5b1', w: 62 },
   { n: 'Rare', c: '#3fa7ff', w: 26 },
@@ -70,11 +71,31 @@ const ZONES = [
   { n: 'Le Château Gourmand', ico: '🏰', x: 1400, y: 0, w: 2200, h: 900, lvl: 8, tier: 4, g: '#a5cf78', d: ['#97c26a', '#b2da86', '#8ab65e'], style: 'castle', nb: 6, nt: 22, nbush: 14, guards: 6, rivals: ['🦚', '🐴', '🦢'], tree: 'round',
     items: ['grapes', 'bread', 'cherries', 'cheese', 'drumstick', 'croissant', 'cake', 'chocolate', 'steak', 'gigot'], res: { wood: 1, stone: 4, coin: 5 } },
   { n: 'Les Collines Dorées', ico: '🌻', x: 1400, y: 1800, w: 2200, h: 900, lvl: 10, tier: 5, g: '#e2c46c', d: ['#d6b65c', '#ecd282', '#cba852'], style: 'mill', nb: 5, nt: 20, nbush: 12, guards: 6, fields: 8, rivals: ['🐑', '🐐', '🦙'], tree: 'golden',
-    items: ['corn', 'grapes', 'apple', 'egg', 'strawberry', 'chestnut', 'pretzel', 'honey', 'pie', 'sushi', 'flan'], res: { wood: 2, stone: 4, coin: 4 } },
+    items: ['corn', 'grapes', 'apple', 'egg', 'strawberry', 'chestnut', 'pretzel', 'honey', 'pie', 'sushi', 'flan'], res: { wood: 2, stone: 4, coin: 4 }, legend: 'prism' },
+  { n: 'La Montagne', ico: '⛰️', x: 0, y: 2700, w: 720, h: 900, lvl: 5, tier: 2, g: '#a9b39c', d: ['#9aa48e', '#b8c2ab', '#8c9682'], style: 'chalet', nb: 3, nt: 18, nbush: 6, guards: 3, rivals: ['🐐', '🦅', '🐏'], tree: 'snowpine',
+    items: ['mushroom', 'cherries', 'milk', 'chestnut', 'cheese', 'honey', 'gigot'], res: { wood: 2, stone: 5, coin: 2 }, ings: ['peaksalt', 'peaksalt', 'thunderberry'] },
+  { n: 'Le Marais', ico: '🐸', x: 720, y: 2700, w: 720, h: 900, lvl: 7, tier: 3, g: '#6f8f5c', d: ['#62804f', '#7d9c68', '#577346'], style: 'hut', nb: 4, nt: 16, nbush: 16, guards: 4, rivals: ['🐸', '🦆', '🐊'], tree: 'willow', pools: 5, pool: 'swamp',
+    items: ['fish', 'mushroom', 'shrimp', 'sausage', 'sushi', 'lobster', 'oyster'], res: { wood: 3, stone: 1, coin: 3 }, ings: ['swampherb', 'swampherb', 'ghostmist'] },
+  { n: 'La Grotte de Cristal', ico: '💎', x: 1440, y: 2700, w: 720, h: 900, lvl: 9, tier: 4, g: '#5e5068', d: ['#54476a', '#6a5c78', '#4a3e5a'], style: 'crystal', nb: 9, nt: 14, nbush: 4, guards: 5, rivals: ['🦇', '🐌', '🐛'], tree: 'shroom', pools: 2, pool: 'crystal',
+    items: ['mushroom', 'chestnut', 'honey', 'chocolate', 'amphora'], res: { wood: 1, stone: 6, coin: 4 }, ings: ['glowspore', 'glowspore', 'moonflower'] },
+  { n: 'Les Neiges Éternelles', ico: '❄️', x: 2160, y: 2700, w: 720, h: 900, lvl: 11, tier: 5, g: '#e8f0f8', d: ['#dbe6f2', '#f6faff', '#ccd9ea'], style: 'igloo', nb: 4, nt: 22, nbush: 4, guards: 5, rivals: ['🐧', '🦭', '🦌'], tree: 'snowpine', pools: 3, pool: 'ice',
+    items: ['fish', 'milk', 'cheese', 'lobster', 'sushi', 'oyster'], res: { wood: 2, stone: 3, coin: 4 }, ings: ['icefruit', 'icefruit', 'snowflake'] },
+  { n: 'Le Volcan Gourmand', ico: '🌋', x: 2880, y: 2700, w: 720, h: 900, lvl: 13, tier: 6, g: '#5a4440', d: ['#4e3a36', '#6a504a', '#40302c'], style: 'lavarock', nb: 6, nt: 12, nbush: 3, guards: 6, rivals: ['🦎', '🐉', '🦂'], tree: 'dead', pools: 5, pool: 'lava',
+    items: ['steak', 'gigot', 'drumstick', 'sausage', 'turkey'], res: { wood: 1, stone: 5, coin: 5 }, ings: ['lavapepper', 'lavapepper', 'ember'], legend: 'phoenix' },
 ];
+ZONES[3].ings = ['berries', 'berries', 'berries'];
+ZONES[2].ings = ['berries'];
 const DEN = { x: 120, y: 1215, w: 210, h: 125, kind: 'den' };
 const DEPOSIT = { x: 240, y: 1430, r: 85 };
-const ROADS = [{ x1: 330, y1: 1430, x2: 3260, y2: 1430 }, { x1: 700, y1: 0, x2: 700, y2: 2700 }, { x1: 2000, y1: 0, x2: 2000, y2: 2700 }];
+const ROADS = [{ x1: 330, y1: 1430, x2: 3260, y2: 1430 }, { x1: 700, y1: 0, x2: 700, y2: 3600 }, { x1: 2000, y1: 0, x2: 2000, y2: 3600 }, { x1: 60, y1: 3150, x2: 3540, y2: 3150 }];
+// Ferme du loup et ateliers (au village, autour de la tanière)
+const FARM = { x: 30, y: 1540, w: 615, h: 245 };
+const WORKS = { x: 30, y: 940, w: 615, h: 185 };
+const PLOT_N = 18;
+const plotRect = i => ({ x: 52 + (i % 6) * 84, y: 1560 + Math.floor(i / 6) * 72, w: 72, h: 58 });
+const WELL = { x: 586, y: 1572, w: 50, h: 38, kind: 'well' };
+const inRect = (x, y, r, pad = 0) => x > r.x - pad && x < r.x + r.w + pad && y > r.y - pad && y < r.y + r.h + pad;
+const inReserved = (x, y, pad = 0) => inRect(x, y, FARM, pad) || inRect(x, y, WORKS, pad);
 const WATER = { x: 3260, y: 900, w: 340, h: 900 };
 
 const UPGRADES = [
@@ -94,6 +115,7 @@ const COSTUMES = [
   { id: 'tophat', n: 'Haut-de-forme', e: '🎩', d: '+30% gains des promos', cost: 45, b: { deal: .3 } },
   { id: 'ninja', n: 'Masque de ninja', e: '🥷', d: '-15% détection', cost: 60, b: { stealth: .15 } },
   { id: 'crown', n: 'Couronne du Roi Loup', e: '👑', d: '+10% valeur, vitesse, chance et discrétion', cost: 150, b: { val: .1, speed: .05, luck: .1, stealth: .08 } },
+  { id: 'goldtoque', n: 'Toque d\'or', e: '🏆', d: '+20% valeur du butin et des recettes', cost: -1, lock: 'Livre des recettes à 75 %', b: { val: .2 } },
 ];
 const POWERS = [
   { id: 'dash', n: 'Ruée', e: '⚡', d: 'Fonce et traverse les chiens sans te faire prendre', cost: 0, key: 'Espace', cd: 3 },
@@ -110,6 +132,11 @@ const QUEST_TYPES = [
   { id: 'wood', e: '🪵', t: n => `Récolte ${n} bois`, n: [8, 20, 40], k: 'wood' },
   { id: 'stone', e: '🪨', t: n => `Récolte ${n} pierres`, n: [5, 14, 30], k: 'stone' },
   { id: 'dash', e: '⚡', t: n => `Utilise ${n} ruées`, n: [5, 10, 20], k: 'dash' },
+  { id: 'harvest', e: '🌾', t: n => `Récolte ${n} parcelles de blé`, n: [6, 15, 30], k: 'harvest', farm: true },
+  { id: 'water', e: '💧', t: n => `Arrose ${n} fois tes cultures`, n: [10, 25, 50], k: 'water', farm: true },
+  { id: 'craft', e: '🍞', t: n => `Prépare ${n} recettes dans tes ateliers`, n: [3, 10, 25], k: 'craft', farm: true, req: () => S.works.moulin },
+  { id: 'resto', e: '🍽️', t: n => `Sers ${n} clients au restaurant`, n: [5, 15, 40], k: 'restoSold', farm: true, req: () => S.works.restaurant },
+  { id: 'chest', e: '🧰', t: n => `Ouvre ${n} coffre${n > 1 ? 's' : ''} rare${n > 1 ? 's' : ''}`, n: [1, 2, 3], k: 'chest' },
 ];
 const ACH = [
   { id: 'first', e: '🍎', n: 'Premier larcin', d: 'Ramasse ton premier aliment', k: 'pick', g: 1, b: 2 },
@@ -137,6 +164,22 @@ const ACH = [
   { id: 'q10', e: '📜', n: 'Toujours partant', d: 'Termine 10 quêtes', k: 'quests', g: 10, b: 10 },
   { id: 'q50', e: '🎖️', n: 'Héros du quotidien', d: 'Termine 50 quêtes', k: 'quests', g: 50, b: 30 },
   { id: 'lv10', e: '⭐', n: 'Loup expérimenté', d: 'Atteins le niveau 10', k: 'lvl', g: 10, b: 10 },
+  { id: 'lv30', e: '🌠', n: 'Loup légendaire', d: 'Atteins le niveau 30', k: 'lvl', g: 30, b: 30 },
+  { id: 't15', e: '🏯', n: 'Empire du loup', d: `Tanière niveau ${DEN_MAX}`, k: 'den', g: DEN_MAX, b: 100 },
+  { id: 'h1', e: '🌾', n: 'Premier épi', d: 'Récolte ta première parcelle de blé', k: 'harvest', g: 1, b: 2 },
+  { id: 'h100', e: '🧑‍🌾', n: 'Fermier du dimanche', d: 'Récolte 100 parcelles', k: 'harvest', g: 100, b: 10 },
+  { id: 'h1000', e: '🚜', n: 'Roi de la moisson', d: 'Récolte 1 000 parcelles', k: 'harvest', g: 1000, b: 40 },
+  { id: 'cr10', e: '🍞', n: 'Mitron', d: 'Prépare 10 recettes', k: 'craft', g: 10, b: 5 },
+  { id: 'cr100', e: '👨‍🍳', n: 'Cuisinier', d: 'Prépare 100 recettes', k: 'craft', g: 100, b: 15 },
+  { id: 'cr1000', e: '🍽️', n: 'Chef étoilé', d: 'Prépare 1 000 recettes', k: 'craft', g: 1000, b: 50 },
+  { id: 'sec1', e: '🧪', n: 'Apprenti alchimiste', d: 'Découvre une recette secrète', k: 'secret', g: 1, b: 10 },
+  { id: 'sec8', e: '📜', n: 'Gardien des secrets', d: 'Découvre les 8 recettes secrètes', k: 'secret', g: 8, b: 60 },
+  { id: 'bk50', e: '📕', n: 'Livre à moitié plein', d: 'Livre des recettes à 50 %', k: 'bookpct', g: 50, b: 20 },
+  { id: 'bk100', e: '📚', n: 'Grand Chef du Royaume', d: 'Livre des recettes à 100 %', k: 'bookpct', g: 100, b: 100 },
+  { id: 'rs100', e: '🧾', n: 'Salle comble', d: 'Sers 100 clients au restaurant', k: 'restoSold', g: 100, b: 15 },
+  { id: 'ch10', e: '🧰', n: 'Chasseur de trésors', d: 'Ouvre 10 coffres rares', k: 'chest', g: 10, b: 10 },
+  { id: 'lr5', e: '🌟', n: 'Ressources de légende', d: 'Obtiens 5 ressources légendaires', k: 'legres', g: 5, b: 15 },
+  { id: 'helpall', e: '🐾', n: 'Arche du loup', d: 'Recrute les 8 assistants animaux', k: 'helperTypes', g: 8, b: 30 },
 ];
 const DAILY_EVENTS = [
   { n: 'Grand Marché du Dimanche', d: 'Expérience x2', xp: 2 },
@@ -152,6 +195,109 @@ const DAILY_REWARDS = [
 ];
 const EV = DAILY_EVENTS[new Date().getDay()];
 
+/* ================= Ferme, cuisine & recettes ================= */
+const ING = {
+  wheat: { n: 'Blé', e: '🌾', v: 2, r: 0 },
+  goldwheat: { n: 'Blé d\'or', e: '🌟', v: 300, r: 3, leg: true },
+  prism: { n: 'Éclat de prisme', e: '🔷', v: 350, r: 3, leg: true },
+  phoenix: { n: 'Plume de phénix', e: '🪶', v: 500, r: 3, leg: true },
+  berries: { n: 'Baies sauvages', e: '🫐', v: 8, r: 0 },
+  peaksalt: { n: 'Sel des cimes', e: '🧂', v: 10, r: 0 },
+  thunderberry: { n: 'Baie-tonnerre', e: '⛈️', v: 40, r: 2 },
+  swampherb: { n: 'Herbe des marais', e: '🌿', v: 12, r: 0 },
+  ghostmist: { n: 'Brume fantôme', e: '🌫️', v: 45, r: 2 },
+  glowspore: { n: 'Spore lumineuse', e: '🔮', v: 16, r: 1 },
+  moonflower: { n: 'Fleur de lune', e: '🌙', v: 55, r: 2 },
+  icefruit: { n: 'Glaçon sucré', e: '🧊', v: 18, r: 1 },
+  snowflake: { n: 'Flocon éternel', e: '❄️', v: 60, r: 2 },
+  lavapepper: { n: 'Piment de lave', e: '🌶️', v: 20, r: 1 },
+  ember: { n: 'Braise éternelle', e: '🔥', v: 65, r: 2 },
+};
+const LEG_RES = ['goldwheat', 'prism', 'phoenix'];
+// aliments du monde gardés comme ingrédients (une fois le moulin construit)
+const FOOD_ING = ['egg', 'honey', 'milk', 'cheese', 'strawberry', 'cherries', 'corn', 'steak', 'mushroom'];
+const BUILDINGS = [
+  { id: 'moulin', n: 'Moulin', e: '🌀', den: 1, c: 120, w: 15, s: 0, wall: '#f2e6cc', roof: '#b8552e' },
+  { id: 'boulangerie', n: 'Boulangerie', e: '🥖', den: 2, c: 450, w: 35, s: 10, wall: '#fbe7d0', roof: '#e07b39' },
+  { id: 'patisserie', n: 'Pâtisserie', e: '🧁', den: 3, c: 1400, w: 70, s: 35, wall: '#fff0f5', roof: '#f27aa6' },
+  { id: 'cuisine', n: 'Cuisine', e: '🍳', den: 4, c: 3500, w: 130, s: 70, wall: '#f4e1c1', roof: '#4a90c2' },
+  { id: 'restaurant', n: 'Restaurant', e: '🍽️', den: 5, c: 7000, w: 220, s: 140, wall: '#fff6e0', roof: '#d9534f' },
+  { id: 'atelier', n: 'Atelier légendaire', e: '🔮', den: 6, c: 16000, w: 320, s: 260, wall: '#e8e0f8', roof: '#7a4fd6' },
+];
+const BMAP = Object.fromEntries(BUILDINGS.map(b => [b.id, b]));
+const workRect = i => ({ x: 40 + i * 100, y: 1012, w: 86, h: 66 });
+const RECIPES = [
+  { id: 'farine', n: 'Farine', e: '🥣', b: 'moulin', in: { wheat: 3 }, t: 20, v: 15, tier: 0 },
+  { id: 'pain', n: 'Pain', e: '🍞', b: 'boulangerie', in: { farine: 2 }, t: 40, v: 45, tier: 0 },
+  { id: 'sandwich', n: 'Sandwich', e: '🥪', b: 'cuisine', in: { pain: 1 }, t: 45, v: 80, tier: 0 },
+  { id: 'biscuits', n: 'Biscuits', e: '🍪', b: 'patisserie', in: { farine: 1, honey: 1 }, t: 50, v: 95, tier: 0 },
+  { id: 'gateau', n: 'Gâteau', e: '🍰', b: 'patisserie', in: { farine: 2, egg: 2 }, t: 80, v: 110, tier: 0 },
+  { id: 'bretzel', n: 'Bretzel du Loup', e: '🥨', b: 'boulangerie', in: { farine: 2, egg: 1 }, t: 60, v: 125, tier: 1, cost: 400, den: 2 },
+  { id: 'croissantdore', n: 'Croissant Doré', e: '🥐', b: 'boulangerie', in: { farine: 2, milk: 1, honey: 1 }, t: 90, v: 190, tier: 1, cost: 900, den: 3 },
+  { id: 'pizza', n: 'Pizza Fermière', e: '🍕', b: 'cuisine', in: { farine: 2, cheese: 1, corn: 1 }, t: 120, v: 230, tier: 1, cost: 1500, den: 4 },
+  { id: 'burger', n: 'Burger du Berger', e: '🍔', b: 'cuisine', in: { pain: 1, steak: 1, cheese: 1 }, t: 120, v: 280, tier: 1, cost: 2200, den: 4 },
+  { id: 'tartebaies', n: 'Tarte aux Baies', e: '🥧', b: 'patisserie', in: { farine: 2, berries: 2 }, t: 100, v: 210, tier: 1, cost: 1800, den: 4 },
+  { id: 'donut', n: 'Donut Arc-en-ciel', e: '🍩', b: 'patisserie', in: { farine: 1, honey: 1, strawberry: 1, cherries: 1 }, t: 140, v: 320, tier: 1, cost: 3000, den: 5 },
+  { id: 'painmagique', n: 'Pain Magique', e: '🥯', b: 'boulangerie', in: { pain: 1, glowspore: 1 }, t: 180, v: 480, tier: 1, cost: 6000, den: 9 },
+  { id: 'painarc', n: 'Pain Arc-en-ciel', e: '🌈', in: { pain: 1, prism: 1, strawberry: 1 }, t: 240, v: 1000, hint: 'Un pain qui a capturé toutes les couleurs du ciel… et une touche de fruit rouge.' },
+  { id: 'gateauroi', n: 'Gâteau du Roi Loup', e: '🎂', in: { gateau: 1, goldwheat: 1, honey: 1 }, t: 300, v: 1600, hint: 'Un gâteau digne d\'un roi, doré comme les blés les plus rares, sucré comme une ruche.' },
+  { id: 'painvolcan', n: 'Pain Volcanique', e: '🌋', in: { pain: 1, lavapepper: 1, ember: 1 }, t: 240, v: 900, hint: 'Un pain cuit au cœur de la montagne de feu.' },
+  { id: 'croissantgele', n: 'Croissant Gelé', e: '🥶', in: { croissantdore: 1, snowflake: 1, icefruit: 1 }, t: 240, v: 1050, hint: 'Un croissant doré qui aurait dormi dans les neiges éternelles.' },
+  { id: 'biscuitelec', n: 'Biscuit Électrique', e: '⚡', in: { biscuits: 1, thunderberry: 1, peaksalt: 1 }, t: 200, v: 800, hint: 'Ça crépite sous la dent, comme l\'orage sur les cimes.' },
+  { id: 'tartelune', n: 'Tarte de la Pleine Lune', e: '🌕', in: { tartebaies: 1, moonflower: 1, milk: 1 }, t: 260, v: 1100, hint: 'Une tarte aux baies qui brille quand la lune se lève dans la grotte.' },
+  { id: 'painfantome', n: 'Pain Fantôme', e: '👻', in: { pain: 1, ghostmist: 1, swampherb: 1 }, t: 220, v: 850, hint: 'Un pain si léger qu\'il flotte au-dessus du marais.' },
+  { id: 'festin', n: 'Festin Légendaire du Loup', e: '🐺', in: { burger: 1, pizza: 1, gateauroi: 1, phoenix: 1 }, t: 600, v: 7000, hint: 'Le repas ultime : un burger, une pizza, le gâteau d\'un roi… et une plume qui renaît du feu.' },
+];
+RECIPES.forEach(r => { if (r.hint) { r.tier = 2; r.b = 'atelier'; } });
+const RMAP = Object.fromEntries(RECIPES.map(r => [r.id, r]));
+// recettes utilisées comme ingrédients des secrets : le restaurant en garde toujours 2
+const SECRET_ING = new Set(RECIPES.filter(r => r.tier === 2).flatMap(r => Object.keys(r.in)).filter(k => RMAP[k] || RECIPES.some(x => x.id === k)));
+const info = k => ING[k] || RMAP[k] || ITEMS[k] || { n: k, e: '❔', v: 0, r: 0 };
+const HELPERS = [
+  { id: 'hen', n: 'Poules pondeuses', e: '🐔', d: 'Pondent des œufs', max: 5, c: 300, den: 1, prod: 'egg', int: 90 },
+  { id: 'frog', n: 'Grenouille arroseuse', e: '🐸', d: 'Arrose une parcelle assoiffée', max: 4, c: 900, den: 2, int: 10 },
+  { id: 'bee', n: 'Ruche', e: '🐝', d: 'Produit du miel', max: 5, c: 700, den: 2, prod: 'honey', int: 150 },
+  { id: 'cow', n: 'Vache', e: '🐮', d: 'Donne du lait', max: 5, c: 1000, den: 3, prod: 'milk', int: 120 },
+  { id: 'hedgehog', n: 'Hérisson moissonneur', e: '🦔', d: 'Récolte le blé mûr et replante', max: 4, c: 1800, den: 3, int: 8 },
+  { id: 'squirrel', n: 'Écureuil meunier', e: '🐿️', d: 'Lance la farine au moulin tout seul', max: 2, c: 2500, den: 3, int: 6 },
+  { id: 'goat', n: 'Chèvre fromagère', e: '🐐', d: 'Produit du fromage', max: 4, c: 4000, den: 4, prod: 'cheese', int: 200 },
+  { id: 'owl', n: 'Hibou explorateur', e: '🦉', d: 'Rapporte des ingrédients des territoires débloqués', max: 4, c: 6000, den: 5, int: 300 },
+];
+const FARM_UPG = [
+  { id: 'can', n: 'Grand arrosoir', e: '🚿', d: l => `${6 + 3 * l} gouttes d'eau`, base: 80, max: 10 },
+  { id: 'grow', n: 'Engrais du loup', e: '🧪', d: l => `Croissance +${l * 10}%`, base: 150, max: 10 },
+  { id: 'yield', n: 'Faux affûtée', e: '🌾', d: l => `+${l} blé par récolte`, base: 250, max: 8 },
+];
+const SKINS = [
+  { id: 'grey', n: 'Loup gris', e: '🐺', cost: 0, pal: { body: '#8e9aab', light: '#cdd6e2', body2: '#6c7788', belly: '#f1f3f7', dark: '#2b3140' } },
+  { id: 'red', n: 'Loup roux', e: '🦊', cost: 20, pal: { body: '#d9783a', light: '#f5b27a', body2: '#a8562a', belly: '#fff3e6', dark: '#3a1e10' } },
+  { id: 'polar', n: 'Loup polaire', e: '❄️', cost: 40, pal: { body: '#e3eaf2', light: '#ffffff', body2: '#b9c5d4', belly: '#ffffff', dark: '#3a4656' } },
+  { id: 'night', n: 'Loup de minuit', e: '🌑', cost: 60, pal: { body: '#3e4150', light: '#6d7286', body2: '#262833', belly: '#a0a6ba', dark: '#0e0f14' } },
+  { id: 'gold', n: 'Loup doré', e: '✨', cost: 150, pal: { body: '#e8b33a', light: '#ffe28a', body2: '#b8862a', belly: '#fff6d0', dark: '#4a3008' } },
+  { id: 'chef', n: 'Grand Chef Loup', e: '🏅', cost: -1, lock: 'Livre des recettes à 50 %', pal: { body: '#f0ebe0', light: '#ffffff', body2: '#cfc6b4', belly: '#ffffff', dark: '#3a3020' } },
+  { id: 'rainbow', n: 'Loup Arc-en-ciel', e: '🌈', cost: -1, lock: 'Livre des recettes à 100 %', pal: 'rainbow' },
+];
+const WEEKLY = [
+  { n: 'Semaine des Moissons', d: 'Le blé pousse 50 % plus vite et rapporte +1', grow: 1.5, yield: 1 },
+  { n: 'Semaine des Pâtissiers', d: 'Les ateliers cuisinent 50 % plus vite', craft: 1.5 },
+  { n: 'Semaine des Explorateurs', d: 'Ingrédients rares deux fois plus fréquents', ing: 2 },
+  { n: 'Semaine des Gourmets', d: 'Le restaurant vend 30 % plus cher', resto: 1.3 },
+  { n: 'Semaine des Trésors', d: 'Coffres rares deux fois plus fréquents', chest: 2 },
+];
+const weekNum = () => Math.floor((dayNum() + 3) / 7);
+const WEV = WEEKLY[weekNum() % WEEKLY.length];
+const WEEK_TIERS = [{ g: 60, r: { c: 500, b: 3 }, t: '500 🪙 + 3 🦴' }, { g: 200, r: { c: 2000, b: 6, w: 60, s: 40 }, t: '2 000 🪙 + 6 🦴 + bois et pierre' }, { g: 500, r: { b: 15, chest: 'gold' }, t: '15 🦴 + coffre d\'or' }];
+const CHESTS = { wood: { n: 'Coffre en bois', c: '#b07a3f', w: 60 }, silver: { n: 'Coffre d\'argent', c: '#c9d2dc', w: 30 }, gold: { n: 'Coffre d\'or', c: '#ffc928', w: 10 } };
+const BOOK_REW = [
+  { p: 25, t: '10 🦴 + coffre d\'argent' }, { p: 50, t: 'Skin « Grand Chef Loup » + 20 🦴' },
+  { p: 75, t: 'Toque d\'or (+20 % valeur) + coffre d\'or' }, { p: 100, t: 'Skin « Loup Arc-en-ciel » + titre « Grand Chef du Royaume » + 100 🦴' },
+];
+const RIVAL_CHEFS = [
+  { n: 'Chef Cochon', e: '🐷', s: 800 }, { n: 'Dame Poule', e: '🐔', s: 2500 }, { n: 'Baron Ours', e: '🐻', s: 7000 }, { n: 'Comtesse Renarde', e: '🦊', s: 18000 },
+  { n: 'Maître Hibou', e: '🦉', s: 45000 }, { n: 'Sire Lion', e: '🦁', s: 110000 }, { n: 'Dragon Gourmet', e: '🐉', s: 300000 },
+];
+const LB_ID = 'chef_fermier';
+
 /* ================= Sauvegarde ================= */
 const SAVE_KEY = 'loup_bonnes_affaires_v1';
 const DEFAULT = () => ({
@@ -159,9 +305,12 @@ const DEFAULT = () => ({
   upg: { speed: 0, bag: 0, magnet: 0, stealth: 0, stamina: 0, haggle: 0 },
   bag: [], disc: {}, powers: { dash: true, lure: false, flair: false, shadow: false },
   costumes: { none: true }, costume: 'none', ach: {}, zoneSets: {},
-  stats: { pick: 0, pickRare: 0, legend: 0, deal: 0, escape: 0, caught: 0, wood: 0, stone: 0, dash: 0, lure: 0, coinsEarned: 0, quests: 0, deposits: 0, depositValue: 0 },
+  stats: { pick: 0, pickRare: 0, legend: 0, deal: 0, escape: 0, caught: 0, wood: 0, stone: 0, dash: 0, lure: 0, coinsEarned: 0, quests: 0, deposits: 0, depositValue: 0, harvest: 0, water: 0, craft: 0, secret: 0, restoSold: 0, chest: 0, legres: 0, experiment: 0 },
   daily: { last: 0, streak: 0, claimed: 0 }, quests: { day: 0, list: [], bonus: false },
   tut: 0, lastSeen: Date.now(), sound: true, music: true, px: 300, py: 1500, playTime: 0,
+  inv: {}, keep: {}, water: 6, plotsOwned: 4, plots: [], works: {}, recipesKnown: {}, book: {}, tried: [], seen: {},
+  helpers: {}, hacc: {}, fupg: { can: 0, grow: 0, yield: 0 }, skin: 'grey', skins: { grey: true }, bookRew: {},
+  week: { n: 0, pts: 0, got: [] }, ftut: 0, title: '', restoAcc: 0, lbSent: 0,
 });
 let S = DEFAULT();
 function load() {
@@ -170,9 +319,12 @@ function load() {
     if (raw) {
       const d = JSON.parse(raw), def = DEFAULT();
       S = Object.assign(def, d);
-      for (const k of ['upg', 'powers', 'stats', 'daily', 'quests']) S[k] = Object.assign(def[k], d[k] || {});
+      for (const k of ['upg', 'powers', 'stats', 'daily', 'quests', 'fupg', 'week']) S[k] = Object.assign(def[k], d[k] || {});
     }
   } catch (e) { S = DEFAULT(); }
+  while (S.plots.length < PLOT_N) S.plots.push({ s: -1, w: false, p: 0 });
+  for (const k in S.works) if (!S.works[k].jobs) S.works[k].jobs = [];
+  if (S.week.n !== weekNum()) S.week = { n: weekNum(), pts: 0, got: [] };
 }
 function save() {
   S.lastSeen = Date.now(); S.px = P.x; S.py = P.y;
@@ -211,6 +363,12 @@ const Platform = {
     } catch (e) { console.warn(e); }
     resume(); ok();
   },
+  lbType() { try { return this.name === 'playgama' && bridge.leaderboards ? bridge.leaderboards.type : 'not_available'; } catch (e) { return 'not_available'; } },
+  submitScore(sc) {
+    const t = this.lbType();
+    if (t === 'in_game' || t === 'native' || t === 'native_popup') { try { const pr = bridge.leaderboards.setScore(LB_ID, sc); if (pr && pr.catch) pr.catch(() => { }); } catch (e) { } }
+  },
+  async entries() { if (this.lbType() !== 'in_game') return null; try { return await bridge.leaderboards.getEntries(LB_ID); } catch (e) { return null; } },
   interstitial() {
     if (G.time - this.lastInter < 180) return;
     this.lastInter = G.time;
@@ -298,6 +456,7 @@ function rectFree(x, y, w, h, pad) {
     else if (y < r.y2 && y + h > r.y1 && x < r.x1 + 42 + pad && x + w > r.x1 - 42 - pad) return false;
   }
   if (x < DEN.x + DEN.w + 140 && x + w > DEN.x - 80 && y < DEN.y + DEN.h + 200 && y + h > DEN.y - 100) return false;
+  for (const r of [FARM, WORKS]) if (x < r.x + r.w + pad + 40 && x + w + pad + 40 > r.x && y < r.y + r.h + pad + 50 && y + h + pad > r.y - 60) return false;
   return true;
 }
 const HOUSE_WALLS = ['#f4e1c1', '#f7d6a0', '#e9c9a8', '#fbe7d0', '#e8d9c4'];
@@ -307,6 +466,8 @@ const STALL_GOODS = ['🍎', '🧀', '🥖', '🍇', '🥕', '🐟', '🍓', '�
 
 function genWorld() {
   rects.push(DEN);
+  BUILDINGS.forEach((b, i) => rects.push(Object.assign({ kind: 'works', id: b.id, zone: 0 }, workRect(i))));
+  rects.push(WELL);
   rects.push({ x: WATER.x, y: WATER.y, w: WATER.w, h: WATER.h, kind: 'water' });
   ZONES.forEach((z, zi) => {
     const r = mulberry32(1000 + zi * 77);
@@ -336,13 +497,17 @@ function genWorld() {
     for (let n = 0; n < z.nb; n++) {
       let kind = z.style === 'castle' ? 'house' : z.style;
       if (z.style === 'mill' && n % 2 === 1) kind = 'barn';
-      const size = { house: [110, 80], stall: [92, 58], barn: [150, 105], cabin: [96, 72], warehouse: [170, 108], mill: [96, 96] }[kind];
+      const sub = kind; if (kind === 'chalet' || kind === 'hut') kind = 'cabin';
+      const size = { house: [110, 80], stall: [92, 58], barn: [150, 105], cabin: [96, 72], warehouse: [170, 108], mill: [96, 96], crystal: [64, 44], igloo: [104, 66], lavarock: [92, 58] }[kind];
       for (let t = 0; t < 80; t++) {
         const x = z.x + m + r() * (maxX - z.x - 2 * m - size[0]), y = z.y + m + 30 + r() * (z.h - 2 * m - size[1] - 30);
         if (rectFree(x, y, size[0], size[1], kind === 'stall' ? 45 : 60)) {
           const b = { x, y, w: size[0], h: size[1], kind, zone: zi };
           if (kind === 'house') { b.wall = pick(HOUSE_WALLS, r); b.roof = z.style === 'castle' ? pick(['#6d6f8a', '#7a5ac8', '#4a6a9a'], r) : pick(HOUSE_ROOFS, r); b.door = '#8a5a2b'; }
           if (kind === 'cabin') { b.wall = '#a8703c'; b.roof = '#3f7a3a'; b.door = '#5a3315'; }
+          if (sub === 'chalet') { b.wall = '#b9804a'; b.roof = '#7a4a2a'; b.snow = true; }
+          if (sub === 'hut') { b.wall = '#8a7a4a'; b.roof = '#c9a95a'; b.door = '#4a3a1a'; }
+          if (kind === 'crystal') { b.hue = pick(['#b98cff', '#6bd4ff', '#ff8fd8'], r); }
           if (kind === 'barn') { b.wall = '#c8423a'; b.roof = '#7d7f8c'; b.door = '#8a2a20'; }
           if (kind === 'warehouse') { b.wall = '#8aa3b8'; b.roof = '#56687a'; b.door = '#4a5a6a'; }
           if (kind === 'mill') { b.wall = '#f2e6cc'; b.roof = '#b8552e'; b.door = '#8a5a2b'; b.rot = r() * TAU; }
@@ -350,6 +515,14 @@ function genWorld() {
           if (b.wall) b.wallD = shade(b.wall, -.18);
           rects.push(b); break;
         }
+      }
+    }
+    // mares (lave, marais, glace, cristal)
+    for (let n = 0; n < (z.pools || 0); n++) {
+      for (let t = 0; t < 40; t++) {
+        const w = 120 + r() * 120, h = 80 + r() * 70;
+        const x = z.x + m + r() * (z.w - 2 * m - w), y = z.y + m + r() * (z.h - 2 * m - h);
+        if (rectFree(x, y, w, h, 40)) { rects.push({ x, y, w, h, kind: 'pool', pool: z.pool, zone: zi, ph: r() * TAU }); break; }
       }
     }
     // arbres
@@ -365,7 +538,7 @@ function genWorld() {
     // décor
     for (let n = 0; n < 70; n++) {
       const x = z.x + r() * (maxX - z.x), y = z.y + r() * z.h;
-      if (nearRoad(x, y, 46)) continue;
+      if (nearRoad(x, y, 46) || inReserved(x, y, 30)) continue;
       const t = r();
       decor.push({ x, y, type: t < .6 ? 'flower' : t < .85 ? 'rock' : 'tuft', c: pick(['#ff6b8a', '#ffd84a', '#ffffff', '#b98cff', '#ff9f43'], r), s: .7 + r() * .6 });
     }
@@ -395,7 +568,7 @@ function randomSpot(zi, r = 16, tries = 30) {
   const z = ZONES[zi], maxX = z.water ? WATER.x - 30 : z.x + z.w;
   for (let i = 0; i < tries; i++) {
     const x = z.x + 40 + R() * (maxX - z.x - 80), y = z.y + 40 + R() * (z.h - 80);
-    if (!blocked(x, y, r)) return { x, y };
+    if (!blocked(x, y, r) && !inReserved(x, y, 30)) return { x, y };
   }
   return null;
 }
@@ -406,6 +579,7 @@ const G = {
   cam: { x: 600, y: 1400 }, shake: 0,
   items: [], deal: null, dealTimer: 22, lure: null, floats: [], parts: [],
   rainT: 0, rainNext: 150 + R() * 90, spawnT: 0, hudT: 0, saveT: 0, incomeAcc: 0,
+  chest: null, chestNext: 70 + R() * 60, caul: [], caulMsg: '', offline: false, offSum: {}, panelDirty: false, panelT: 0, lbT: 30,
   lastDoubleOffer: -999, lastFullHint: -99, zoneNow: -1, mmT: 0, hintT: 0, depositCount: 0,
 };
 const P = { x: 300, y: 1500, r: 15, face: 1, moving: false, stamina: 100, sprint: false,
@@ -419,7 +593,7 @@ function spawnNPCs() {
     for (let k = 0; k < z.guards; k++) {
       let x = 0, y = 0, t = 0;
       do { x = z.x + 90 + r() * (z.w - 180); y = z.y + 90 + r() * (z.h - 180); t++; }
-      while ((blocked(x, y, 20) || dist(x, y, DEPOSIT.x, DEPOSIT.y) < 520 || (z.water && x > WATER.x - 40)) && t < 120);
+      while ((blocked(x, y, 20) || dist(x, y, DEPOSIT.x, DEPOSIT.y) < 520 || inReserved(x, y, 80) || (z.water && x > WATER.x - 40)) && t < 120);
       guards.push({ x, y, hx: x, hy: y, zone: zi, state: 'patrol', wx: x, wy: y, face: 1, t: r() * 10, lost: 0, timer: 0, chased: false,
         spd: 1 + z.tier * .05, det: 1 + z.tier * .05, moving: false });
     }
@@ -460,8 +634,11 @@ function spawnItem(zi, x, y, kind) {
   const z = ZONES[zi];
   if (x == null) { const s = randomSpot(zi, 14); if (!s) return; x = s.x; y = s.y; }
   if (!kind) {
-    const tw = 7 + z.res.wood + z.res.stone + z.res.coin, roll = R() * tw;
-    kind = roll < 7 ? rollItem(zi) : roll < 7 + z.res.wood ? 'wood' : roll < 7 + z.res.wood + z.res.stone ? 'stone' : 'coin';
+    const ingW = z.ings ? 3 : 0;
+    const tw = 7 + z.res.wood + z.res.stone + z.res.coin + ingW, roll = R() * tw;
+    kind = roll < 7 ? rollItem(zi) : roll < 7 + z.res.wood ? 'wood' : roll < 7 + z.res.wood + z.res.stone ? 'stone' : roll < 7 + z.res.wood + z.res.stone + z.res.coin ? 'coin' : pick(z.ings);
+    if (ING[kind] && ING[kind].r >= 2 && !WEV.ing && R() < .4) kind = z.ings[0];
+    if (z.legend && R() < .006) kind = z.legend;
   }
   const it = { x, y, k: kind, zone: zi, ph: R() * TAU, drop: 0 };
   if (kind === 'wood' || kind === 'stone') it.a = 1 + Math.floor(R() * (1 + z.tier * .6)) + (kind === 'wood' && z.style === 'cabin' ? 1 : 0);
@@ -480,7 +657,7 @@ function maintainItems() {
 }
 
 /* ================= Suivi / progression ================= */
-function statVal(k) { return k === 'den' ? S.den : k === 'disc' ? discCount() : k === 'streak' ? S.daily.streak : k === 'lvl' ? S.lvl : (S.stats[k] || 0); }
+function statVal(k) { return k === 'den' ? S.den : k === 'disc' ? discCount() : k === 'streak' ? S.daily.streak : k === 'lvl' ? S.lvl : k === 'bookpct' ? bookPct() : k === 'helperTypes' ? HELPERS.filter(h => S.helpers[h.id]).length : (S.stats[k] || 0); }
 function track(k, a = 1) {
   S.stats[k] = (S.stats[k] || 0) + a;
   for (const q of S.quests.list) {
@@ -518,6 +695,14 @@ function pickup(it) {
     S.bag.push({ k: it.k, a: it.a }); track(it.k, it.a);
     floatText(it.x, it.y, `+${it.a} ${RES[it.k].e}`, '#fff'); sfx('pick'); return true;
   }
+  if (ING[it.k]) {
+    const d = ING[it.k]; S.bag.push({ k: it.k });
+    if (!S.seen[it.k]) { S.seen[it.k] = 1; toast(`🧺 Nouvel ingrédient : ${d.e} ${d.n}`, 'r' + d.r); }
+    if (d.leg) { track('legres'); S.bones += 1; toast(`🌟 RESSOURCE LÉGENDAIRE ! ${d.e} ${d.n} (+1 🦴)`, 'legend'); sfx('legend'); G.shake = 10; confetti(it.x, it.y, 50); }
+    else if (d.r >= 1) { sfx('rare'); sparkle(it.x, it.y, RARITY[d.r].c, 14); } else sfx('pick');
+    floatText(it.x, it.y, d.e + ' ' + d.n, RARITY[d.r].c);
+    return true;
+  }
   const d = ITEMS[it.k]; S.bag.push({ k: it.k });
   const isNew = !S.disc[it.k]; S.disc[it.k] = (S.disc[it.k] || 0) + 1;
   track('pick');
@@ -531,16 +716,17 @@ function pickup(it) {
 }
 function deposit() {
   if (!S.bag.length) return;
-  let coins = 0, wood = 0, stone = 0, xp = 0, n = 0;
+  let coins = 0, wood = 0, stone = 0, xp = 0, n = 0, ning = 0;
   for (const it of S.bag) {
     if (it.k === 'wood') wood += it.a; else if (it.k === 'stone') stone += it.a;
+    else if (ING[it.k] || (S.works.moulin && FOOD_ING.includes(it.k))) { addInv(it.k, 1); ning++; xp += 2; }
     else { const d = ITEMS[it.k]; let v = d.v; if (EV.cheese && it.k === 'cheese') v *= 1.2; coins += v; xp += Math.ceil(v / 2); n++; }
   }
   coins = Math.round(coins * valMul());
   S.bag = []; S.wood += wood; S.stone += stone;
   addCoins(coins); addXP(Math.round(xp * (EV.xp || 1)));
   track('deposits'); if (coins) track('depositValue', coins);
-  const parts = []; if (coins) parts.push(`+${fmt(coins)} 🪙`); if (wood) parts.push(`+${wood} 🪵`); if (stone) parts.push(`+${stone} 🪨`);
+  const parts = []; if (coins) parts.push(`+${fmt(coins)} 🪙`); if (wood) parts.push(`+${wood} 🪵`); if (stone) parts.push(`+${stone} 🪨`); if (ning) parts.push(`+${ning} 🧺`);
   floatText(DEPOSIT.x, DEPOSIT.y - 60, parts.join('  '), '#ffd34a', 1.4);
   sfx('deposit'); confetti(DEPOSIT.x, DEPOSIT.y - 20, 24, ['#ffd34a', '#ffb21e', '#fff']);
   if (S.tut === 2) S.tut = 3;
@@ -633,6 +819,209 @@ function confetti(x, y, n, cols) {
 function sparkle(x, y, c, n) { for (let i = 0; i < n; i++) { const a = R() * TAU, s = 40 + R() * 90; G.parts.push({ x, y: y - 10, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: .6, c, s: 4 }); } }
 function floatText(x, y, txt, c = '#fff', size = 1) { G.floats.push({ x, y: y - 20, txt, c, t: 0, size }); }
 
+/* ================= Ferme & économie ================= */
+const growTime = () => 45 / (1 + .1 * S.fupg.grow) / (WEV.grow || 1);
+const canCap = () => 6 + 3 * S.fupg.can;
+const plotCost = n => Math.round(120 * Math.pow(1.45, n - 4));
+const fupgCost = (u, l) => Math.round(u.base * Math.pow(1.7, l));
+const helperCost = (h, n) => Math.round(h.c * Math.pow(2.1, n));
+const workLvl = id => (S.works[id] && S.works[id].lvl) || 0;
+const workSpeed = id => (1 + .2 * (workLvl(id) - 1)) * (WEV.craft || 1);
+const workQueue = id => 2 + workLvl(id);
+const workUpCost = (b, l) => ({ c: Math.round(b.c * .8 * Math.pow(1.9, l)), w: Math.round(b.w * .6 * Math.pow(1.6, l)), s: Math.round(b.s * .6 * Math.pow(1.6, l)) });
+const restoInterval = () => 24 / (1 + .3 * (workLvl('restaurant') - 1));
+const bookCount = () => RECIPES.filter(r => S.book[r.id]).length;
+const bookPct = () => Math.floor(bookCount() / RECIPES.length * 100);
+const invQ = k => S.inv[k] || 0;
+function addInv(k, n) {
+  S.inv[k] = Math.max(0, (S.inv[k] || 0) + n);
+  if (n > 0) { S.seen[k] = 1; if (G.offline) G.offSum[k] = (G.offSum[k] || 0) + n; }
+}
+const hasAll = m => Object.entries(m).every(([k, n]) => invQ(k) >= n);
+function weekPts(n) { if (S.week.n !== weekNum()) S.week = { n: weekNum(), pts: 0, got: [] }; S.week.pts += n; }
+function recipeAvail(r) { return r.tier === 0 || (r.tier === 1 && S.recipesKnown[r.id]) || (r.tier === 2 && S.book[r.id]); }
+function renown() { return Math.floor(S.stats.coinsEarned / 50 + bookCount() * 400 + S.den * 250 + S.lvl * 40 + (S.stats.craft || 0) * 3 + (S.stats.secret || 0) * 600); }
+
+function plant(i) { const p = S.plots[i]; p.s = 0; p.w = false; p.p = 0; }
+function waterPlot(i, free) {
+  const p = S.plots[i]; if (p.s < 0 || p.s >= 3 || p.w) return false;
+  if (!free) { if (S.water <= 0) return false; S.water--; }
+  p.w = true; p.p = 0; track('water'); return true;
+}
+function harvest(i, auto) {
+  const p = S.plots[i]; if (p.s !== 3) return;
+  const y = 2 + Math.floor(R() * 2) + S.fupg.yield + (WEV.yield || 0);
+  addInv('wheat', y); track('harvest'); weekPts(1);
+  p.s = -1; p.w = false; p.p = 0;
+  if (R() < .02 + .004 * S.fupg.yield) { addInv('goldwheat', 1); track('legres'); if (!G.offline) { toast('🌟 Blé d\'or ! Une ressource légendaire a poussé dans ta ferme', 'legend'); sfx('legend'); } }
+  if (auto) plant(i);
+  else if (!G.offline) { const r = plotRect(i); floatText(r.x + r.w / 2, r.y, `+${y} 🌾`, '#ffd34a'); sfx('pick'); sparkle(r.x + r.w / 2, r.y + 30, '#ffd34a', 10); }
+  if (S.ftut === 2) S.ftut = 3;
+}
+function enqueue(rid, silent) {
+  const r = RMAP[rid], w = S.works[r.b];
+  if (!w || !recipeAvail(r) || w.jobs.length >= workQueue(r.b) || !hasAll(r.in)) { if (!silent) sfx('no'); return false; }
+  for (const [k, n] of Object.entries(r.in)) addInv(k, -n);
+  w.jobs.push({ r: rid, p: 0 });
+  if (!silent) sfx('click');
+  return true;
+}
+function finishCraft(rid) {
+  const r = RMAP[rid];
+  addInv(rid, 1); track('craft'); weekPts(r.tier === 2 ? 5 : 2);
+  const first = !S.book[rid];
+  S.book[rid] = (S.book[rid] || 0) + 1;
+  if (first) { checkAch(); if (!G.offline) { toast(`📕 Nouvelle recette dans le Livre : ${r.e} ${r.n} !`, 'legend'); sfx('legend'); } }
+  if (rid === 'farine' && S.ftut === 3) S.ftut = 4;
+  G.panelDirty = true;
+}
+function restoSell() {
+  let best = null;
+  for (const k in S.inv) { const r = RMAP[k]; if (!r || S.keep[k] || k === 'farine' || S.inv[k] <= (SECRET_ING.has(k) ? 2 : 0)) continue; if (!best || r.v > RMAP[best].v) best = k; }
+  if (!best) return;
+  addInv(best, -1);
+  const c = Math.round(RMAP[best].v * 1.6 * (WEV.resto || 1) * (1 + (cos().val || 0)));
+  if (G.offline) G.offSum.coins = (G.offSum.coins || 0) + c;
+  addCoins(c); track('restoSold'); weekPts(1);
+  if (!G.offline) { const b = workRect(4); floatText(b.x + b.w / 2, b.y - 30, `${RMAP[best].e} +${fmt(c)} 🪙`, '#ffd34a'); }
+  G.panelDirty = true;
+}
+function helperAct(h) {
+  if (h.prod) { addInv(h.prod, 1); return; }
+  if (h.id === 'frog') { for (let i = 0; i < S.plotsOwned; i++) if (waterPlot(i, true)) return; }
+  if (h.id === 'hedgehog') {
+    for (let i = 0; i < S.plotsOwned; i++) if (S.plots[i].s === 3) { harvest(i, true); return; }
+    for (let i = 0; i < S.plotsOwned; i++) if (S.plots[i].s === -1) { plant(i); return; }
+  }
+  if (h.id === 'squirrel' && S.works.moulin && invQ('wheat') >= 6) enqueue('farine', true);
+  if (h.id === 'owl') {
+    const pool = []; ZONES.forEach((z, i) => { if (unlocked(i) && z.ings) z.ings.forEach(k => pool.push(k)); });
+    FOOD_ING.forEach(k => pool.push(k));
+    addInv(pick(pool), 1);
+  }
+}
+function tickEconomy(dt) {
+  const gt = growTime();
+  for (let i = 0; i < S.plotsOwned; i++) { const p = S.plots[i]; if (p.s >= 0 && p.s < 3 && p.w) { p.p += dt; if (p.p >= gt) { p.s++; p.w = false; p.p = 0; } } }
+  for (const h of HELPERS) {
+    const n = S.helpers[h.id] || 0; if (!n) continue;
+    const iv = h.int / n; S.hacc[h.id] = (S.hacc[h.id] || 0) + dt;
+    let guard = 0; while (S.hacc[h.id] >= iv && guard++ < 50) { S.hacc[h.id] -= iv; helperAct(h); }
+  }
+  for (const b of BUILDINGS) {
+    const w = S.works[b.id]; if (!w || !w.jobs.length) continue;
+    w.jobs[0].p += dt * workSpeed(b.id);
+    let guard = 0;
+    while (w.jobs.length && w.jobs[0].p >= RMAP[w.jobs[0].r].t && guard++ < 50) { const over = w.jobs[0].p - RMAP[w.jobs[0].r].t; const done = w.jobs.shift(); finishCraft(done.r); if (w.jobs.length) w.jobs[0].p += over; }
+  }
+  if (S.works.restaurant) { S.restoAcc += dt; const iv = restoInterval(); let g2 = 0; while (S.restoAcc >= iv && g2++ < 50) { S.restoAcc -= iv; restoSell(); } }
+}
+function simulateOffline() {
+  let el = Math.min(8 * 3600, (Date.now() - (S.lastSeen || Date.now())) / 1000);
+  if (el < 30) return;
+  G.offline = true; G.offSum = {};
+  const step = el > 3600 ? 10 : 3;
+  while (el > 0) { const d = Math.min(step, el); tickEconomy(d); el -= d; }
+  G.offline = false;
+  const keys = Object.keys(G.offSum).filter(k => k !== 'coins');
+  if (!keys.length && !G.offSum.coins) return;
+  const list = keys.map(k => `<span class="cost">${info(k).e} ${G.offSum[k]}</span>`).join(' ');
+  popup(`<div class="big-e">🌾🐾</div><h2>Ta ferme a travaillé !</h2><p>Pendant ton absence, tes assistants et tes ateliers ont produit :</p><div class="row" style="justify-content:center;margin:10px 0">${list}</div>${G.offSum.coins ? `<p>Ventes du restaurant : <b>+${fmt(G.offSum.coins)} 🪙</b></p>` : ''}`,
+    [{ label: 'Super !', cls: 'orange' }]);
+}
+function farmUpdate(dt) {
+  // puits
+  if (dist(P.x, P.y, WELL.x + WELL.w / 2, WELL.y + WELL.h + 12) < 62 && S.water < canCap()) {
+    G.wellAcc = (G.wellAcc || 0) + dt;
+    if (G.wellAcc > .18) { G.wellAcc = 0; S.water++; tone(500 + S.water * 40, .07, 'sine', .05); if (S.water === canCap()) floatText(P.x, P.y - 60, '💧 Arrosoir plein !', '#6bd4ff'); }
+  }
+  G.farmCD = (G.farmCD || 0) - dt;
+  if (G.farmCD <= 0) {
+    for (let i = 0; i < S.plotsOwned; i++) {
+      const r = plotRect(i); if (!inRect(P.x, P.y, r, 4)) continue;
+      const p = S.plots[i];
+      if (p.s === -1) { plant(i); sfx('pick'); floatText(r.x + r.w / 2, r.y, '🌱 Planté !', '#8fe36a'); G.farmCD = .2; if (S.ftut === 0) S.ftut = 1; }
+      else if (p.s === 3) { harvest(i); G.farmCD = .2; }
+      else if (!p.w) {
+        if (waterPlot(i)) { tone(900, .12, 'sine', .06); floatText(r.x + r.w / 2, r.y, '💧', '#6bd4ff'); G.farmCD = .2; if (S.ftut === 1) S.ftut = 2; for (let k = 0; k < 6; k++) G.parts.push({ x: r.x + R() * r.w, y: r.y + R() * 20, vx: 0, vy: 60, t: 0, life: .4, c: '#6bd4ff', s: 3 }); }
+        else if (G.time - (G.lastWaterHint || -9) > 3) { G.lastWaterHint = G.time; floatText(P.x, P.y - 60, 'Arrosoir vide ! Va au puits 💧', '#6bd4ff'); sfx('no'); }
+      }
+      break;
+    }
+  }
+  // atelier / chaudron à proximité
+  let ctxT = null;
+  BUILDINGS.forEach((b, i) => { const r = workRect(i); if (dist(P.x, P.y, r.x + r.w / 2, r.y + r.h + 22) < 52) ctxT = b; });
+  const btn = $('#ctx-btn');
+  if (ctxT) { const txt = S.works[ctxT.id] ? `${ctxT.e} Entrer : ${ctxT.n}` : `🔨 ${ctxT.n} : construire`; if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.id = ctxT.id; btn.classList.remove('hidden'); }
+  else btn.classList.add('hidden');
+}
+function openWorks(id) { G.focusWork = id; openPanel(id === 'atelier' && S.works.atelier ? 'cauldron' : 'works'); }
+
+/* coffres rares dans le monde */
+function spawnChest() {
+  const zs = ZONES.map((z, i) => i).filter(unlocked);
+  for (let t = 0; t < 20; t++) {
+    const zi = pick(zs), s = randomSpot(zi, 18); if (!s) continue;
+    const d = dist(s.x, s.y, P.x, P.y); if (d < 300 || d > 1600) continue;
+    const roll = R() * 100, type = roll < 10 + ZONES[zi].tier * 2 ? 'gold' : roll < 42 ? 'silver' : 'wood';
+    G.chest = { x: s.x, y: s.y, type, t: 90 };
+    toast(`🧰 Un ${CHESTS[type].n.toLowerCase()} est apparu ${ZONES[zi].n.replace(/^(Le|La|Les)\s/, m => ({ 'Le ': 'au ', 'La ': 'à la ', 'Les ': 'aux ' })[m])} !`, 'gold'); sfx('deal');
+    return;
+  }
+}
+function chestRewards(type) {
+  const pool = [...FOOD_ING]; ZONES.forEach((z, i) => { if (unlocked(i) && z.ings) z.ings.forEach(k => pool.push(k)); });
+  const r = { c: 0, b: 0, items: {} };
+  const add = (k, n) => r.items[k] = (r.items[k] || 0) + n;
+  if (type === 'wood') { r.c = 60 + S.den * 35; for (let i = 0; i < 2; i++) add(pick(pool), 1 + Math.floor(R() * 2)); add('wheat', 5); }
+  if (type === 'silver') { r.c = 180 + S.den * 70; r.b = 1; for (let i = 0; i < 3; i++) add(pick(pool), 1 + Math.floor(R() * 3)); if (R() < .25) add(pick(LEG_RES.slice(0, 2)), 1); }
+  if (type === 'gold') { r.c = 450 + S.den * 140; r.b = 3; for (let i = 0; i < 4; i++) add(pick(pool), 2 + Math.floor(R() * 3)); add(R() < .3 ? 'phoenix' : pick(LEG_RES.slice(0, 2)), 1); }
+  return r;
+}
+function openChest(type) {
+  const r = chestRewards(type);
+  addCoins(r.c); S.bones += r.b;
+  for (const [k, n] of Object.entries(r.items)) { addInv(k, n); if (ING[k] && ING[k].leg) track('legres'); }
+  track('chest'); weekPts(5); sfx('legend');
+  const list = Object.entries(r.items).map(([k, n]) => `<span class="cost">${info(k).e} ${n} ${info(k).n}</span>`).join(' ');
+  popup(`<div class="chest-anim" style="--cc:${CHESTS[type].c}"></div><h2>${CHESTS[type].n} !</h2><div class="row" style="justify-content:center;margin:10px 0">${list}</div><p><b>+${fmt(r.c)} 🪙</b>${r.b ? ` · <b>+${r.b} 🦴</b>` : ''}</p>`, [{ label: 'Génial !', cls: 'orange' }]);
+}
+function claimBookReward(p) {
+  if (S.bookRew[p] || bookPct() < p) return;
+  S.bookRew[p] = true;
+  if (p === 25) { S.bones += 10; openChest('silver'); }
+  if (p === 50) { S.bones += 20; S.skins.chef = true; toast('🏅 Skin débloqué : Grand Chef Loup !', 'legend'); }
+  if (p === 75) { S.costumes.goldtoque = true; openChest('gold'); toast('🏆 Toque d\'or débloquée !', 'legend'); }
+  if (p === 100) { S.bones += 100; S.skins.rainbow = true; S.title = 'Grand Chef du Royaume'; S.skin = 'rainbow'; toast('🌈 Tu es le Grand Chef du Royaume !', 'legend', 5000); confetti(P.x, P.y - 40, 120); }
+  sfx('legend');
+}
+/* chaudron d'expérimentation */
+function brew() {
+  const sel = G.caul || [];
+  if (sel.length < 2) { G.caulMsg = 'Ajoute au moins 2 ingrédients.'; return; }
+  const key = [...sel].sort().join('+');
+  for (const r of RECIPES) {
+    if (r.tier !== 2) continue;
+    if (Object.keys(r.in).sort().join('+') !== key) continue;
+    if (S.book[r.id]) { G.caulMsg = `Tu connais déjà ${r.e} ${r.n} : lance-la dans l'Atelier légendaire !`; return; }
+    sel.forEach(k => addInv(k, -1));
+    S.book[r.id] = 1; addInv(r.id, 1); track('secret'); track('craft'); weekPts(15); addXP(200);
+    G.caul = []; G.caulMsg = `✨ Recette secrète découverte : ${r.e} ${r.n} !`;
+    sfx('legend'); confetti(P.x, P.y - 40, 80); checkAch();
+    popup(`<div class="big-e">${r.e}</div><h2>Recette secrète !</h2><p><b>${r.n}</b> rejoint le Livre des Recettes du Loup.</p><p class="sub">Tu peux maintenant la préparer dans l'Atelier légendaire (valeur ${fmt(r.v)} 🪙).</p>`, [{ label: 'Incroyable !', cls: 'orange' }]);
+    return;
+  }
+  if (S.tried.includes(key)) { G.caulMsg = 'Tu as déjà essayé ce mélange… sans succès.'; return; }
+  let best = 0;
+  for (const r of RECIPES) if (r.tier === 2 && !S.book[r.id]) { const ks = Object.keys(r.in); best = Math.max(best, sel.filter(k => ks.includes(k)).length / ks.length); }
+  sel.forEach(k => { if (!info(k).leg) addInv(k, -1); });
+  S.tried.push(key); if (S.tried.length > 300) S.tried.shift();
+  track('experiment'); addXP(5); sfx('lose');
+  G.caul = [];
+  G.caulMsg = best >= .66 ? '🔥 Ça chauffe ! Tu es tout près d\'une recette secrète…' : best >= .33 ? '♨️ Tiède… un des ingrédients semble prometteur.' : '❄️ Froid… ce mélange ne donne rien.';
+}
+
 /* ================= Entrées ================= */
 const keys = {};
 const JOY = { on: false, id: null, ox: 0, oy: 0, x: 0, y: 0 };
@@ -649,6 +1038,8 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.code === 'KeyP') openPanel('den');
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('keydown', e => { if (G.state === 'play' && (e.code === 'Enter' || e.code === 'KeyC') && !$('#ctx-btn').classList.contains('hidden') && $('#modal').classList.contains('hidden')) openWorks($('#ctx-btn').dataset.id); });
+$('#ctx-btn').addEventListener('click', () => { audio(); openWorks($('#ctx-btn').dataset.id); });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 const joyEl = $('#joy'), joyBase = $('#joy-base'), joyKnob = $('#joy-knob');
 joyEl.addEventListener('pointerdown', e => {
@@ -675,7 +1066,7 @@ if ('ontouchstart' in window || matchMedia('(pointer:coarse)').matches) document
 /* ================= Mise à jour ================= */
 function update(dt) {
   G.time += dt; S.playTime += dt;
-  updatePlayer(dt); updateGuards(dt); updateRivals(dt); updateItems(dt); updateDeal(dt); updateEvents(dt);
+  updatePlayer(dt); farmUpdate(dt); updateGuards(dt); updateRivals(dt); updateItems(dt); updateDeal(dt); updateEvents(dt);
   // revenu passif du garde-manger
   G.incomeAcc += denIncome() / 60 * dt;
   if (G.incomeAcc >= 1) { const a = Math.floor(G.incomeAcc); G.incomeAcc -= a; addCoins(a); }
@@ -713,7 +1104,7 @@ function updatePlayer(dt) {
 }
 function guardCanSee(g, det) {
   if (P.hidden || P.shadowT > 0) return false;
-  if (dist(P.x, P.y, DEPOSIT.x, DEPOSIT.y) < 230) return false;
+  if (dist(P.x, P.y, DEPOSIT.x, DEPOSIT.y) < 230 || inReserved(P.x, P.y, 20)) return false;
   return dist(g.x, g.y, P.x, P.y) < det;
 }
 function guardMove(g, tx, ty, s, dt) {
@@ -721,7 +1112,7 @@ function guardMove(g, tx, ty, s, dt) {
   if (l < 2) { g.moving = false; return true; }
   const st = Math.min(l, s * dt);
   const ox = g.x, oy = g.y;
-  moveEnt(g, dx / l * st, dy / l * st, 16, (x, y, r) => blocked(x, y, r) || zoneAt(x, y) !== g.zone || dist(x, y, DEPOSIT.x, DEPOSIT.y) < 200);
+  moveEnt(g, dx / l * st, dy / l * st, 16, (x, y, r) => blocked(x, y, r) || zoneAt(x, y) !== g.zone || dist(x, y, DEPOSIT.x, DEPOSIT.y) < 200 || inReserved(x, y, 25));
   g.moving = true; if (Math.abs(dx) > 4) g.face = dx > 0 ? 1 : -1;
   if (Math.hypot(g.x - ox, g.y - oy) < st * .3) { g.stuck = (g.stuck || 0) + dt; if (g.stuck > .6) { g.stuck = 0; return true; } } else g.stuck = 0;
   return l < 8;
@@ -740,7 +1131,7 @@ function updateGuards(dt) {
     switch (g.state) {
       case 'patrol':
         if (guardMove(g, g.wx, g.wy, 62, dt)) {
-          for (let t = 0; t < 10; t++) { const a = R() * TAU, r = 60 + R() * 240, x = g.hx + Math.cos(a) * r, y = g.hy + Math.sin(a) * r; if (!blocked(x, y, 16) && zoneAt(x, y) === g.zone && dist(x, y, DEPOSIT.x, DEPOSIT.y) > 420) { g.wx = x; g.wy = y; break; } }
+          for (let t = 0; t < 10; t++) { const a = R() * TAU, r = 60 + R() * 240, x = g.hx + Math.cos(a) * r, y = g.hy + Math.sin(a) * r; if (!blocked(x, y, 16) && zoneAt(x, y) === g.zone && dist(x, y, DEPOSIT.x, DEPOSIT.y) > 420 && !inReserved(x, y, 60)) { g.wx = x; g.wy = y; break; } }
         }
         if (see && P.invT <= 0) { g.state = 'chase'; g.lost = 0; g.chased = true; sfx('alert'); }
         break;
@@ -770,7 +1161,7 @@ function updateRivals(dt) {
   for (const r of rivals) {
     r.t += dt;
     if (!unlocked(r.zone)) continue;
-    const test = (x, y, rr) => blocked(x, y, rr) || zoneAt(x, y) !== r.zone;
+    const test = (x, y, rr) => blocked(x, y, rr) || zoneAt(x, y) !== r.zone || inReserved(x, y, 10);
     let tx = r.wx, ty = r.wy, s = 40;
     if (r.target && G.deal) {
       if (r.delay > 0) { r.delay -= dt; continue; }
@@ -818,6 +1209,11 @@ function updateDeal(dt) {
   if (d.t <= 0) { toast('⌛ La promo est terminée…', 'bad'); endDeal(); }
 }
 function updateEvents(dt) {
+  if (G.chest) {
+    G.chest.t -= dt;
+    if (dist(G.chest.x, G.chest.y, P.x, P.y) < 38) { const t = G.chest.type; G.chest = null; openChest(t); }
+    else if (G.chest.t <= 0) { G.chest = null; toast('🧰 Le coffre a disparu…', 'bad'); }
+  } else { G.chestNext -= dt * (WEV.chest || 1); if (G.chestNext <= 0 && S.tut >= 3) { G.chestNext = 130 + R() * 110; spawnChest(); } }
   if (G.rainT > 0) {
     G.rainT -= dt;
     if (R() < dt * 5) {
@@ -837,12 +1233,22 @@ const TUTO = [
   () => 'Ouvre la Tanière 🏠 pour l\'améliorer et débloquer Le Marché !',
   () => 'Méfie-toi des chiens 🐕 ! Cache-toi dans les buissons 🌿 ou fais une Ruée ⚡',
 ];
+const FTUTO = [
+  () => '🌾 Va à ta ferme (sous la tanière) et marche sur une parcelle pour planter du blé',
+  () => '💧 Remplis ton arrosoir au puits, puis marche sur les pousses pour les arroser',
+  () => '⏳ Toutes les 45 s le blé a soif : arrose-le à chaque stade, puis récolte-le quand il est doré',
+  () => S.works.moulin ? '🌀 Entre dans le Moulin et transforme 3 blés en farine' : '🌀 Construis le Moulin (en haut, au-dessus de la tanière) pour faire de la farine',
+];
 function updateTutorial(dt) {
   if (S.tut === 0 && P.moved > 220) S.tut = 1;
   if (S.tut === 3 && S.den >= 2) { S.tut = 4; G.hintT = 9; }
   if (S.tut === 4) { G.hintT -= dt; if (G.hintT <= 0) S.tut = 5; }
   const h = $('#hint');
-  if (S.tut < TUTO.length) { const txt = TUTO[S.tut](); if (h.textContent !== txt) { h.textContent = txt; h.classList.remove('hidden'); } }
+  let tip = null;
+  if (S.tut < 3) tip = TUTO[S.tut]();
+  else if (S.ftut < FTUTO.length) tip = FTUTO[S.ftut]();
+  else if (S.tut < TUTO.length) tip = TUTO[S.tut]();
+  if (tip) { if (h.textContent !== tip) h.textContent = tip; h.classList.remove('hidden'); }
   else if (S.bag.length >= bagCap()) { const txt = '🎒 Sac plein ! Rapporte ton butin à la tanière'; if (h.textContent !== txt) h.textContent = txt; h.classList.remove('hidden'); }
   else h.classList.add('hidden');
 }
@@ -949,6 +1355,9 @@ function drawHat(h, hx, hy, dark) {
     case 'ninja': ctx.fillStyle = '#2a2a3a'; ctx.beginPath(); ctx.roundRect(hx - 13, hy - 8, 26, 9, 3); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(hx - 12, hy - 5); ctx.quadraticCurveTo(hx - 24, hy - 10 + Math.sin(G.t * 8) * 3, hx - 30, hy - 2); ctx.lineWidth = 4; ctx.strokeStyle = '#2a2a3a'; ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(hx + 5, hy - 3.5, 4, 2.5, 0, 0, TAU); ctx.fill(); ell(hx + 6.5, hy - 3.5, 1.8, 1.8, '#000'); break;
+    case 'goldtoque': ctx.fillStyle = '#ffd34a';
+      for (const [cx, cy, r] of [[hx - 7, hy - 26, 8], [hx + 6, hy - 27, 8], [hx, hy - 32, 9]]) { ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill(); ctx.stroke(); }
+      ctx.beginPath(); ctx.roundRect(hx - 11, hy - 22, 22, 10, 3); ctx.fill(); ctx.stroke(); ell(hx, hy - 17, 2.5, 2.5, '#e8352a'); break;
     case 'crown': ctx.fillStyle = '#ffc928'; ctx.beginPath(); ctx.moveTo(hx - 11, hy - 11); ctx.lineTo(hx - 12, hy - 25); ctx.lineTo(hx - 5, hy - 18); ctx.lineTo(hx, hy - 28); ctx.lineTo(hx + 5, hy - 18); ctx.lineTo(hx + 12, hy - 25); ctx.lineTo(hx + 11, hy - 11); ctx.closePath(); ctx.fill(); ctx.stroke();
       ell(hx, hy - 15, 2.5, 2.5, '#e8352a'); ell(hx - 7, hy - 14, 1.8, 1.8, '#2f8be0'); ell(hx + 7, hy - 14, 1.8, 1.8, '#3fae35'); break;
   }
@@ -959,9 +1368,19 @@ function drawBuilding(b) {
   ctx.lineWidth = 2.5; ctx.strokeStyle = OUT; ctx.lineJoin = 'round';
   if (b.kind === 'den') return drawDen(b);
   if (b.kind === 'castle') return drawCastle(b);
+  if (b.kind === 'works') return drawWorks(b);
+  if (b.kind === 'well') return drawWell(b);
+  if (b.kind === 'igloo') return drawIgloo(b);
+  if (b.kind === 'crystal') return drawCrystal(b);
+  if (b.kind === 'lavarock') return drawLavaRock(b);
   ell(x + w / 2 + 12, y + h + 2, w * .62, 13, 'rgba(0,0,0,.18)');
   if (b.kind === 'stall') return drawStall(b);
   if (b.kind === 'mill') return drawMill(b);
+  drawHouseBody(b);
+}
+function drawHouseBody(b) {
+  const { x, y, w, h } = b;
+  ctx.lineWidth = 2.5; ctx.strokeStyle = OUT;
   const wallH = b.kind === 'warehouse' ? 58 : b.kind === 'barn' ? 62 : 46, wy = y + h - wallH;
   const g = ctx.createLinearGradient(0, wy, 0, y + h); g.addColorStop(0, b.wall); g.addColorStop(1, b.wallD);
   ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x, wy, w, wallH, 4); ctx.fill(); ctx.stroke();
@@ -987,9 +1406,174 @@ function drawBuilding(b) {
     ctx.strokeStyle = 'rgba(0,0,0,.15)'; ctx.lineWidth = 2;
     for (let i = 1; i < 4; i++) { const f = i / 4, yy = top + (ry - top) * f; ctx.beginPath(); ctx.moveTo(x + 4 - 14 * f, yy); ctx.lineTo(x + w - 4 + 14 * f, yy); ctx.stroke(); }
     ctx.strokeStyle = OUT; ctx.lineWidth = 2.5;
+    if (b.snow) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(x + 2, top + 12); ctx.lineTo(x + 4, top); ctx.lineTo(x + w - 4, top); ctx.lineTo(x + w - 2, top + 12); for (let sx = x + w - 2; sx > x + 2; sx -= 12) ctx.quadraticCurveTo(sx - 6, top + 20, sx - 12, top + 12); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     if (b.kind === 'house') { ctx.fillStyle = '#9a5a3a'; ctx.beginPath(); ctx.rect(x + w - 30, top - 14, 13, 20); ctx.fill(); ctx.stroke();
       const sm = (G.t * .6 + b.x * .01) % 1; ctx.fillStyle = `rgba(255,255,255,${.6 * (1 - sm)})`; ctx.beginPath(); ctx.arc(x + w - 23 + sm * 8, top - 20 - sm * 26, 5 + sm * 6, 0, TAU); ctx.fill(); }
   }
+}
+function drawWorks(b) {
+  const def = BMAP[b.id], own = S.works[b.id], { x, y, w, h } = b;
+  ell(x + w / 2 + 10, y + h + 2, w * .6, 12, 'rgba(0,0,0,.18)');
+  ctx.lineWidth = 2.5; ctx.strokeStyle = OUT;
+  if (!own) {
+    ctx.fillStyle = 'rgba(150,110,60,.35)'; ctx.beginPath(); ctx.roundRect(x, y + 10, w, h - 10, 6); ctx.fill();
+    ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 4;
+    for (const px of [x + 6, x + w - 6]) { ctx.beginPath(); ctx.moveTo(px, y + h); ctx.lineTo(px, y - 6); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(x + 6, y + 6); ctx.lineTo(x + w - 6, y + h - 8); ctx.moveTo(x + w - 6, y + 6); ctx.lineTo(x + 6, y + h - 8); ctx.stroke();
+    ctx.fillStyle = '#e9c08a'; ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(x + 4, y - 30, w - 8, 34, 8); ctx.fill(); ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#5a3315';
+    ctx.font = '900 11px "Trebuchet MS",sans-serif'; ctx.fillText(def.n.split(' ')[0].toUpperCase(), x + w / 2, y - 20);
+    ctx.font = '900 10px "Trebuchet MS",sans-serif'; ctx.fillText(S.den >= def.den ? '🔨 À construire' : `🔒 Tanière ${def.den}`, x + w / 2, y - 7);
+    return;
+  }
+  const hb = { x, y, w, h, kind: 'house', wall: def.wall, wallD: shade(def.wall, -.18), roof: def.roof, door: '#8a5a2b' };
+  drawHouseBody(hb);
+  if (b.id === 'moulin') {
+    ctx.save(); ctx.translate(x + w / 2, y - 14); ctx.rotate(G.t * (S.works.moulin.jobs.length ? 2.5 : .4));
+    for (let i = 0; i < 4; i++) { ctx.rotate(TAU / 4); ctx.fillStyle = '#f5ead0'; ctx.beginPath(); ctx.rect(3, -5, 44, 10); ctx.fill(); ctx.stroke(); }
+    ell(0, 0, 5, 5, '#8a5a2b'); ctx.restore();
+  }
+  if (b.id === 'restaurant') { for (let i = 0; i < 5; i++) { ctx.fillStyle = i % 2 ? '#fff' : '#e8352a'; ctx.beginPath(); ctx.rect(x + i * w / 5, y + h - 50, w / 5, 10); ctx.fill(); } ctx.strokeRect(x, y + h - 50, w, 10); }
+  if (b.id === 'atelier') { const gl = .5 + Math.sin(G.t * 3) * .3; ell(x + w / 2, y - 26, 16, 16, `rgba(185,140,255,${gl})`); }
+  // enseigne
+  ctx.fillStyle = '#fff8e8'; ctx.beginPath(); ctx.arc(x + w / 2, y - (b.id === 'moulin' ? 46 : 26), 14, 0, TAU); ctx.fill(); ctx.stroke();
+  drawEmo(def.e, 18, x + w / 2, y - (b.id === 'moulin' ? 46 : 26));
+  const job = own.jobs[0];
+  if (job) {
+    const r = RMAP[job.r], pr = Math.min(1, job.p / r.t), bx = x + w / 2 - 30, by = y - 78;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(bx - 4, by - 4, 68, 30, 10); ctx.fill(); ctx.stroke();
+    drawEmo(r.e, 16, bx + 10, by + 11);
+    ctx.fillStyle = '#e6d6b5'; ctx.fillRect(bx + 22, by + 7, 36, 8); ctx.fillStyle = '#46b33a'; ctx.fillRect(bx + 22, by + 7, 36 * pr, 8); ctx.lineWidth = 1.5; ctx.strokeRect(bx + 22, by + 7, 36, 8); ctx.lineWidth = 2.5;
+    if (own.jobs.length > 1) { ctx.fillStyle = '#5a3315'; ctx.font = '900 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('+' + (own.jobs.length - 1), bx + 40, by + 22); }
+  }
+  ctx.fillStyle = '#f08a24'; ctx.font = '900 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('★'.repeat(own.lvl), x + w / 2, y + h + 9);
+}
+function drawWell(b) {
+  const { x, y, w, h } = b;
+  ell(x + w / 2 + 6, y + h + 2, w * .6, 9, 'rgba(0,0,0,.2)');
+  ctx.lineWidth = 2.5; ctx.strokeStyle = OUT;
+  ctx.fillStyle = '#9a9aa8'; ctx.beginPath(); ctx.roundRect(x, y + 8, w, h - 8, 8); ctx.fill(); ctx.stroke();
+  ell(x + w / 2, y + 12, w / 2 - 4, 8, '#2b7fc0'); ctx.stroke();
+  ctx.fillStyle = '#8a5a2b'; ctx.fillRect(x + 2, y - 30, 6, 40); ctx.strokeRect(x + 2, y - 30, 6, 40); ctx.fillRect(x + w - 8, y - 30, 6, 40); ctx.strokeRect(x + w - 8, y - 30, 6, 40);
+  ctx.fillStyle = '#c0503a'; ctx.beginPath(); ctx.moveTo(x - 6, y - 26); ctx.lineTo(x + w / 2, y - 46); ctx.lineTo(x + w + 6, y - 26); ctx.closePath(); ctx.fill(); ctx.stroke();
+  if (S.water < canCap()) drawEmo('💧', 16, x + w / 2, y - 60 + Math.sin(G.t * 4) * 3);
+}
+function drawIgloo(b) {
+  const { x, y, w, h } = b, cx = x + w / 2;
+  ell(cx + 10, y + h + 2, w * .6, 12, 'rgba(0,0,0,.15)');
+  const g = ctx.createRadialGradient(cx - 20, y, 5, cx, y + h, w); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#bcd3ea');
+  ctx.fillStyle = g; ctx.strokeStyle = '#4a6a8a'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(x, y + h); ctx.bezierCurveTo(x, y - 40, x + w, y - 40, x + w, y + h); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = 'rgba(74,106,138,.35)'; ctx.lineWidth = 1.5;
+  for (const yy of [y + h - 18, y + h - 38, y + 4]) { ctx.beginPath(); ctx.moveTo(x + 6, yy); ctx.lineTo(x + w - 6, yy); ctx.stroke(); }
+  ctx.fillStyle = '#2a3a4a'; ctx.strokeStyle = '#4a6a8a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(cx - 16, y + h); ctx.lineTo(cx - 16, y + h - 16); ctx.arc(cx, y + h - 16, 16, Math.PI, 0); ctx.lineTo(cx + 16, y + h); ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+function drawCrystal(b) {
+  const { x, y, w, h } = b, cx = x + w / 2, gl = .3 + Math.sin(G.t * 2 + x) * .15;
+  ell(cx, y + h - 4, w * .7, 14, `rgba(200,160,255,${gl})`);
+  ctx.strokeStyle = '#2a1a40'; ctx.lineWidth = 2.5;
+  for (const [dx, hh, ww, a] of [[-16, 58, 16, -.3], [16, 50, 15, .35], [0, 80, 20, 0], [-4, 34, 12, -.6]]) {
+    ctx.save(); ctx.translate(cx + dx, y + h - 6); ctx.rotate(a);
+    const g = ctx.createLinearGradient(-ww, 0, ww, 0); g.addColorStop(0, '#ffffff'); g.addColorStop(.4, b.hue); g.addColorStop(1, shade(b.hue, -.35));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-ww / 2, 0); ctx.lineTo(-ww / 2, -hh * .75); ctx.lineTo(0, -hh); ctx.lineTo(ww / 2, -hh * .75); ctx.lineTo(ww / 2, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+}
+function drawLavaRock(b) {
+  const { x, y, w, h } = b, cx = x + w / 2;
+  ell(cx + 8, y + h + 2, w * .6, 12, 'rgba(0,0,0,.3)');
+  const g = ctx.createRadialGradient(cx - 15, y, 5, cx, y + h, w); g.addColorStop(0, '#6a5a58'); g.addColorStop(1, '#2a2020');
+  ctx.fillStyle = g; ctx.strokeStyle = '#120808'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x + 8, y + 10); ctx.lineTo(x + w * .35, y - 22); ctx.lineTo(x + w * .6, y - 6); ctx.lineTo(x + w * .8, y - 28); ctx.lineTo(x + w, y + h); ctx.closePath(); ctx.fill(); ctx.stroke();
+  const gl = .6 + Math.sin(G.t * 3 + x) * .3;
+  ctx.strokeStyle = `rgba(255,${120 + gl * 60 | 0},40,${gl})`; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(x + w * .35, y - 10); ctx.lineTo(x + w * .45, y + 20); ctx.lineTo(x + w * .38, y + h - 6); ctx.moveTo(x + w * .78, y - 14); ctx.lineTo(x + w * .7, y + 26); ctx.stroke();
+}
+function drawPools(vx0, vy0, vx1, vy1) {
+  for (const b of rects) {
+    if (b.kind !== 'pool' || b.x > vx1 || b.x + b.w < vx0 || b.y > vy1 || b.y + b.h < vy0) continue;
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    const col = { lava: ['#ffb02e', '#e8401a', '#5a2010'], swamp: ['#6f8a4a', '#3f5a2a', '#2a3a1a'], ice: ['#e6f6ff', '#9fd0f0', '#5a8ab0'], crystal: ['#c9a8ff', '#6a4ad0', '#2a1a50'] }[b.pool];
+    ell(cx, cy, b.w / 2 + 8, b.h / 2 + 6, col[2]);
+    const g = ctx.createRadialGradient(cx - b.w * .15, cy - b.h * .15, 5, cx, cy, b.w / 2);
+    g.addColorStop(0, col[0]); g.addColorStop(1, col[1]);
+    ell(cx, cy, b.w / 2, b.h / 2, g);
+    if (b.pool === 'lava') { for (let i = 0; i < 3; i++) { const t = (G.t * .7 + i / 3 + b.ph) % 1; ctx.globalAlpha = 1 - t; ell(cx + Math.sin(i * 2 + b.ph) * b.w * .25, cy + Math.cos(i * 3) * b.h * .2, 4 + t * 8, 3 + t * 6, '#ffe27a'); } ctx.globalAlpha = 1; }
+    if (b.pool === 'swamp') { drawEmo('🪷', 18, cx - b.w * .2, cy); ell(cx + b.w * .2, cy - 6, 14, 6, '#5aa040'); }
+    if (b.pool === 'ice') { ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx - b.w * .3, cy - 6); ctx.lineTo(cx - b.w * .1, cy + 4); ctx.lineTo(cx + b.w * .2, cy - 8); ctx.stroke(); }
+    if (b.pool === 'crystal') { const gl = .4 + Math.sin(G.t * 2 + b.ph) * .2; ell(cx, cy, b.w * .3, b.h * .25, `rgba(255,255,255,${gl})`); }
+  }
+}
+function drawWheat(cx, cy, s, t) {
+  ctx.lineCap = 'round';
+  if (s === 0) { ctx.strokeStyle = '#6fbf4a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - 3, cy - 5); ctx.moveTo(cx, cy); ctx.lineTo(cx + 3, cy - 6); ctx.stroke(); return; }
+  const hgt = s === 1 ? 11 : s === 2 ? 18 : 24, col = s === 3 ? '#e8b33a' : s === 2 ? '#8bd65a' : '#6fbf4a';
+  for (const dx of [-5, 0, 5]) {
+    const sw = Math.sin(t * 2 + cx * .1 + dx) * (s === 3 ? 3 : 1.5);
+    ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(cx + dx, cy); ctx.quadraticCurveTo(cx + dx, cy - hgt / 2, cx + dx + sw, cy - hgt); ctx.stroke();
+    if (s >= 2) { ctx.fillStyle = s === 3 ? '#f5cf4a' : '#b8e88a'; ctx.strokeStyle = s === 3 ? '#a8761a' : '#4a8a2a'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(cx + dx + sw, cy - hgt - 3, 2.6, 5.5, sw * .08, 0, TAU); ctx.fill(); ctx.stroke(); }
+  }
+  ctx.lineCap = 'butt';
+}
+function drawFarm(vx0, vy0, vx1, vy1) {
+  if (FARM.x > vx1 || FARM.x + FARM.w < vx0 || FARM.y > vy1 || FARM.y + FARM.h < vy0) return;
+  ctx.fillStyle = 'rgba(140,100,50,.16)'; ctx.beginPath(); ctx.roundRect(FARM.x, FARM.y, FARM.w, FARM.h, 16); ctx.fill();
+  ctx.strokeStyle = '#a8703c'; ctx.lineWidth = 5; ctx.setLineDash([4, 14]); ctx.lineCap = 'round'; ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'butt';
+  ctx.fillStyle = '#e9c08a'; ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(FARM.x + 200, FARM.y - 14, 200, 26, 8); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#5a3315'; ctx.font = '900 14px "Trebuchet MS",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🌾 FERME DU LOUP', FARM.x + 300, FARM.y);
+  const gt = growTime();
+  for (let i = 0; i < PLOT_N; i++) {
+    const r = plotRect(i);
+    if (i >= S.plotsOwned) {
+      if (i === S.plotsOwned) {
+        ctx.strokeStyle = 'rgba(90,50,20,.5)'; ctx.lineWidth = 2.5; ctx.setLineDash([6, 6]); ctx.strokeRect(r.x, r.y, r.w, r.h); ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(90,50,20,.75)'; ctx.font = '900 11px "Trebuchet MS",sans-serif'; ctx.fillText('＋ Parcelle', r.x + r.w / 2, r.y + r.h / 2 - 7); ctx.fillText(`🪙 ${fmt(plotCost(i))}`, r.x + r.w / 2, r.y + r.h / 2 + 9);
+      }
+      continue;
+    }
+    const p = S.plots[i];
+    ctx.fillStyle = p.w ? '#6a4224' : '#a8784a'; ctx.strokeStyle = '#4a2a14'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 8); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = p.w ? 'rgba(40,20,10,.45)' : 'rgba(90,50,20,.35)'; ctx.lineWidth = 3;
+    for (let k = 1; k < 3; k++) { ctx.beginPath(); ctx.moveTo(r.x + 6, r.y + k * r.h / 3); ctx.lineTo(r.x + r.w - 6, r.y + k * r.h / 3); ctx.stroke(); }
+    if (p.s >= 0) for (let row = 0; row < 2; row++) for (let col = 0; col < 3; col++) drawWheat(r.x + 14 + col * 22, r.y + 22 + row * 24, p.s, G.t);
+    const by = r.y - 10 + Math.sin(G.t * 5 + i) * 3;
+    if (p.s === -1) { ctx.globalAlpha = .7; drawEmo('🌱', 14, r.x + r.w / 2, r.y + r.h / 2); ctx.globalAlpha = 1; }
+    else if (p.s === 3) { drawEmo('✨', 14, r.x + r.w - 10, by); }
+    else if (!p.w) { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#2b7fc0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(r.x + r.w / 2, by, 11, 0, TAU); ctx.fill(); ctx.stroke(); drawEmo('💧', 13, r.x + r.w / 2, by); }
+    else { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(r.x + 8, r.y + r.h - 9, r.w - 16, 5); ctx.fillStyle = '#6bd4ff'; ctx.fillRect(r.x + 8, r.y + r.h - 9, (r.w - 16) * p.p / gt, 5); }
+  }
+  // animaux assistants
+  const ax = FARM.x + 540, ay = FARM.y + 110;
+  HELPERS.forEach((h, k) => {
+    const n = S.helpers[h.id]; if (!n) return;
+    const a = G.t * (.25 + k * .05) + k * 1.7;
+    let x = ax + Math.cos(a) * 30 + (k % 2) * 24 - 12, y = ay + 20 + Math.sin(a * 1.3) * 34 + (k > 3 ? 40 : 0) - 30;
+    if (h.id === 'frog' || h.id === 'hedgehog') { const pi = Math.floor(G.t / 4 + k) % Math.max(1, S.plotsOwned), r = plotRect(pi); x = r.x + r.w / 2 + Math.sin(G.t * 2) * 20; y = r.y + r.h + 4 - Math.abs(Math.sin(G.t * 6)) * (h.id === 'frog' ? 8 : 2); }
+    if (h.id === 'squirrel') { const r = workRect(0); x = r.x + r.w + 6; y = r.y + r.h + 8 - Math.abs(Math.sin(G.t * 5)) * 4; }
+    if (h.id === 'owl') { x = DEN.x + DEN.w - 30; y = DEN.y - 70 + Math.sin(G.t) * 2; }
+    ell(x, y + 3, 9, 3, 'rgba(0,0,0,.2)');
+    drawEmo(h.e, 22, x, y - 8, Math.cos(a) > 0);
+    if (n > 1) { ctx.fillStyle = '#fff'; ctx.font = '900 9px sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText('x' + n, x + 10, y - 18); ctx.fillText('x' + n, x + 10, y - 18); }
+  });
+}
+function drawChest(c) {
+  const col = CHESTS[c.type].c, bob = Math.abs(Math.sin(G.t * 3)) * 4;
+  const g = ctx.createLinearGradient(0, c.y - 200, 0, c.y); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, c.type === 'gold' ? 'rgba(255,210,60,.5)' : 'rgba(200,230,255,.4)');
+  ctx.fillStyle = g; ctx.fillRect(c.x - 16, c.y - 200, 32, 200);
+  ell(c.x, c.y + 2, 22, 7, 'rgba(0,0,0,.25)');
+  ctx.save(); ctx.translate(c.x, c.y - 4 - bob);
+  ctx.strokeStyle = OUT; ctx.lineWidth = 2.5;
+  ctx.fillStyle = shade(col, -.15); ctx.beginPath(); ctx.roundRect(-20, -22, 40, 22, 4); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-21, -22); ctx.quadraticCurveTo(0, -42, 21, -22); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = c.type === 'wood' ? '#ffc928' : '#8a5a2b'; ctx.fillRect(-4, -28, 8, 12); ctx.strokeRect(-4, -28, 8, 12);
+  ctx.restore();
+  if (R() < .15) G.parts.push({ x: c.x + (R() - .5) * 30, y: c.y - 20, vx: 0, vy: -50, t: 0, life: .7, c: '#fff6b0', s: 3 });
+}
+function skinPal() {
+  const sk = SKINS.find(s => s.id === S.skin) || SKINS[0];
+  if (sk.pal === 'rainbow') { const h = (G.t * 70) % 360; return { body: `hsl(${h},75%,62%)`, light: `hsl(${(h + 40) % 360},85%,82%)`, body2: `hsl(${(h + 300) % 360},65%,48%)`, belly: '#ffffff', dark: '#2b2040' }; }
+  return sk.pal;
 }
 function drawStall(b) {
   const { x, y, w, h } = b;
@@ -1086,12 +1670,37 @@ function drawTree(t) {
     ell(tx - 4, ty + 6, 5, 5, '#8a5a2b'); ell(tx + 5, ty + 7, 5, 5, '#8a5a2b');
     return;
   }
+  if (t.type === 'dead') {
+    ctx.strokeStyle = '#2a1c18'; ctx.lineCap = 'round';
+    ctx.lineWidth = 9 * s; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + sw, y - 70 * s); ctx.stroke();
+    ctx.lineWidth = 5 * s; ctx.beginPath(); ctx.moveTo(x, y - 34 * s); ctx.lineTo(x - 22 * s, y - 58 * s); ctx.moveTo(x + sw * .6, y - 50 * s); ctx.lineTo(x + 24 * s, y - 72 * s); ctx.moveTo(x - 14 * s, y - 50 * s); ctx.lineTo(x - 26 * s, y - 48 * s); ctx.stroke();
+    ctx.lineCap = 'butt'; ctx.strokeStyle = OUT;
+    if (t.fruit) ell(x + 24 * s, y - 74 * s, 3, 3, '#ff7a2a');
+    return;
+  }
+  if (t.type === 'shroom') {
+    ctx.fillStyle = '#efe6d6'; ctx.beginPath(); ctx.roundRect(x - 8 * s, y - 50 * s, 16 * s, 52 * s, 6); ctx.fill(); ctx.stroke();
+    const cap = t.fruit ? '#b05cff' : '#e8473a';
+    const g = ctx.createRadialGradient(x - 14 * s, y - 70 * s, 2, x, y - 56 * s, 44 * s); g.addColorStop(0, shade(cap, .4)); g.addColorStop(1, cap);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y - 52 * s, 40 * s, 26 * s, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+    for (const [dx, dy, r] of [[-18, -62, 5], [8, -70, 6], [22, -58, 4], [-4, -58, 3.5]]) ell(x + dx * s, y + dy * s, r * s, r * s, 'rgba(255,255,255,.85)');
+    const gl = .25 + Math.sin(G.t * 2 + t.ph) * .1; ell(x, y - 56 * s, 46 * s, 30 * s, `rgba(220,180,255,${gl * .4})`);
+    return;
+  }
   ctx.fillStyle = '#8a5a2b'; ctx.beginPath(); ctx.roundRect(x - 6 * s, y - 34 * s, 12 * s, 36 * s, 3); ctx.fill(); ctx.stroke();
-  if (t.type === 'pine') {
+  if (t.type === 'willow') {
+    const g = ctx.createRadialGradient(x - 10 * s, y - 72 * s, 3, x, y - 60 * s, 46 * s); g.addColorStop(0, '#8fbf5a'); g.addColorStop(1, '#3f6a2a');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x + sw, y - 62 * s, 42 * s, 30 * s, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#4f7a34'; ctx.lineWidth = 3;
+    for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(x + i * 11 * s + sw, y - 50 * s); ctx.quadraticCurveTo(x + i * 12 * s + sw * 2, y - 30 * s, x + i * 12 * s + sw * 3, y - 14 * s); ctx.stroke(); }
+    ctx.strokeStyle = OUT; return;
+  }
+  if (t.type === 'pine' || t.type === 'snowpine') {
     const cols = ['#2f7a3a', '#3a8c44', '#48a050'];
     for (let i = 0; i < 3; i++) {
       const by = y - 22 * s - i * 26 * s, hw = (34 - i * 8) * s;
       ctx.fillStyle = cols[i]; ctx.beginPath(); ctx.moveTo(x - hw, by); ctx.lineTo(x + hw, by); ctx.lineTo(x + sw, by - 44 * s); ctx.closePath(); ctx.fill(); ctx.stroke();
+      if (t.type === 'snowpine') { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x + sw - hw * .45, by - 24 * s); ctx.lineTo(x + sw, by - 44 * s); ctx.lineTo(x + sw + hw * .45, by - 24 * s); ctx.quadraticCurveTo(x + sw, by - 18 * s, x + sw - hw * .45, by - 24 * s); ctx.fill(); }
     }
     return;
   }
@@ -1125,7 +1734,8 @@ function drawItem(it) {
     drawEmo(RES[it.k].e, it.k === 'coin' ? 20 : 24, it.x, it.y - 12 + bob - dy);
     return;
   }
-  const d = ITEMS[it.k], rc = RARITY[d.r].c;
+  const d = ITEMS[it.k] || ING[it.k], rc = RARITY[d.r].c;
+  if (ING[it.k]) { ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(it.x, it.y - 13 + bob, 15, 0, TAU); ctx.fill(); }
   if (d.r >= 1) { ctx.globalAlpha = .35 + Math.sin(G.t * 4 + it.ph) * .15; ell(it.x, it.y, 20 + d.r * 3, 8 + d.r, rc); ctx.globalAlpha = 1; }
   else ell(it.x, it.y + 2, 11, 4, 'rgba(0,0,0,.22)');
   if (d.r === 3 || (P.flairT > 0 && d.r >= 2)) {
@@ -1184,8 +1794,9 @@ function drawRival(r) {
 function drawPlayer() {
   const a = P.shadowT > 0 ? .35 : P.hidden ? .55 : (P.invT > 0 && P.stunT <= 0 && Math.floor(G.t * 12) % 2) ? .5 : 1;
   if (P.shadowT > 0) { ell(P.x, P.y - 22, 34, 34, 'rgba(150,100,255,.18)'); }
-  if (P.dashT > 0) { ctx.globalAlpha = .3; drawCanine(P.x - P.dashX * 26, P.y - P.dashY * 26, P.face, G.t, true, Object.assign({}, WOLF, { hat: S.costume === 'none' ? null : S.costume })); ctx.globalAlpha = 1; }
-  drawCanine(P.x, P.y, P.face, G.t, P.moving, Object.assign({}, WOLF, { alpha: a, sprint: P.sprint, hat: S.costume === 'none' ? null : S.costume, bag: S.bag.length / bagCap(), closed: P.stunT > 0 }));
+  const WP = skinPal();
+  if (P.dashT > 0) { ctx.globalAlpha = .3; drawCanine(P.x - P.dashX * 26, P.y - P.dashY * 26, P.face, G.t, true, Object.assign({}, WP, { hat: S.costume === 'none' ? null : S.costume })); ctx.globalAlpha = 1; }
+  drawCanine(P.x, P.y, P.face, G.t, P.moving, Object.assign({}, WP, { alpha: a, sprint: P.sprint, hat: S.costume === 'none' ? null : S.costume, bag: S.bag.length / bagCap(), closed: P.stunT > 0 }));
   if (P.stunT > 0) for (let i = 0; i < 3; i++) { const an = G.t * 6 + i * TAU / 3; drawEmo('⭐', 12, P.x + Math.cos(an) * 18, P.y - 74 + Math.sin(an) * 5); }
 }
 function drawGround(vx0, vy0, vx1, vy1) {
@@ -1230,6 +1841,8 @@ function drawGround(vx0, vy0, vx1, vy1) {
     else if (d.type === 'rock') { ctx.fillStyle = '#a9a9b5'; ctx.strokeStyle = '#5a5a66'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(d.x, d.y, 9 * d.s, 6 * d.s, 0, 0, TAU); ctx.fill(); ctx.stroke(); }
     else { ctx.strokeStyle = '#3f8a35'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - 5, d.y - 10); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + 1, d.y - 12); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + 6, d.y - 9); ctx.stroke(); }
   }
+  drawPools(vx0, vy0, vx1, vy1);
+  drawFarm(vx0, vy0, vx1, vy1);
   // zone de dépôt
   const pulse = Math.sin(G.t * 3) * 6;
   ctx.fillStyle = 'rgba(255,215,90,.22)'; ctx.beginPath(); ctx.arc(DEPOSIT.x, DEPOSIT.y, DEPOSIT.r + pulse * .3, 0, TAU); ctx.fill();
@@ -1264,7 +1877,7 @@ function render() {
   drawGround(vx0, vy0, vx1, vy1);
   const list = [], pad = 200;
   const inV = (x, y) => x > vx0 - pad && x < vx1 + pad && y > vy0 - 60 && y < vy1 + pad;
-  for (const b of rects) if (b.kind !== 'water' && b.x < vx1 + pad && b.x + b.w > vx0 - pad && b.y < vy1 + pad && b.y + b.h > vy0 - 60) list.push([b.y + b.h, 0, b]);
+  for (const b of rects) if (b.kind !== 'water' && b.kind !== 'pool' && b.x < vx1 + pad && b.x + b.w > vx0 - pad && b.y < vy1 + pad && b.y + b.h > vy0 - 60) list.push([b.y + b.h, 0, b]);
   for (const t of trees) if (inV(t.x, t.y)) list.push([t.y, 1, t]);
   for (const b of bushes) if (inV(b.x, b.y)) list.push([b.y, 2, b]);
   for (const it of G.items) if (inV(it.x, it.y)) list.push([it.y, 3, it]);
@@ -1272,6 +1885,7 @@ function render() {
   for (const r of rivals) if (unlocked(r.zone) && inV(r.x, r.y)) list.push([r.y, 5, r]);
   if (G.deal && inV(G.deal.x, G.deal.y)) list.push([G.deal.y, 6, G.deal]);
   if (G.lure) list.push([G.lure.y, 7, G.lure]);
+  if (G.chest && inV(G.chest.x, G.chest.y)) list.push([G.chest.y, 9, G.chest]);
   if (G.state === 'play' || G.state === 'title') list.push([P.y + .1, 8, P]);
   list.sort((a, b) => a[0] - b[0]);
   for (const [, k, o] of list) {
@@ -1280,6 +1894,7 @@ function render() {
       case 4: drawGuard(o); break; case 5: drawRival(o); break; case 6: drawDeal(o); break;
       case 7: ell(o.x, o.y + 2, 10, 4, 'rgba(0,0,0,.2)'); drawEmo('🌭', 24, o.x, o.y - 10 + Math.sin(G.t * 10) * 2); break;
       case 8: drawPlayer(); break;
+      case 9: drawChest(o); break;
     }
   }
   for (const p of G.parts) {
@@ -1299,6 +1914,12 @@ function render() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (G.state === 'play') {
     if (G.deal) pointer(G.deal.x, G.deal.y, '#ffd34a', '🎁', Math.ceil(G.deal.t) + 's');
+    if (G.chest) pointer(G.chest.x, G.chest.y, '#c9a8ff', '🧰', Math.ceil(G.chest.t) + 's');
+    if (S.tut >= 3 && S.ftut < 4) {
+      if (S.ftut === 0) pointer(plotRect(0).x + 36, plotRect(0).y + 30, '#8fe36a', '🌾', '');
+      else if (S.ftut === 1 && S.water < 1) pointer(WELL.x + 25, WELL.y + 20, '#6bd4ff', '💧', '');
+      else if (S.ftut === 3) { const r = workRect(0); pointer(r.x + 43, r.y + 40, '#ffb43a', '🌀', ''); }
+    }
     if (S.bag.length >= bagCap() || S.tut === 2 || (S.bag.length >= bagCap() * .7)) pointer(DEPOSIT.x, DEPOSIT.y, '#8fe36a', '🏠', '');
   }
   const vg = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * .45, VW / 2, VH / 2, Math.max(VW, VH) * .75);
@@ -1336,7 +1957,7 @@ function drawMinimap() {
   mctx.strokeStyle = '#e6cf9c'; mctx.lineWidth = 2.5; mctx.beginPath(); for (const r of ROADS) { mctx.moveTo(r.x1 * k, r.y1 * k); mctx.lineTo(r.x2 * k, r.y2 * k); } mctx.stroke();
   mctx.fillStyle = 'rgba(80,50,30,.55)'; for (const b of rects) if (b.kind !== 'water') mctx.fillRect(b.x * k, b.y * k, Math.max(2, b.w * k), Math.max(2, b.h * k));
   mctx.strokeStyle = 'rgba(0,0,0,.3)'; mctx.lineWidth = 1; ZONES.forEach(z => mctx.strokeRect(z.x * k, z.y * k, z.w * k, z.h * k));
-  if (P.flairT > 0) for (const it of G.items) { const d = ITEMS[it.k]; if (d && d.r >= 2) { mctx.fillStyle = RARITY[d.r].c; mctx.beginPath(); mctx.arc(it.x * k, it.y * k, d.r === 3 ? 3.5 : 2.5, 0, TAU); mctx.fill(); } }
+  if (P.flairT > 0) for (const it of G.items) { const d = ITEMS[it.k] || ING[it.k]; if (d && d.r >= 2) { mctx.fillStyle = RARITY[d.r].c; mctx.beginPath(); mctx.arc(it.x * k, it.y * k, d.r === 3 ? 3.5 : 2.5, 0, TAU); mctx.fill(); } }
   for (const g of guards) if (unlocked(g.zone)) { mctx.fillStyle = g.state === 'chase' ? '#ff2a1a' : '#c0392b'; mctx.fillRect(g.x * k - 1.5, g.y * k - 1.5, 3, 3); }
   if (G.deal && Math.floor(G.t * 4) % 2) { mctx.fillStyle = '#ffd34a'; mctx.beginPath(); mctx.arc(G.deal.x * k, G.deal.y * k, 5, 0, TAU); mctx.fill(); mctx.strokeStyle = '#000'; mctx.stroke(); }
   mctx.font = '12px sans-serif'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.fillText('🏠', (DEN.x + DEN.w / 2) * k, (DEN.y + 40) * k);
@@ -1349,6 +1970,8 @@ function updateHUD() {
   $('#h-lvl').textContent = 'Niv ' + S.lvl;
   $('#h-xp').style.width = (S.xp / xpNeed(S.lvl) * 100) + '%';
   $('#h-coins').textContent = fmt(S.coins); $('#h-wood').textContent = fmt(S.wood); $('#h-stone').textContent = fmt(S.stone); $('#h-bones').textContent = fmt(S.bones);
+  $('#h-water').textContent = `${S.water}/${canCap()}`; $('#h-wheat').textContent = fmt(invQ('wheat'));
+  $('#h-title').textContent = S.title ? '· ' + S.title : '';
   const cap = bagCap(); $('#h-bag').style.width = Math.min(100, S.bag.length / cap * 100) + '%'; $('#h-bagtxt').textContent = `${S.bag.length}/${cap}`;
   $('#h-bagcard').classList.toggle('full', S.bag.length >= cap);
   const st = $('#stamina'); st.querySelector('i').style.width = P.stamina + '%'; st.classList.toggle('low', P.stamina < 25); st.style.opacity = P.stamina >= 100 ? .25 : 1;
@@ -1359,11 +1982,17 @@ function updateHUD() {
 }
 function updateBadges() {
   const c = denCost(S.den);
-  $('#b-den').textContent = S.den < 10 && S.coins >= c.c && S.wood >= c.w && S.stone >= c.s ? '!' : '';
+  $('#b-den').textContent = S.den < DEN_MAX && S.coins >= c.c && S.wood >= c.w && S.stone >= c.s ? '!' : '';
   const q = S.quests.list.filter(q => q.done && !q.claimed).length + (S.daily.claimed !== dayNum() ? 1 : 0);
   $('#b-quests').textContent = q ? q : '';
-  const w = COSTUMES.some(c => !S.costumes[c.id] && c.cost && S.bones >= c.cost) || POWERS.some(p => !S.powers[p.id] && S.bones >= p.cost);
+  const w = COSTUMES.some(c => !S.costumes[c.id] && c.cost > 0 && S.bones >= c.cost) || POWERS.some(p => !S.powers[p.id] && S.bones >= p.cost) || SKINS.some(k => !S.skins[k.id] && k.cost > 0 && S.bones >= k.cost);
   $('#b-wardrobe').textContent = w ? '!' : '';
+  const wq = WEEK_TIERS.filter((t, i) => S.week.pts >= t.g && !S.week.got.includes(i)).length;
+  if (wq) $('#b-quests').textContent = (+$('#b-quests').textContent || 0) + wq;
+  const bk = BOOK_REW.filter(r => bookPct() >= r.p && !S.bookRew[r.p]).length;
+  $('#b-book').textContent = bk ? '!' : '';
+  const idle = BUILDINGS.filter(b => S.works[b.id] && !S.works[b.id].jobs.length && b.id !== 'restaurant').length;
+  $('#b-farm').textContent = idle ? idle : '';
 }
 function showZoneTitle(z) { const el = $('#zone-title'); el.textContent = `${z.ico} ${z.n}`; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
 function toast(txt, cls = '', dur = 2800) {
@@ -1380,7 +2009,7 @@ function promptToast(txt, label, fn, cls = 'gold') {
 }
 
 /* ================= Panneaux ================= */
-const TABS = [['den', '🏠 Tanière'], ['quests', '📜 Quêtes'], ['collection', '📖 Collection'], ['wardrobe', '🎩 Garde-robe'], ['ach', '🏆 Succès'], ['settings', '⚙️ Options']];
+const TABS = [['den', '🏠 Tanière'], ['farm', '🌾 Ferme'], ['works', '🏭 Ateliers'], ['pantry', '🧺 Garde-manger'], ['cauldron', '🧪 Chaudron'], ['book', '📕 Livre'], ['collection', '📖 Collection'], ['quests', '📜 Quêtes'], ['wardrobe', '🎩 Garde-robe'], ['ach', '🏆 Succès'], ['rank', '🥇 Classement'], ['settings', '⚙️ Options']];
 let curPanel = 'den';
 function openPanel(p) {
   if (G.state !== 'play') return;
@@ -1394,11 +2023,12 @@ function renderPanel() {
   if (curPanel === 'den') {
     const cost = denCost(S.den), next = ZONES.find(z => z.lvl === S.den + 1);
     const can = S.coins >= cost.c && S.wood >= cost.w && S.stone >= cost.s;
-    h += `<div class="box den-head"><div class="den-ico">🏠</div><div style="flex:1"><h2>Tanière niveau ${S.den}/10</h2><div class="stars">${'★'.repeat(S.den)}${'☆'.repeat(10 - S.den)}</div>
+    h += `<div class="box den-head"><div class="den-ico">🏠</div><div style="flex:1"><h2>Tanière niveau ${S.den}/${DEN_MAX}</h2><div class="stars">${'★'.repeat(S.den)}${'☆'.repeat(DEN_MAX - S.den)}</div>
       <p class="sub">Garde-manger : <b>${denIncome()} 🪙/min</b> (même hors ligne, 4 h max) · Sac : <b>${bagCap()} places</b></p></div></div>`;
-    if (S.den < 10) {
+    if (S.den < DEN_MAX) {
+      const nb = BUILDINGS.filter(b => b.den === S.den + 1).map(b => b.e + ' ' + b.n);
       h += `<h3>Prochain niveau</h3><div class="box"><div class="row">${costChip('🪙', cost.c, S.coins)}${costChip('🪵', cost.w, S.wood)}${cost.s ? costChip('🪨', cost.s, S.stone) : ''}</div>
-        <p class="sub" style="margin:8px 0">+2 places de sac · revenu ${Math.round(1.5 * Math.pow(S.den + 1, 1.45) * 10) / 10} 🪙/min${next ? ` · <b>Débloque ${next.ico} ${next.n}</b>` : ''} · améliorations jusqu'au niv ${Math.min(10, S.den + 3)}</p>
+        <p class="sub" style="margin:8px 0">+2 places de sac · revenu ${Math.round(1.5 * Math.pow(S.den + 1, 1.45) * 10) / 10} 🪙/min${next ? ` · <b>Débloque ${next.ico} ${next.n}</b>` : ''}${nb.length ? ` · <b>Atelier : ${nb.join(', ')}</b>` : ''} · améliorations jusqu'au niv ${Math.min(10, S.den + 3)}</p>
         <button class="btn orange" data-act="den" ${can ? '' : 'disabled'}>⬆️ Agrandir la tanière</button></div>`;
     } else h += `<h3>Niveau maximum atteint 👑</h3>`;
     h += `<h3>Territoires</h3><div class="zones">${ZONES.map((z, i) => `<span class="zchip ${unlocked(i) ? '' : 'lock'}">${unlocked(i) ? z.ico : '🔒'} ${z.n}${unlocked(i) ? '' : ' (niv ' + z.lvl + ')'}</span>`).join('')}</div>`;
@@ -1413,6 +2043,10 @@ function renderPanel() {
   }
   if (curPanel === 'quests') {
     h += `<div class="event-card">🎉 Événement du jour : ${EV.n}<small>${EV.d}</small></div>`;
+    const daysLeft = 7 - ((dayNum() + 3) % 7);
+    h += `<div class="event-card" style="margin-top:8px;background:linear-gradient(135deg,#e8742a,#f5b042);border-color:#8a4b12">📅 Événement de la semaine : ${WEV.n}<small>${WEV.d} · encore ${daysLeft} jour${daysLeft > 1 ? 's' : ''}</small>
+      <div class="pbar" style="margin-top:6px;background:rgba(255,255,255,.35)"><i style="width:${Math.min(100, S.week.pts / WEEK_TIERS[2].g * 100)}%"></i></div><small>🎟️ ${S.week.pts} points de saison (récoltes, recettes, coffres, clients…)</small>
+      <div class="row" style="margin-top:6px">${WEEK_TIERS.map((t, i) => `<span class="cost" style="color:#5a3315">${t.g} 🎟️ : ${t.t} ${S.week.got.includes(i) ? '✅' : S.week.pts >= t.g ? `<button class="btn small" data-act="week" data-id="${i}">Prendre</button>` : ''}</span>`).join('')}</div></div>`;
     const dc = S.daily.claimed === dayNum();
     h += `<h3>Récompense quotidienne · série de ${S.daily.streak} jour${S.daily.streak > 1 ? 's' : ''}</h3><div class="box row" style="justify-content:space-between"><span>${dc ? '✅ Déjà récupérée aujourd\'hui. Reviens demain pour continuer ta série !' : '🎁 Ta récompense du jour t\'attend !'}</span>${dc ? '' : '<button class="btn orange small" data-act="daily">Ouvrir</button>'}</div>`;
     h += `<h3>Quêtes du jour</h3>`;
@@ -1438,7 +2072,13 @@ function renderPanel() {
     });
   }
   if (curPanel === 'wardrobe') {
-    h += `<h2>Garde-robe</h2><p class="sub">Dépense tes os dorés 🦴 (quêtes, succès, objets légendaires, niveaux). Tu en as <b>${S.bones}</b>.</p><h3>Pouvoirs</h3><div class="grid">`;
+    h += `<h2>Garde-robe</h2><p class="sub">Dépense tes os dorés 🦴 (quêtes, succès, objets légendaires, niveaux). Tu en as <b>${S.bones}</b>.</p><h3>Skins du loup</h3><div class="grid">`;
+    for (const k of SKINS) {
+      const own = S.skins[k.id], eq = S.skin === k.id, pal = k.pal === 'rainbow' ? { body: '#ff6b8a', light: '#6bd4ff' } : k.pal;
+      h += `<div class="ucard ${eq ? 'eq' : ''}"><div class="top"><div class="ic" style="background:linear-gradient(135deg,${pal.light},${pal.body})">${k.e}</div><div><b>${k.n}</b></div></div>
+        ${eq ? '<button class="btn small" disabled>Porté</button>' : own ? `<button class="btn small orange" data-act="skin" data-id="${k.id}">Porter</button>` : k.cost < 0 ? `<button class="btn small" disabled>🔒 ${k.lock}</button>` : `<button class="btn small purple" data-act="buyskin" data-id="${k.id}" ${S.bones >= k.cost ? '' : 'disabled'}>🦴 ${k.cost}</button>`}</div>`;
+    }
+    h += `</div><h3>Pouvoirs</h3><div class="grid">`;
     for (const p of POWERS) {
       const own = S.powers[p.id];
       h += `<div class="ucard ${own ? 'eq' : ''}"><div class="top"><div class="ic">${p.e}</div><div><b>${p.n}</b><div class="lv">Touche ${p.key} · recharge ${p.cd} s</div></div></div><div class="d">${p.d}</div>
@@ -1448,7 +2088,7 @@ function renderPanel() {
     for (const c2 of COSTUMES) {
       const own = S.costumes[c2.id], eq = S.costume === c2.id;
       h += `<div class="ucard ${eq ? 'eq' : ''}"><div class="top"><div class="ic">${c2.e}</div><div><b>${c2.n}</b></div></div><div class="d">${c2.d}</div>
-        ${eq ? '<button class="btn small" disabled>Porté</button>' : own ? `<button class="btn small orange" data-act="wear" data-id="${c2.id}">Porter</button>` : `<button class="btn small purple" data-act="buyc" data-id="${c2.id}" ${S.bones >= c2.cost ? '' : 'disabled'}>🦴 ${c2.cost}</button>`}</div>`;
+        ${eq ? '<button class="btn small" disabled>Porté</button>' : own ? `<button class="btn small orange" data-act="wear" data-id="${c2.id}">Porter</button>` : c2.cost < 0 ? `<button class="btn small" disabled>🔒 ${c2.lock}</button>` : `<button class="btn small purple" data-act="buyc" data-id="${c2.id}" ${S.bones >= c2.cost ? '' : 'disabled'}>🦴 ${c2.cost}</button>`}</div>`;
     }
     h += `</div>`;
   }
@@ -1466,6 +2106,9 @@ function renderPanel() {
       <div class="toggle">🎵 Musique <button class="btn small ${S.music ? '' : 'red'}" data-act="music">${S.music ? 'Activée' : 'Coupée'}</button></div>
       <h3>Comment jouer</h3><div class="box" style="font-size:14px;line-height:1.6">
       🐺 Ramasse la nourriture et les ressources, puis rapporte ton sac au <b>dépôt de la tanière</b> pour le vendre.<br>
+      🌾 À la <b>ferme</b>, marche sur une parcelle pour planter, arroser (eau du puits 💧) et récolter. Le blé a soif toutes les 45 s.<br>
+      🏭 Les <b>ateliers</b> transforment blé et ingrédients : farine, pain, biscuits, gâteaux… Le restaurant vend tes recettes tout seul.<br>
+      🧪 Au <b>chaudron</b> de l'Atelier légendaire, mélange les ingrédients rares des territoires pour découvrir les recettes secrètes du <b>Livre</b>.<br>
       🏠 Agrandis la tanière pour débloquer de nouveaux territoires plus riches.<br>
       📢 Les <b>bonnes affaires</b> apparaissent régulièrement : arrive avant les habitants !<br>
       🐕 Les chiens te volent la moitié de ton sac. Cache-toi dans les buissons 🌿, fais une ruée ⚡ ou lance un leurre 🌭.<br>
@@ -1475,7 +2118,134 @@ function renderPanel() {
       Évasions : <b>${S.stats.escape}</b> · Captures : <b>${S.stats.caught}</b> · Pièces gagnées : <b>${fmt(S.stats.coinsEarned)}</b> · Temps de jeu : <b>${Math.floor(S.playTime / 60)} min</b></div>
       <h3>Zone dangereuse</h3><button class="btn small red" data-act="reset">🗑️ Effacer la sauvegarde</button>`;
   }
-  c.innerHTML = h;
+  if (curPanel === 'farm') {
+    const counts = [0, 0, 0, 0, 0]; for (let i = 0; i < S.plotsOwned; i++) { const p = S.plots[i]; counts[p.s + 1]++; }
+    const thirsty = S.plots.slice(0, S.plotsOwned).filter(p => p.s >= 0 && p.s < 3 && !p.w).length;
+    h += `<div class="box den-head"><div class="den-ico">🌾</div><div style="flex:1"><h2>Ferme du Loup</h2>
+      <p class="sub">${S.plotsOwned} parcelles · 💧 ${S.water}/${canCap()} · 🌾 ${fmt(invQ('wheat'))} blé · ${thirsty} parcelle${thirsty > 1 ? 's' : ''} assoiffée${thirsty > 1 ? 's' : ''} · ${counts[4]} prête${counts[4] > 1 ? 's' : ''} à récolter</p>
+      <p class="sub">Chaque stade de croissance dure <b>${Math.round(growTime())} s</b> après arrosage. 3 arrosages = blé mûr.</p></div></div>
+      <div class="row" style="margin-top:10px">${S.plotsOwned < PLOT_N ? `<button class="btn orange small" data-act="buyplot" ${S.coins >= plotCost(S.plotsOwned) ? '' : 'disabled'}>＋ Parcelle (🪙 ${fmt(plotCost(S.plotsOwned))})</button>` : '<span class="cost">Ferme complète ✅</span>'}
+      <button class="btn purple small" data-act="rain" ${thirsty && G.time - (G.lastRainAd || -999) > 300 ? '' : 'disabled'}>🌧️ Pluie magique ▶ pub</button></div>`;
+    h += `<h3>Outils de la ferme</h3><div class="grid">`;
+    for (const u of FARM_UPG) {
+      const l = S.fupg[u.id], cst = fupgCost(u, l);
+      h += `<div class="ucard"><div class="top"><div class="ic">${u.e}</div><div><b>${u.n}</b><div class="lv">Niv ${l}/${u.max}</div></div></div><div class="d">${u.d(l)} → <b>${u.d(l + 1)}</b></div>
+        ${l >= u.max ? '<button class="btn small" disabled>MAX</button>' : `<button class="btn small" data-act="fupg" data-id="${u.id}" ${S.coins >= cst ? '' : 'disabled'}>🪙 ${fmt(cst)}</button>`}</div>`;
+    }
+    h += `</div><h3>Assistants animaux <small style="font-weight:600">(travaillent même quand tu n'es pas là, 8 h max)</small></h3><div class="grid">`;
+    for (const hp of HELPERS) {
+      const n = S.helpers[hp.id] || 0, cst = helperCost(hp, n), lock = S.den < hp.den;
+      const rate = n ? (hp.prod ? `1 ${info(hp.prod).e} toutes les ${Math.round(hp.int / n)} s` : `agit toutes les ${Math.round(hp.int / n)} s`) : hp.d;
+      h += `<div class="ucard ${n ? 'eq' : ''}"><div class="top"><div class="ic">${hp.e}</div><div><b>${hp.n}</b><div class="lv">${n}/${hp.max}</div></div></div><div class="d">${hp.d}${n ? ' · ' + rate : ''}</div>
+        ${n >= hp.max ? '<button class="btn small" disabled>MAX</button>' : lock ? `<button class="btn small" disabled>🔒 Tanière niv ${hp.den}</button>` : `<button class="btn small orange" data-act="helper" data-id="${hp.id}" ${S.coins >= cst ? '' : 'disabled'}>${n ? 'Recruter +1' : 'Recruter'} · 🪙 ${fmt(cst)}</button>`}</div>`;
+    }
+    h += `</div>`;
+  }
+  if (curPanel === 'works') {
+    h += `<h2>Ateliers du Loup</h2><p class="sub">Transforme le blé et tes ingrédients en recettes de plus en plus précieuses. La production continue pendant que tu explores (et hors ligne, 8 h max).</p>`;
+    BUILDINGS.forEach((b, bi) => {
+      const w = S.works[b.id];
+      h += `<div class="wcard" id="w-${b.id}"><div class="top"><div class="ic">${b.e}</div><div style="flex:1"><b>${b.n}</b>${w ? ` <span class="lv">Niv ${w.lvl}/5 · vitesse x${workSpeed(b.id).toFixed(1)} · file ${w.jobs.length}/${workQueue(b.id)}</span>` : ''}</div></div>`;
+      if (!w) {
+        if (S.den < b.den) h += `<p class="sub">🔒 Agrandis la tanière au niveau ${b.den} pour construire cet atelier.</p>`;
+        else h += `<div class="row">${costChip('🪙', b.c, S.coins)}${costChip('🪵', b.w, S.wood)}${b.s ? costChip('🪨', b.s, S.stone) : ''}<button class="btn orange small" data-act="build" data-id="${b.id}" ${S.coins >= b.c && S.wood >= b.w && S.stone >= b.s ? '' : 'disabled'}>🔨 Construire</button></div>`;
+        h += `</div>`; return;
+      }
+      if (w.lvl < 5) { const uc = workUpCost(b, w.lvl); h += `<div class="row" style="margin-bottom:6px"><small>Améliorer :</small>${costChip('🪙', uc.c, S.coins)}${costChip('🪵', uc.w, S.wood)}${uc.s ? costChip('🪨', uc.s, S.stone) : ''}<button class="btn small" data-act="wup" data-id="${b.id}" ${S.coins >= uc.c && S.wood >= uc.w && S.stone >= uc.s ? '' : 'disabled'}>⬆️</button></div>`; }
+      if (b.id === 'restaurant') {
+        const menu = Object.keys(S.inv).filter(k => RMAP[k] && !S.keep[k] && k !== 'farine' && S.inv[k] > (SECRET_ING.has(k) ? 2 : 0));
+        h += `<p class="sub">Un client toutes les <b>${Math.round(restoInterval())} s</b>, qui achète ta meilleure recette en stock à <b>160 %</b> de sa valeur${WEV.resto ? ' (+30 % cette semaine)' : ''}. Clients servis : <b>${fmt(S.stats.restoSold || 0)}</b>.</p>
+          <p class="sub">Au menu : ${menu.length ? menu.map(k => `${RMAP[k].e}×${S.inv[k]}`).join(' ') : '<i>rien… prépare des recettes !</i>'} <small>(🔒 dans le garde-manger pour garder une recette ; 2 exemplaires des recettes utiles aux secrets sont toujours gardés)</small></p></div>`;
+        return;
+      }
+      if (w.jobs.length) {
+        h += `<div class="jobs">`;
+        w.jobs.forEach((j, ji) => { const r = RMAP[j.r]; h += `<div class="job">${r.e}<div class="pbar"><i data-jobbar="${b.id}-${ji}" style="width:${ji ? 0 : Math.min(100, j.p / r.t * 100)}%"></i></div>${ji === 0 && r.t - j.p > 15 ? `<button class="btn purple small" data-act="speed" data-id="${b.id}">⏩ pub</button>` : ''}</div>`; });
+        h += `</div>`;
+      }
+      if (b.id === 'atelier') h += `<button class="btn purple small" data-act="tab" data-id="cauldron" style="margin:4px 0 8px">🧪 Ouvrir le chaudron d'expérimentation</button>`;
+      const recs = RECIPES.filter(r => r.b === b.id);
+      for (const r of recs) {
+        const av = recipeAvail(r);
+        if (!av) {
+          h += `<div class="rec off">${r.tier === 2 ? '❓' : r.e}<div style="flex:1"><b>${r.tier === 2 ? '??? Recette secrète' : r.n}</b><br><small>${r.tier === 2 ? 'À découvrir au chaudron' : 'Parchemin à acheter dans le Livre des Recettes 📕'}</small></div></div>`;
+          continue;
+        }
+        const ok = hasAll(r.in), full = w.jobs.length >= workQueue(b.id);
+        h += `<div class="rec">${r.e}<div style="flex:1"><b>${r.n}</b> <small>⏱ ${Math.round(r.t / workSpeed(b.id))} s · 🪙 ${fmt(r.v)}</small><br>${Object.entries(r.in).map(([k, n]) => `<span class="cost ${invQ(k) < n ? 'miss' : ''}">${info(k).e} ${invQ(k)}/${n}</span>`).join(' ')}</div>
+          <button class="btn small" data-act="craft" data-id="${r.id}" ${ok && !full ? '' : 'disabled'}>${full ? 'File pleine' : 'Lancer'}</button></div>`;
+      }
+      h += `</div>`;
+    });
+  }
+  if (curPanel === 'pantry') {
+    const keys = Object.keys(S.inv).filter(k => S.inv[k] > 0);
+    const ings = keys.filter(k => !RMAP[k]).sort((a, b) => info(a).r - info(b).r), prods = keys.filter(k => RMAP[k]);
+    h += `<h2>Garde-manger</h2><p class="sub">Les ingrédients rapportés à la tanière, les produits de la ferme et tes recettes. ${S.works.moulin ? '' : 'Construis le Moulin pour garder aussi œufs, miel, lait, fromage… au lieu de les vendre.'}</p>`;
+    const row = (k, prod) => { const d = info(k), val = Math.round(d.v * (prod ? valMul() : 1)); return `<div class="rec">${d.e}<div style="flex:1"><b>${d.n}</b> <span class="cost">×${fmt(S.inv[k])}</span><br><small style="color:${RARITY[d.r || 0].c}">${prod ? (RMAP[k].tier === 2 ? 'Recette secrète' : RMAP[k].tier === 1 ? 'Recette avancée' : 'Recette de base') : RARITY[d.r || 0].n}</small> <small>· ${fmt(val)} 🪙 pièce</small></div>
+      ${prod ? `<button class="btn small ${S.keep[k] ? 'red' : ''}" data-act="keep" data-id="${k}" title="Le restaurant ne vendra pas cette recette">${S.keep[k] ? '🔒 Gardé' : '🔓'}</button>` : ''}
+      <button class="btn small orange" data-act="sell" data-id="${k}">Vendre 1</button><button class="btn small orange" data-act="sellall" data-id="${k}">Tout</button></div>`; };
+    h += `<h3>🍽️ Recettes</h3>${prods.length ? prods.map(k => row(k, true)).join('') : '<p class="sub">Aucune recette en stock.</p>'}`;
+    h += `<h3>🧺 Ingrédients</h3>${ings.length ? ings.map(k => row(k, false)).join('') : '<p class="sub">Vide. Récolte du blé et explore le monde !</p>'}`;
+  }
+  if (curPanel === 'cauldron') {
+    if (!S.works.atelier) h += `<div class="box" style="text-align:center"><div style="font-size:60px">🧪</div><h2>Chaudron d'expérimentation</h2><p>Construis l'<b>Atelier légendaire</b> (tanière niveau 6) pour mélanger des ingrédients et découvrir les 8 recettes secrètes.</p></div>`;
+    else {
+      const sel = G.caul;
+      h += `<div class="box" style="text-align:center"><h2>🧪 Chaudron du Loup</h2><p class="sub">Mélange 2 à 4 ingrédients ou recettes différents. Si c'est une recette secrète, elle rejoint le Livre ! Un échec consomme les ingrédients (sauf les légendaires).</p>
+        <div class="cslots">${[0, 1, 2, 3].map(i => sel[i] ? `<button class="cslot on" data-act="cdel" data-id="${i}">${info(sel[i]).e}<small>${info(sel[i]).n}</small></button>` : '<div class="cslot">＋</div>').join('')}</div>
+        <div class="row" style="justify-content:center"><button class="btn purple" data-act="brew" ${sel.length >= 2 ? '' : 'disabled'}>✨ Mélanger !</button><button class="btn small red" data-act="cclear">Vider</button></div>
+        ${G.caulMsg ? `<p style="margin-top:10px;font-weight:800">${G.caulMsg}</p>` : ''}<p class="sub" style="margin-top:6px">Mélanges essayés : ${S.tried.length} · Secrets découverts : ${S.stats.secret || 0}/8</p></div>
+        <h3>Ton garde-manger</h3><div class="coll">`;
+      Object.keys(S.inv).filter(k => S.inv[k] > 0).sort((a, b) => (RMAP[a] ? 1 : 0) - (RMAP[b] ? 1 : 0)).forEach(k => {
+        const d = info(k), used = sel.includes(k);
+        h += `<button class="citem r${d.r || 0}" data-act="cadd" data-id="${k}" ${used || sel.length >= 4 ? 'disabled' : ''} style="${used ? 'opacity:.4' : ''}"><div class="c">x${fmt(S.inv[k])}</div><div class="e">${d.e}</div><div class="n">${d.n}</div></button>`;
+      });
+      h += `</div>`;
+    }
+  }
+  if (curPanel === 'book') {
+    const pct = bookPct();
+    h += `<div class="box"><h2>📕 Livre des Recettes du Loup — ${bookCount()}/${RECIPES.length} (${pct} %)</h2><div class="pbar" style="height:16px"><i style="width:${pct}%"></i></div>
+      <div class="row" style="margin-top:10px">${BOOK_REW.map(r => `<div class="brew ${S.bookRew[r.p] ? 'got' : ''}"><b>${r.p} %</b><small>${r.t}</small>${S.bookRew[r.p] ? '✅' : `<button class="btn small orange" data-act="bookrew" data-id="${r.p}" ${pct >= r.p ? '' : 'disabled'}>Récupérer</button>`}</div>`).join('')}</div></div>`;
+    for (const [tier, title] of [[0, '🥖 Recettes de base'], [1, '⭐ Recettes avancées'], [2, '🔮 Recettes secrètes']]) {
+      h += `<h3>${title}</h3><div class="book">`;
+      for (const r of RECIPES.filter(x => x.tier === tier)) {
+        const got = S.book[r.id];
+        if (got) { h += `<div class="bentry r${tier + 1}"><div class="e">${r.e}</div><b>${r.n}</b><small>${Object.entries(r.in).map(([k, n]) => `${info(k).e}${n > 1 ? '×' + n : ''}`).join(' + ')} → ${BMAP[r.b].e}</small><small>Préparée ${fmt(got)} fois · ${fmt(r.v)} 🪙</small></div>`; continue; }
+        if (tier === 2) {
+          const clue = Object.keys(r.in).some(k => S.seen[k] && (ING[k] && ING[k].r >= 1));
+          h += `<div class="bentry unk"><div class="e">❓</div><b>???</b><small>${clue ? '💡 ' + r.hint : 'Explore de nouveaux territoires pour trouver un indice…'}</small></div>`; continue;
+        }
+        const known = tier === 0 || S.recipesKnown[r.id];
+        h += `<div class="bentry unk"><div class="e" style="filter:none;opacity:.55">${r.e}</div><b>${r.n}</b><small>${Object.entries(r.in).map(([k, n]) => `${info(k).e}${n > 1 ? '×' + n : ''}`).join(' + ')} → ${BMAP[r.b].e} ${BMAP[r.b].n}</small>
+          ${known ? '<small>À préparer une première fois pour l\'inscrire</small>' : S.den < r.den ? `<small>🔒 Tanière niv ${r.den}</small>` : `<button class="btn small purple" data-act="buyrec" data-id="${r.id}" ${S.coins >= r.cost ? '' : 'disabled'}>📜 Parchemin 🪙 ${fmt(r.cost)}</button>`}</div>`;
+      }
+      h += `</div>`;
+    }
+  }
+  if (curPanel === 'rank') {
+    const sc = renown(), lb = Platform.lbType();
+    h += `<div class="box den-head"><div class="den-ico">🥇</div><div><h2>Renommée du chef : ${fmt(sc)}</h2><p class="sub">Elle grandit avec tes pièces gagnées, ton Livre des Recettes, ta tanière, ton niveau et tes recettes secrètes.</p></div></div>`;
+    if (lb === 'in_game') { h += `<h3>🌍 Classement mondial</h3><div id="lb-list"><p class="sub">Chargement…</p></div>`; loadLeaderboard(); }
+    else if (lb === 'native' || lb === 'native_popup') h += `<h3>🌍 Classement mondial</h3><p class="sub">Ton score est envoyé au classement de la plateforme.</p>`;
+    else h += `<h3>🌍 Classement mondial</h3><p class="sub">Le classement mondial s'affiche quand le jeu tourne sur une plateforme qui le propose (Playgama). Ton score y sera envoyé automatiquement.</p>`;
+    const all = RIVAL_CHEFS.map(r => ({ ...r, me: false })).concat([{ n: 'Toi, le Loup', e: '🐺', s: sc, me: true }]).sort((a, b) => b.s - a.s);
+    h += `<h3>👑 Rivaux du royaume <small style="font-weight:600">(personnages du jeu)</small></h3>`;
+    all.forEach((r, i) => { h += `<div class="ach ${r.me ? 'ok' : ''}"><b style="width:28px">#${i + 1}</b><div class="ai">${r.e}</div><div class="at"><b>${r.n}</b></div><b>${fmt(r.s)}</b></div>`; });
+  }
+  const keepScroll = G.lastPanel === curPanel ? c.scrollTop : 0;
+  c.innerHTML = h; c.scrollTop = keepScroll; G.lastPanel = curPanel; G.panelDirty = false;
+  if (G.focusWork && curPanel === 'works') { const el = document.getElementById('w-' + G.focusWork); if (el) el.scrollIntoView({ block: 'start' }); G.focusWork = null; }
+}
+async function loadLeaderboard() {
+  const e = await Platform.entries(), el = document.getElementById('lb-list'); if (!el) return;
+  if (!e || !e.length) { el.innerHTML = '<p class="sub">Aucune entrée pour le moment.</p>'; return; }
+  el.innerHTML = e.slice(0, 50).map(x => `<div class="ach"><b style="width:34px">#${x.rank}</b><div class="at"><b>${String(x.name || 'Joueur').replace(/[<>&]/g, '')}</b></div><b>${fmt(x.score)}</b></div>`).join('');
+}
+function refreshPanelLive() {
+  if (['works', 'farm', 'pantry', 'book', 'den'].includes(curPanel) && G.panelDirty && performance.now() - (G.lastRender || 0) > 1500) { G.lastRender = performance.now(); renderPanel(); return; }
+  document.querySelectorAll('[data-jobbar]').forEach(el => { const [bid, ji] = el.dataset.jobbar.split('-'); const w = S.works[bid]; const j = w && w.jobs[+ji]; if (j) el.style.width = Math.min(100, j.p / RMAP[j.r].t * 100) + '%'; });
 }
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { curPanel = b.dataset.tab; sfx('click'); renderPanel(); } });
 $('#modal-close').addEventListener('click', closeModal);
@@ -1485,12 +2255,32 @@ $('#panel-content').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
   const act = b.dataset.act, id = b.dataset.id;
   if (act === 'den') upgradeDen();
+  if (act === 'tab') { curPanel = id; }
+  if (act === 'buyplot') { const c2 = plotCost(S.plotsOwned); if (S.coins >= c2 && S.plotsOwned < PLOT_N) { S.coins -= c2; S.plotsOwned++; sfx('level'); toast('🌾 Nouvelle parcelle !', 'gold'); } }
+  if (act === 'rain') { G.lastRainAd = G.time; Platform.rewarded(() => { for (let i = 0; i < S.plotsOwned; i++) waterPlot(i, true); toast('🌧️ Pluie magique : toutes les parcelles sont arrosées !', 'gold'); renderPanel(); }); }
+  if (act === 'fupg') { const u = FARM_UPG.find(x => x.id === id), cst = fupgCost(u, S.fupg[id]); if (S.coins >= cst && S.fupg[id] < u.max) { S.coins -= cst; S.fupg[id]++; sfx('level'); } }
+  if (act === 'helper') { const hp = HELPERS.find(x => x.id === id), n = S.helpers[id] || 0, cst = helperCost(hp, n); if (S.coins >= cst && n < hp.max && S.den >= hp.den) { S.coins -= cst; S.helpers[id] = n + 1; sfx('level'); toast(`${hp.e} ${hp.n} rejoint la ferme !`, 'gold'); checkAch(); } }
+  if (act === 'build') { const bd = BMAP[id]; if (S.coins >= bd.c && S.wood >= bd.w && S.stone >= bd.s && S.den >= bd.den && !S.works[id]) { S.coins -= bd.c; S.wood -= bd.w; S.stone -= bd.s; S.works[id] = { lvl: 1, jobs: [] }; sfx('level'); toast(`${bd.e} ${bd.n} construit !`, 'legend'); const r = workRect(BUILDINGS.indexOf(bd)); confetti(r.x + 43, r.y, 50); } }
+  if (act === 'wup') { const bd = BMAP[id], w = S.works[id], uc = workUpCost(bd, w.lvl); if (w.lvl < 5 && S.coins >= uc.c && S.wood >= uc.w && S.stone >= uc.s) { S.coins -= uc.c; S.wood -= uc.w; S.stone -= uc.s; w.lvl++; sfx('level'); toast(`${bd.e} ${bd.n} niveau ${w.lvl} !`, 'gold'); } }
+  if (act === 'craft') enqueue(id);
+  if (act === 'speed') { Platform.rewarded(() => { const w = S.works[id]; if (w && w.jobs[0]) { w.jobs[0].p = RMAP[w.jobs[0].r].t; tickEconomy(0); toast('⏩ Recette terminée !', 'gold'); renderPanel(); } }); }
+  if (act === 'sell' || act === 'sellall') { const n = act === 'sell' ? 1 : invQ(id), d = info(id); if (n > 0) { const v = Math.round(d.v * (RMAP[id] ? valMul() : 1)) * n; addInv(id, -n); addCoins(v); sfx('coin'); toast(`💰 Vendu ${n} ${d.e} : +${fmt(v)} 🪙`); } }
+  if (act === 'keep') { S.keep[id] = !S.keep[id]; }
+  if (act === 'cadd') { if (G.caul.length < 4 && !G.caul.includes(id) && invQ(id) > 0) { G.caul.push(id); sfx('click'); } }
+  if (act === 'cdel') { G.caul.splice(+id, 1); }
+  if (act === 'cclear') { G.caul = []; G.caulMsg = ''; }
+  if (act === 'brew') brew();
+  if (act === 'buyrec') { const r = RMAP[id]; if (S.coins >= r.cost && S.den >= r.den && !S.recipesKnown[id]) { S.coins -= r.cost; S.recipesKnown[id] = true; sfx('level'); toast(`📜 Recette apprise : ${r.e} ${r.n} (${BMAP[r.b].n})`, 'gold'); } }
+  if (act === 'bookrew') claimBookReward(+id);
+  if (act === 'week') { const i = +id, t = WEEK_TIERS[i]; if (S.week.pts >= t.g && !S.week.got.includes(i)) { S.week.got.push(i); addCoins(t.r.c || 0); S.bones += t.r.b || 0; S.wood += t.r.w || 0; S.stone += t.r.s || 0; if (t.r.chest) openChest(t.r.chest); sfx('legend'); toast(`📅 Récompense de la semaine : ${t.t}`, 'legend'); } }
+  if (act === 'skin') { S.skin = id; sfx('click'); }
+  if (act === 'buyskin') { const k = SKINS.find(x => x.id === id); if (k.cost > 0 && S.bones >= k.cost) { S.bones -= k.cost; S.skins[id] = true; S.skin = id; sfx('level'); toast(`${k.e} Nouveau skin : ${k.n} !`, 'gold'); } }
   if (act === 'upg') { const u = UPGRADES.find(x => x.id === id), cst = upgCost(u, S.upg[id]); if (S.coins >= cst && S.upg[id] < upgMax()) { S.coins -= cst; S.upg[id]++; sfx('level'); toast(`${u.e} ${u.n} niveau ${S.upg[id]} !`, 'gold'); } }
   if (act === 'quest') { const q = S.quests.list.find(x => x.id === id); if (q && q.done && !q.claimed) { q.claimed = true; S.bones += q.b * (EV.bones || 1); addCoins(q.c); track('quests'); sfx('quest'); toast(`📜 +${q.b * (EV.bones || 1)} 🦴 +${fmt(q.c)} 🪙`, 'gold'); } }
-  if (act === 'bonus') { if (!S.quests.bonus) { S.quests.bonus = true; S.bones += 5; S.wood += 20 * S.den; S.stone += 12 * S.den; sfx('legend'); toast(`🧰 Coffre bonus : +5 🦴 +${20 * S.den} 🪵 +${12 * S.den} 🪨`, 'legend'); } }
+  if (act === 'bonus') { if (!S.quests.bonus) { S.quests.bonus = true; S.bones += 5; S.wood += 20 * S.den; S.stone += 12 * S.den; sfx('legend'); toast(`🧰 Coffre bonus : +5 🦴 +${20 * S.den} 🪵 +${12 * S.den} 🪨`, 'legend'); openChest('silver'); } }
   if (act === 'daily') { closeModal(); showDaily(); return; }
   if (act === 'power') { const p = POWERS.find(x => x.id === id); if (S.bones >= p.cost) { S.bones -= p.cost; S.powers[id] = true; sfx('level'); toast(`${p.e} Pouvoir débloqué : ${p.n} !`, 'gold'); } }
-  if (act === 'buyc') { const c2 = COSTUMES.find(x => x.id === id); if (S.bones >= c2.cost) { S.bones -= c2.cost; S.costumes[id] = true; S.costume = id; sfx('level'); toast(`${c2.e} Nouveau costume : ${c2.n} !`, 'gold'); } }
+  if (act === 'buyc') { const c2 = COSTUMES.find(x => x.id === id); if (c2.cost > 0 && S.bones >= c2.cost) { S.bones -= c2.cost; S.costumes[id] = true; S.costume = id; sfx('level'); toast(`${c2.e} Nouveau costume : ${c2.n} !`, 'gold'); } }
   if (act === 'wear') { S.costume = id; sfx('click'); }
   if (act === 'sound') { S.sound = !S.sound; }
   if (act === 'music') { S.music = !S.music; }
@@ -1498,7 +2288,7 @@ $('#panel-content').addEventListener('click', e => {
   updateBadges(); updateHUD(); renderPanel(); save();
 });
 function upgradeDen() {
-  if (S.den >= 10) return;
+  if (S.den >= DEN_MAX) return;
   const c = denCost(S.den);
   if (S.coins < c.c || S.wood < c.w || S.stone < c.s) { sfx('no'); return; }
   S.coins -= c.c; S.wood -= c.w; S.stone -= c.s; S.den++;
@@ -1547,8 +2337,9 @@ function genQuests() {
   const dn = dayNum(); if (S.quests.day === dn && S.quests.list.length) return;
   const r = mulberry32(dn * 7919 + 13), tier = Math.min(2, Math.floor((S.den - 1) / 3)), list = [];
   let guard = 0;
+  const pool = QUEST_TYPES.filter(q => !q.req || q.req());
   while (list.length < 3 && guard++ < 100) {
-    const q = pick(QUEST_TYPES, r); if (list.some(x => x.id === q.id)) continue;
+    const q = pick(list.length === 0 ? pool.filter(x => x.farm) : pool, r); if (list.some(x => x.id === q.id)) continue;
     const n = q.n[tier];
     list.push({ id: q.id, k: q.k, n, p: 0, txt: q.t(n), done: false, claimed: false, b: 2 + tier + (list.length === 2 ? 1 : 0), c: 60 * (tier + 1) * S.den });
   }
@@ -1566,6 +2357,12 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   G.t += dt;
+  if (G.state === 'play' && !G.adPause) {
+    tickEconomy(dt);
+    G.panelT -= dt;
+    if (G.panelT <= 0) { G.panelT = .5; if (!$('#modal').classList.contains('hidden')) refreshPanelLive(); }
+    G.lbT -= dt; if (G.lbT <= 0) { G.lbT = 60; const sc = renown(); if (sc !== S.lbSent) { S.lbSent = sc; Platform.submitScore(sc); } }
+  }
   if (G.state === 'play' && !G.paused && !G.adPause) {
     update(dt);
     G.cam.x += (P.x - G.cam.x) * Math.min(1, dt * 6); G.cam.y += (P.y - 20 - G.cam.y) * Math.min(1, dt * 6);
@@ -1588,7 +2385,8 @@ function startGame() {
   audio(); sfx('level');
   $('#title').classList.add('hidden'); $('#hud').classList.remove('hidden');
   G.state = 'play'; G.cam.x = P.x; G.cam.y = P.y;
-  $('#event-banner').textContent = `🎉 ${EV.n} : ${EV.d}`;
+  $('#event-banner').textContent = `🎉 ${EV.n} · 📅 ${WEV.n}`;
+  simulateOffline();
   genQuests(); updateHUD(); updateBadges(); drawMinimap();
   checkOffline(); showDaily();
   G.zoneNow = zoneAt(P.x, P.y); showZoneTitle(ZONES[G.zoneNow]);

@@ -16,6 +16,16 @@ Ouvrir `index.html` dans un navigateur (ou déployer le dossier tel quel sur Ver
 - Récompense quotidienne sur 7 jours, 3 quêtes par jour + coffre bonus, événement différent chaque jour de la semaine, pluie de pièces, revenu hors ligne
 - Sauvegarde locale (localStorage)
 
+## Ferme & cuisine (mise à jour 2)
+- **Ferme du Loup** (sous la tanière) : 4 à 18 parcelles. Marcher sur une parcelle pour planter, arroser (eau du puits) et récolter. Après chaque arrosage, le blé grandit pendant 45 s puis a de nouveau soif ; 3 arrosages = blé mûr. 2 % de chance de **blé d'or** légendaire.
+- **6 ateliers** au-dessus de la tanière : Moulin, Boulangerie, Pâtisserie, Cuisine, Restaurant (vend tout seul tes recettes), Atelier légendaire. Files de production, niveaux 1 à 5, production hors ligne (8 h max).
+- **20 recettes** : 5 de base, 7 avancées (parchemins), 8 secrètes à découvrir au **chaudron** en mélangeant les ingrédients des nouveaux territoires (avec indices « tu chauffes / froid »).
+- **Livre des Recettes du Loup** (façon Pokédex) avec récompenses à 25/50/75/100 % : skins exclusifs, toque d'or, titre « Grand Chef du Royaume ».
+- **5 nouveaux territoires** : Montagne, Marais, Grotte de Cristal, Neiges Éternelles, Volcan Gourmand (tanière jusqu'au niveau 15), chacun avec ses ingrédients.
+- **8 assistants animaux** (poules, ruche, vache, chèvre, grenouille arroseuse, hérisson moissonneur, écureuil meunier, hibou explorateur).
+- **Coffres rares** (bois, argent, or) dans le monde, **ressources légendaires** (blé d'or, éclat de prisme, plume de phénix), **skins du loup**, **événements hebdomadaires** avec points de saison et paliers de récompenses, nouveaux succès et quêtes de ferme.
+- **Classement** : score « Renommée du chef » envoyé au leaderboard Playgama `chef_fermier` (voir `playgama-bridge-config.json`), plus un classement local contre les rivaux du royaume.
+
 ## Plateformes
 Le jeu détecte automatiquement le SDK s'il est chargé dans `index.html` :
 - Playgama Bridge (`window.bridge`) : `game_ready`, pubs récompensées et interstitielles

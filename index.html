@@ -20,7 +20,7 @@
     <div class="card player-card">
       <div class="avatar">🐺</div>
       <div class="pinfo">
-        <div class="pname">Le Loup <span id="h-lvl">Niv 1</span></div>
+        <div class="pname">Le Loup <span id="h-lvl">Niv 1</span> <small id="h-title"></small></div>
         <div class="xpbar"><i id="h-xp"></i></div>
       </div>
     </div>
@@ -29,6 +29,8 @@
       <span title="Bois">🪵 <b id="h-wood">0</b></span>
       <span title="Pierre">🪨 <b id="h-stone">0</b></span>
       <span title="Os dorés">🦴 <b id="h-bones">0</b></span>
+      <span title="Eau de l'arrosoir">💧 <b id="h-water">0</b></span>
+      <span title="Blé">🌾 <b id="h-wheat">0</b></span>
     </div>
     <div class="card bag" id="h-bagcard">
       <span>🎒</span>
@@ -45,16 +47,20 @@
   <div id="hud-right">
     <div class="menu-btns">
       <button data-panel="den" title="Tanière">🏠<span>Tanière</span><em class="badge" id="b-den"></em></button>
+      <button data-panel="farm" title="Ferme">🌾<span>Ferme</span></button>
+      <button data-panel="works" title="Ateliers">🏭<span>Ateliers</span><em class="badge" id="b-farm"></em></button>
+      <button data-panel="book" title="Livre des recettes">📕<span>Livre</span><em class="badge" id="b-book"></em></button>
       <button data-panel="quests" title="Quêtes">📜<span>Quêtes</span><em class="badge" id="b-quests"></em></button>
-      <button data-panel="collection" title="Collection">📖<span>Collection</span></button>
-      <button data-panel="wardrobe" title="Garde-robe">🎩<span>Garde-robe</span><em class="badge" id="b-wardrobe"></em></button>
-      <button data-panel="ach" title="Succès">🏆<span>Succès</span></button>
+      <button data-panel="wardrobe" title="Garde-robe">🎩<span>Skins</span><em class="badge" id="b-wardrobe"></em></button>
+      <button data-panel="ach" title="Succès" class="extra">🏆<span>Succès</span></button>
+      <button data-panel="rank" title="Classement" class="extra">🥇<span>Classement</span></button>
       <button data-panel="settings" title="Options">⚙️<span>Options</span></button>
     </div>
-    <canvas id="minimap" width="180" height="135"></canvas>
+    <canvas id="minimap" width="160" height="160"></canvas>
   </div>
 
   <div id="stamina"><i></i></div>
+  <button id="ctx-btn" class="btn orange hidden"></button>
 
   <div id="powers">
     <button class="pw touch-only" id="pw-sprint">💨<small>Sprint</small></button>
