@@ -33,6 +33,16 @@ Ouvrir `index.html` dans un navigateur (ou déployer le dossier tel quel sur Ver
 - **Livre des recettes : 45 recettes** — 15 communes, 15 rares (parchemins), 9 secrètes (chaudron ou parchemin caché dans leur région), 5 légendaires multi-régions (Gâteau du Roi Loup, Pizza Cosmique, Ambroisie Éternelle, Pain des Anciens, Festin des 12 Royaumes).
 - Herbier des cultures avec bonus par région, nouveaux succès et quêtes, onglet Tuto qui propose toujours un prochain objectif.
 
+## Monétisation (mise à jour 4)
+Publicités récompensées toujours facultatives, intégrées à la progression :
+- **Doublements** (x3 pendant certains événements) : récolte, vente, butin, quête, récompense du jour, gains hors ligne.
+- **Gain de temps** : remplir l'arrosoir, avancer toutes les cultures de 10 min, terminer une recette, terminer une construction ou une amélioration d'atelier (les ateliers ont maintenant un temps de construction : attendre ou pub), débloquer une parcelle tout de suite, relancer une quête, faire revenir le marchand.
+- **Bonus** : coffre supplémentaire, graine rare 🔆 (récolte x3), 2e récompense quotidienne, cadeau de session boosté.
+- **Fragments Déco 🧩** : 1 par publicité. 10 / 50 / 200 / 500 fragments = décorations communes / rares / épiques / légendaires (Bannière, Trophées, Arbre Lumineux, Fontaine Dorée, Moulin Royal, Statue du Grand Loup, Jardin Légendaire, Trône du Roi Loup) avec bonus permanents.
+- **Cadeaux de session** à 3, 4… 10 min puis toutes les 10 min (du Petit Cadeau au Coffre Mythique), ouverture normale ou boostée.
+- **Calendrier de 30 jours** (J7 coffre rare, J14 coffre épique, J21 décoration exclusive, J30 skin exclusif), doublable.
+- **Marchand ambulant** (offres toutes les 30 min) et événements hebdomadaires avec bonus publicitaires.
+
 ## Plateformes
 Le jeu détecte automatiquement le SDK s'il est chargé dans `index.html` :
 - Playgama Bridge (`window.bridge`) : `game_ready`, pubs récompensées et interstitielles

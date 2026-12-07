@@ -253,3 +253,24 @@ button.citem:disabled{cursor:default}
 .bentry.leg{border-color:#ffb21e;background:linear-gradient(#fffbe8,#fff0c8)}
 .bentry.r4{border-color:#ffb21e;background:linear-gradient(#fffbe8,#ffeeb8)}
 .gtab tr.lockrow td{opacity:.55}
+#gift-btn{position:absolute;left:max(10px,env(safe-area-inset-left));top:236px;pointer-events:auto;display:flex;flex-direction:column;align-items:center;width:120px;padding:6px 4px;border-radius:16px;border:3px solid #7a4a22;background:linear-gradient(#fff3cf,#f6c86a);box-shadow:0 4px 0 #5a3315;font-size:26px;line-height:1;font-family:inherit;cursor:pointer}
+#gift-btn b{font-size:11px;color:#5a3315;margin-top:3px}
+#gift-btn small{font-size:12px;font-weight:900;color:#a8661a}
+#gift-btn.ready{background:linear-gradient(#ffe27a,#ff9f1c);animation:giftWiggle 1s infinite}
+#gift-btn.ready small{color:#fff;text-shadow:0 1px 2px #8a4b00}
+@keyframes giftWiggle{0%,100%{transform:rotate(0)}10%{transform:rotate(-6deg) scale(1.05)}20%{transform:rotate(6deg) scale(1.05)}30%{transform:rotate(0)}}
+.buildbar{background:#fff6e0;border:2px dashed #f08a24;border-radius:12px;padding:8px;margin:6px 0;font-size:13px;display:flex;flex-direction:column;gap:6px}
+.days.cal{grid-template-columns:repeat(10,1fr);gap:3px}
+.days.cal .day{padding:3px 1px;font-size:9px}
+.days.cal .day .de{font-size:15px}
+.days.cal .day.big{border-color:#b05cff;background:#f6efff}
+.days.cal .day.cur{border-color:#f08a24;background:#fff3cf}
+.gift-opts{display:flex;gap:8px;margin-top:10px}
+.gift-opts div{flex:1;background:#fff;border:3px solid #d4b07a;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:3px}
+.gift-opts .boost{border-color:#7a4fd6;background:#f6efff}
+.gift-opts small{font-size:11px}
+@media (max-width:760px),(max-height:520px){
+  #gift-btn{top:192px;width:96px;font-size:20px;padding:4px 2px}
+  #gift-btn b{font-size:9px}
+  .days.cal{grid-template-columns:repeat(6,1fr)}
+}
