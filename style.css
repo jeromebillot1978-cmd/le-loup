@@ -274,3 +274,25 @@ button.citem:disabled{cursor:default}
   #gift-btn b{font-size:9px}
   .days.cal{grid-template-columns:repeat(6,1fr)}
 }
+.steps{display:flex;gap:8px;margin-bottom:12px}
+.steps div{flex:1;background:#fff;border:3px solid #e3c48f;border-radius:14px;padding:8px;display:flex;flex-direction:column;align-items:center;text-align:center;font-size:22px;gap:2px;position:relative}
+.steps b{position:absolute;top:-10px;left:-6px;background:#f08a24;color:#fff;width:22px;height:22px;border-radius:50%;font-size:12px;display:grid;place-items:center;border:2px solid #fff}
+.steps span{font-size:11px;font-weight:700;line-height:1.25}
+.rec2{display:flex;gap:10px;align-items:center;padding:10px 6px;border-top:2px dashed #eadbbc;flex-wrap:wrap}
+.rec2 .re{font-size:34px;width:48px;text-align:center}
+.rec2 b{font-size:15px}.rec2 small{font-size:12px;opacity:.85}
+.rec2.ok{background:linear-gradient(90deg,rgba(143,227,106,.15),transparent);border-radius:10px}
+.needs{margin-top:4px;font-size:12px;font-weight:700;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.need{border-radius:8px;padding:2px 7px;border:2px solid}
+.need i{font-style:normal;font-weight:600;opacity:.8}
+.need.yes{background:#effbe9;border-color:#3fae35;color:#1c5a17}
+.need.no{background:#ffe9e4;border-color:#e0442a;color:#9a2010}
+.hint{font-size:11px;margin-top:4px;color:#7a4a22}
+.btn.go{font-size:14px;padding:8px 14px}
+.rec2 .btn{min-width:120px}
+.soonbox{font-size:12px;margin-top:8px;padding:8px;background:#f6f1e6;border-radius:10px;line-height:1.9}
+.soon{display:inline-block;background:#fff;border:2px solid #d4b07a;border-radius:8px;padding:0 6px;margin:1px;font-weight:700}
+.soon small{font-weight:600;opacity:.75}
+.upbox{display:flex;gap:10px;align-items:center;margin-top:10px;padding:8px;border:2px solid #e3c48f;border-radius:12px;background:#fffaf0;flex-wrap:wrap}
+.wcard.small2 .top{margin:0;flex-wrap:wrap}
+@media (max-width:760px){.steps{flex-direction:column}.steps div{flex-direction:row;text-align:left;gap:8px}.rec2 .btn{width:100%}}

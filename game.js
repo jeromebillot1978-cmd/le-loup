@@ -2649,43 +2649,59 @@ function renderPanel() {
     h += `</div>`;
   }
   if (curPanel === 'works') {
-    h += `<h2>Ateliers du Loup</h2><p class="sub">Transforme le blé et tes ingrédients en recettes de plus en plus précieuses. La production continue pendant que tu explores (et hors ligne, 8 h max).</p>`;
-    BUILDINGS.forEach((b, bi) => {
+    h += `<div class="steps"><div><b>1</b>🌾<span>Récolte ou ramasse les ingrédients</span></div><div><b>2</b>▶<span>Clique « Fabriquer » sur une recette</span></div><div><b>3</b>🧺<span>Le produit arrive au garde-manger : vends-le ou sers-le au restaurant</span></div></div>`;
+    const built = BUILDINGS.filter(b => S.works[b.id]), notBuilt = BUILDINGS.filter(b => !S.works[b.id]);
+    if (!built.length) h += `<p class="sub" style="margin:10px 0">Tu n'as encore aucun atelier. Commence par construire le <b>🌀 Moulin</b> ci-dessous : il transforme le blé en farine.</p>`;
+    for (const b of built) {
       const w = S.works[b.id];
-      h += `<div class="wcard" id="w-${b.id}"><div class="top"><div class="ic">${b.e}</div><div style="flex:1"><b>${b.n}</b>${w ? ` <span class="lv">Niv ${w.lvl}/5 · vitesse x${workSpeed(b.id).toFixed(1)} · file ${w.jobs.length}/${workQueue(b.id)}</span>` : ''}</div></div>`;
-      if (!w) {
-        if (S.den < b.den) h += `<p class="sub">🔒 Agrandis la tanière au niveau ${b.den} pour construire cet atelier.</p>`;
-        else h += `<div class="row">${costChip('🪙', b.c, S.coins)}${costChip('🪵', b.w, S.wood)}${b.s ? costChip('🪨', b.s, S.stone) : ''}<small>⏱ ${fmtT(buildTime(b.id, 0))}</small><button class="btn orange small" data-act="build" data-id="${b.id}" ${S.coins >= b.c && S.wood >= b.w && S.stone >= b.s ? '' : 'disabled'}>🔨 Construire</button></div>`;
-        h += `</div>`; return;
-      }
-      if (w.build > 0) { h += `<div class="buildbar">🔨 Construction : <b data-buildt="${b.id}">${fmtT(w.build)}</b><div class="pbar"><i style="width:${100 - w.build / buildTime(b.id, 0) * 100}%"></i></div><button class="btn small purple" data-act="buildad" data-id="${b.id}">⚡ Terminer maintenant ▶</button></div></div>`; return; }
-      if (w.up > 0) h += `<div class="buildbar">⬆️ Amélioration vers le niveau ${w.lvl + 1} : <b>${fmtT(w.up)}</b> (la production continue) <button class="btn small purple" data-act="buildad" data-id="${b.id}">⚡ Terminer ▶</button></div>`;
-      else if (w.lvl < 5) { const uc = workUpCost(b, w.lvl); h += `<div class="row" style="margin-bottom:6px"><small>Améliorer :</small>${costChip('🪙', uc.c, S.coins)}${costChip('🪵', uc.w, S.wood)}${uc.s ? costChip('🪨', uc.s, S.stone) : ''}<small>⏱ ${fmtT(buildTime(b.id, w.lvl))}</small><button class="btn small" data-act="wup" data-id="${b.id}" ${S.coins >= uc.c && S.wood >= uc.w && S.stone >= uc.s ? '' : 'disabled'}>⬆️</button></div>`; }
+      h += `<div class="wcard" id="w-${b.id}"><div class="top"><div class="ic">${b.e}</div><div style="flex:1"><b>${b.n}</b> <span class="lv">Niveau ${w.lvl}/5</span><br><small>${b.id === 'restaurant' ? 'Vend tes recettes tout seul' : `${w.jobs.length ? w.jobs.length + ' recette' + (w.jobs.length > 1 ? 's' : '') + ' en cours' : 'Rien en cours'} · jusqu'à ${workQueue(b.id)} à la suite`}</small></div></div>`;
+      if (w.build > 0) { h += `<div class="buildbar">🔨 Construction en cours : <b>${fmtT(w.build)}</b><div class="pbar"><i style="width:${100 - w.build / buildTime(b.id, 0) * 100}%"></i></div><small>Attends la fin, ou termine tout de suite :</small><button class="btn small purple" data-act="buildad" data-id="${b.id}">⚡ Terminer maintenant ▶ pub</button></div></div>`; continue; }
       if (b.id === 'restaurant') {
         const menu = Object.keys(S.inv).filter(k => RMAP[k] && !S.keep[k] && k !== 'farine' && S.inv[k] > (SECRET_ING.has(k) ? 2 : 0));
-        h += `<p class="sub">Un client toutes les <b>${Math.round(restoInterval())} s</b>, qui achète ta meilleure recette en stock à <b>160 %</b> de sa valeur${WEV.resto ? ' (+30 % cette semaine)' : ''}. Clients servis : <b>${fmt(S.stats.restoSold || 0)}</b>.</p>
-          <p class="sub">Au menu : ${menu.length ? menu.map(k => `${RMAP[k].e}×${S.inv[k]}`).join(' ') : '<i>rien… prépare des recettes !</i>'} <small>(🔒 dans le garde-manger pour garder une recette ; 2 exemplaires des recettes utiles aux secrets sont toujours gardés)</small></p></div>`;
-        return;
-      }
-      if (w.jobs.length) {
-        h += `<div class="jobs">`;
-        w.jobs.forEach((j, ji) => { const r = RMAP[j.r]; h += `<div class="job">${r.e}<div class="pbar"><i data-jobbar="${b.id}-${ji}" style="width:${ji ? 0 : Math.min(100, j.p / r.t * 100)}%"></i></div>${ji === 0 && r.t - j.p > 15 ? `<button class="btn purple small" data-act="speed" data-id="${b.id}">⏩ Terminer ▶</button>` : ''}</div>`; });
-        h += `</div>`;
-      }
-      if (b.id === 'atelier') h += `<button class="btn purple small" data-act="tab" data-id="cauldron" style="margin:4px 0 8px">🧪 Ouvrir le chaudron d'expérimentation</button>`;
-      const recs = RECIPES.filter(r => r.b === b.id);
-      for (const r of recs) {
-        const av = recipeAvail(r);
-        if (!av) {
-          h += `<div class="rec off">${r.tier === 2 ? '❓' : r.e}<div style="flex:1"><b>${r.tier === 2 ? '??? Recette secrète' : r.n}</b><br><small>${r.tier === 2 ? 'À découvrir au chaudron ou grâce à un parchemin caché' : r.tier === 3 ? '👑 Légendaire · tanière niv ' + r.den : 'Parchemin à acheter dans le Livre des Recettes 📕'}</small></div></div>`;
-          continue;
+        h += `<p class="sub">Un client arrive toutes les <b>${fmtT(restoInterval())}</b> et achète ta meilleure recette en stock, à <b>160 %</b> de son prix${WEV.resto ? ' (+30 % cette semaine)' : ''}. Clients servis : <b>${fmt(S.stats.restoSold || 0)}</b>.</p>
+          <p class="sub">À vendre : ${menu.length ? menu.map(k => `${RMAP[k].e} ${RMAP[k].n} ×${S.inv[k]}`).join(', ') : '<i>rien pour l\'instant : fabrique des recettes dans les autres ateliers !</i>'}</p>`;
+      } else {
+        if (w.jobs.length) {
+          h += `<div class="jobs">`;
+          w.jobs.forEach((j, ji) => { const r = RMAP[j.r]; h += `<div class="job">${r.e}<small style="min-width:110px">${ji ? 'En attente' : r.n}</small><div class="pbar"><i data-jobbar="${b.id}-${ji}" style="width:${ji ? 0 : Math.min(100, j.p / r.t * 100)}%"></i></div>${ji === 0 && r.t - j.p > 15 ? `<button class="btn purple small" data-act="speed" data-id="${b.id}">⏩ Finir ▶ pub</button>` : ''}</div>`; });
+          h += `</div>`;
         }
-        const ok = hasAll(r.in), full = w.jobs.length >= workQueue(b.id);
-        h += `<div class="rec">${r.e}<div style="flex:1"><b>${r.n}</b> <small>⏱ ${Math.round(r.t / workSpeed(b.id))} s · 🪙 ${fmt(r.v)}</small><br>${Object.entries(r.in).map(([k, n]) => `<span class="cost ${invQ(k) < n ? 'miss' : ''}">${info(k).e} ${invQ(k)}/${n}</span>`).join(' ')}</div>
-          <button class="btn small" data-act="craft" data-id="${r.id}" ${ok && !full ? '' : 'disabled'}>${full ? 'File pleine' : 'Lancer'}</button></div>`;
+        if (b.id === 'atelier') h += `<button class="btn purple small" data-act="tab" data-id="cauldron" style="margin:4px 0 8px">🧪 Ouvrir le chaudron pour découvrir des recettes secrètes</button>`;
+        const full = w.jobs.length >= workQueue(b.id), soon = [], scrolls = [];
+        let secrets = 0;
+        for (const r of RECIPES.filter(x => x.b === b.id)) {
+          if (r.tier === 2 && !recipeAvail(r)) { secrets++; continue; }
+          const lz = ingLock(r.id);
+          if (lz != null) { soon.push(`<span class="soon">${r.e} ${r.n} <small>🔒 ${ZONES[lz].n} (tanière ${ZONES[lz].lvl})</small></span>`); continue; }
+          if (r.tier === 3 && !recipeAvail(r)) { soon.push(`<span class="soon">${r.e} ${r.n} <small>👑 tanière ${r.den}</small></span>`); continue; }
+          if (r.tier === 1 && !recipeAvail(r)) { scrolls.push(r); continue; }
+          const miss = Object.entries(r.in).filter(([k, n]) => invQ(k) < n);
+          h += `<div class="rec2 ${miss.length ? 'miss' : 'ok'}"><div class="re">${r.e}</div><div style="flex:1"><b>${r.n}</b> <small>· ⏱ ${fmtT(r.t / workSpeed(b.id))} · se vend ${fmt(r.v)} 🪙</small>
+            <div class="needs">Il faut : ${Object.entries(r.in).map(([k, n]) => `<span class="need ${invQ(k) < n ? 'no' : 'yes'}">${n} × ${info(k).e} ${info(k).n} <i>(tu as ${invQ(k)})</i></span>`).join(' ')}</div>
+            ${miss.length ? `<div class="hint">💡 ${info(miss[0][0]).n} : ${ingHint(miss[0][0])}</div>` : ''}</div>
+            <button class="btn ${miss.length || full ? '' : 'go'}" data-act="craft" data-id="${r.id}" ${!miss.length && !full ? '' : 'disabled'}>${full ? 'File pleine' : miss.length ? `Il manque ${miss[0][1] - invQ(miss[0][0])} ${info(miss[0][0]).e}` : '▶ Fabriquer'}</button></div>`;
+        }
+        if (scrolls.length) h += `<div class="soonbox">📜 <b>À débloquer avec un parchemin</b> (onglet 📕 Livre) : ${scrolls.map(r => `<span class="soon">${r.e} ${r.n} <small>${fmt(r.cost)} 🪙</small></span>`).join(' ')}</div>`;
+        if (soon.length) h += `<div class="soonbox">🔜 <b>Plus tard</b> : ${soon.join(' ')}</div>`;
+        if (secrets) h += `<div class="soonbox">❓ <b>${secrets} recette${secrets > 1 ? 's' : ''} secrète${secrets > 1 ? 's' : ''}</b> à découvrir au chaudron ou avec des parchemins cachés.</div>`;
+      }
+      if (w.up > 0) h += `<div class="buildbar">⬆️ Amélioration vers le niveau ${w.lvl + 1} : <b>${fmtT(w.up)}</b> (la production continue) <button class="btn small purple" data-act="buildad" data-id="${b.id}">⚡ Terminer ▶ pub</button></div>`;
+      else if (w.lvl < 5) {
+        const uc = workUpCost(b, w.lvl), can = S.coins >= uc.c && S.wood >= uc.w && S.stone >= uc.s;
+        h += `<div class="upbox"><div style="flex:1"><b>⬆️ Passer au niveau ${w.lvl + 1}</b><br><small>${b.id === 'restaurant' ? 'Clients plus fréquents' : '+20 % de vitesse et 1 place d\'attente en plus'} · ${fmtT(buildTime(b.id, w.lvl))} de travaux</small><div class="row" style="margin-top:4px">${costChip('🪙', uc.c, S.coins)}${costChip('🪵', uc.w, S.wood)}${uc.s ? costChip('🪨', uc.s, S.stone) : ''}</div></div>
+          <button class="btn small ${can ? 'orange' : ''}" data-act="wup" data-id="${b.id}" ${can ? '' : 'disabled'}>${can ? 'Améliorer' : 'Pas assez'}</button></div>`;
       }
       h += `</div>`;
-    });
+    }
+    if (notBuilt.length) {
+      h += `<h3>🔨 Autres ateliers</h3>`;
+      for (const b of notBuilt) {
+        const can = S.den >= b.den, afford = S.coins >= b.c && S.wood >= b.w && S.stone >= b.s;
+        const what = { moulin: 'blé → farine, tournesol → huile', boulangerie: 'pains, galettes, bretzels, croissants', patisserie: 'biscuits, gâteaux, confitures, tartes', cuisine: 'sandwichs, pop-corn, frites, pizzas', restaurant: 'vend tes recettes tout seul', atelier: 'recettes secrètes et légendaires' }[b.id];
+        h += `<div class="wcard small2 ${can ? '' : 'locked'}" id="w-${b.id}"><div class="top"><div class="ic">${b.e}</div><div style="flex:1"><b>${b.n}</b><br><small>${what}</small></div>
+          ${can ? `<div class="row">${costChip('🪙', b.c, S.coins)}${costChip('🪵', b.w, S.wood)}${b.s ? costChip('🪨', b.s, S.stone) : ''}<button class="btn small ${afford ? 'orange' : ''}" data-act="build" data-id="${b.id}" ${afford ? '' : 'disabled'}>${afford ? '🔨 Construire' : 'Pas assez'}</button></div>` : `<span class="cost">🔒 Tanière niveau ${b.den}</span>`}</div></div>`;
+      }
+    }
   }
   if (curPanel === 'pantry') {
     const keys = Object.keys(S.inv).filter(k => S.inv[k] > 0);
@@ -2751,6 +2767,30 @@ function renderPanel() {
   const keepScroll = G.lastPanel === curPanel ? c.scrollTop : 0;
   c.innerHTML = h; c.scrollTop = keepScroll; G.lastPanel = curPanel; G.panelDirty = false;
   if (G.focusWork && curPanel === 'works') { const el = document.getElementById('w-' + G.focusWork); if (el) el.scrollIntoView({ block: 'start' }); G.focusWork = null; }
+}
+function ingZones(k) {
+  const zs = new Set();
+  ZONES.forEach((z, i) => { if (z.items.includes(k) || (z.ings && z.ings.includes(k)) || z.legend === k) zs.add(i); });
+  CROPS.filter(c => c.out === k).forEach(c => zs.add(c.home ? 0 : c.zi));
+  if (k === 'goldwheat') zs.add(0);
+  return [...zs];
+}
+function ingLock(k, depth = 0) {
+  if (depth > 5) return null;
+  const r = RMAP[k];
+  if (r) { let worst = null; for (const i of Object.keys(r.in)) { const l = ingLock(i, depth + 1); if (l != null && (worst == null || ZONES[l].lvl > ZONES[worst].lvl)) worst = l; } return worst; }
+  const zs = ingZones(k); if (!zs.length) return null;
+  const best = zs.reduce((a, b) => ZONES[a].lvl <= ZONES[b].lvl ? a : b);
+  return unlocked(best) ? null : best;
+}
+function ingHint(k) {
+  const r = RMAP[k]; if (r) return `se fabrique à l'atelier ${BMAP[r.b].e} ${BMAP[r.b].n}`;
+  const c = CROPS.find(x => x.out === k);
+  const help = { egg: ' (ou recrute des poules 🐔)', honey: ' (ou installe une ruche 🐝)', milk: ' (ou recrute une vache 🐮)', cheese: ' (ou une chèvre 🐐)' }[k] || '';
+  if (c) return `se cultive à la ferme (choisis la semence ${c.e} ${c.n})${help}`;
+  if (k === 'goldwheat') return 'tombe parfois en récoltant tes champs';
+  const zs = ingZones(k).filter(unlocked).map(i => ZONES[i].n);
+  return zs.length ? `se ramasse dans : ${zs.join(', ')}, puis rapporte-le au dépôt${help}` : 'se trouve dans un territoire encore verrouillé';
 }
 function guideNext() {
   const c = BMAP;
