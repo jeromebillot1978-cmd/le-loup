@@ -146,7 +146,7 @@ const extraTxt = x => [x.b ? `${x.b} 🦴` : '', x.frag ? `${x.frag} 🧩` : '',
 const fmtDur = sec => { sec = Math.max(0, Math.ceil(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return h ? `${h} h ${String(m).padStart(2, '0')}` : m ? `${m} min ${String(sec % 60).padStart(2, '0')}` : `${sec} s`; };
 const DOG_DET = 150;
 const inRect = (x, y, r, pad = 0) => x > r.x - pad && x < r.x + r.w + pad && y > r.y - pad && y < r.y + r.h + pad;
-const inReserved = (x, y, pad = 0) => RELAYS.some(r => inRect(x, y, r.area, pad)) || inRect(x, y, FARM, pad) || inRect(x, y, WORKS, pad) || inRect(x, y, DECO_AREA, pad) || ORCHS.some(o => inRect(x, y, o.rect, pad)) || FIELDS.some(f => inRect(x, y, f.rect, pad));
+const inReserved = (x, y, pad = 0) => RELAYS.some(r => inRect(x, y, r.area, pad)) || inRect(x, y, FARM, pad) || inRect(x, y, WORKS, pad) || inRect(x, y, DECO_AREA, pad) || ORCHS.some(o => inRect(x, y, o.rect, pad)) || FIELDS.some(f => inRect(x, y, f.rect, pad)) || PATCHES.some(f => inRect(x, y, f.rect, pad));
 const WATER = { x: 3260, y: 900, w: 340, h: 900 };
 
 const UPGRADES = [
@@ -317,6 +317,9 @@ const CMAP = Object.fromEntries(CROPS.map(c => [c.id, c]));
 const FIELD_POS = { 2: [880, 560], 3: [880, 2380], 4: [2700, 1530], 5: [3050, 560], 6: [2300, 2380], 7: [70, 2780], 8: [790, 2780], 9: [1480, 2780], 10: [2200, 2780], 11: [2930, 2780] };
 const FIELD_N = 6, FIELD_FREE = 3;
 const FIELDS = Object.entries(FIELD_POS).map(([zi, [x, y]]) => ({ zi: +zi, rect: { x, y, w: 340, h: 180 }, well: { x: x + 276, y: y + 52, w: 50, h: 38, kind: 'well' } }));
+// petits potagers répartis sur toute la carte (2 parcelles, gratuits), générés avec le monde
+const PATCHES = [], PATCH_N = 2, PATCH_PER_ZONE = 2;
+const patchPlotRect = (f, i) => ({ x: f.rect.x + 12 + i * 86, y: f.rect.y + 34, w: 72, h: 58 });
 const fPlotRect = (f, i) => ({ x: f.rect.x + 14 + (i % 3) * 84, y: f.rect.y + 36 + Math.floor(i / 3) * 70, w: 72, h: 58 });
 const LEG_RES = ['goldwheat', 'prism', 'phoenix'];
 // aliments du monde gardés comme ingrédients (une fois le moulin construit)
@@ -471,7 +474,7 @@ const DEFAULT = () => ({
   inv: {}, keep: {}, water: 6, plotsOwned: 4, plots: [], works: {}, recipesKnown: {}, book: {}, tried: [], seen: {},
   helpers: {}, hacc: {}, fupg: { can: 0, grow: 0, yield: 0 }, skin: 'grey', skins: { grey: true }, bookRew: {},
   week: { n: 0, pts: 0, got: [] }, ftut: 0, title: '', restoAcc: 0, lbSent: 0,
-  homeSel: 'wheat', fields: {}, cropH: {}, cropSets: {}, revealed: {},
+  homeSel: 'wheat', fields: {}, patches: {}, cropH: {}, cropSets: {}, revealed: {},
   frag: 0, decos: {}, merchant: { t: 0, offers: [] }, adCD: {}, orchards: {},
 });
 let S = DEFAULT();
@@ -635,7 +638,7 @@ function rectFree(x, y, w, h, pad) {
     else if (y < r.y2 && y + h > r.y1 && x < r.x1 + 42 + pad && x + w > r.x1 - 42 - pad) return false;
   }
   if (x < DEN.x + DEN.w + 140 && x + w > DEN.x - 80 && y < DEN.y + DEN.h + 200 && y + h > DEN.y - 100) return false;
-  for (const r of [FARM, WORKS, DECO_AREA, ...ORCHS.map(o => o.rect), ...FIELDS.map(f => f.rect), ...RELAYS.map(x => x.area)]) if (x < r.x + r.w + pad + 40 && x + w + pad + 40 > r.x && y < r.y + r.h + pad + 50 && y + h + pad > r.y - 60) return false;
+  for (const r of [FARM, WORKS, DECO_AREA, ...ORCHS.map(o => o.rect), ...FIELDS.map(f => f.rect), ...PATCHES.map(f => f.rect), ...RELAYS.map(x => x.area)]) if (x < r.x + r.w + pad + 40 && x + w + pad + 40 > r.x && y < r.y + r.h + pad + 50 && y + h + pad > r.y - 60) return false;
   return true;
 }
 const HOUSE_WALLS = ['#e6d8bf', '#dccab0', '#d4c4a6', '#e8d3b4', '#cfc0a8', '#e2d6c6'];
@@ -711,6 +714,17 @@ function genWorld() {
     z.pat = ctx.createPattern(groundTile(z, r), 'repeat');
     // château
     if (z.style === 'castle') rects.push({ x: 2480, y: 230, w: 460, h: 240, kind: 'castle', zone: zi });
+    // petits potagers (tirage fixe : toujours au même endroit d'une partie à l'autre)
+    {
+      const pr = mulberry32(9100 + zi * 31), crops = CROPS.filter(c => c.zi === zi), W = 184, H = 100;
+      const cnt = PATCH_PER_ZONE + (z.w * z.h > 1.6e6 ? 1 : 0);
+      for (let n = 0; n < cnt; n++) for (let t = 0; t < 400; t++) {
+        const x = z.x + 90 + pr() * (maxX - z.x - 180 - W), y = z.y + 110 + pr() * (z.h - 200 - H);
+        if (!rectFree(x, y, W, H, t < 200 ? 34 : 18)) continue;
+        const crop = crops.length ? crops[n % crops.length].id : 'wheat';
+        PATCHES.push({ id: 'p' + zi + '_' + n, zi, crop, rect: { x, y, w: W, h: H } }); break;
+      }
+    }
     // champs
     for (let n = 0; n < (z.fields || 0); n++) {
       for (let t = 0; t < 40; t++) {
@@ -1163,10 +1177,16 @@ function fieldList(all) {
     const st = S.fields[f.zi];
     L.push({ id: f.zi, zi: f.zi, name: 'Champ ' + ZONES[f.zi].n.replace(/^(Le|La|Les)\s/, m => ({ 'Le ': 'du ', 'La ': 'de la ', 'Les ': 'des ' })[m]), plots: st.plots, own: st.own, sel: st.sel, rect: f.rect, pr: i => fPlotRect(f, i), well: f.well });
   }
+  for (const f of PATCHES) {
+    if (!all && !unlocked(f.zi)) continue;
+    const st = S.patches[f.id] || (S.patches[f.id] = { plots: [] });
+    while (st.plots.length < PATCH_N) st.plots.push({ s: -1, w: false, p: 0, c: f.crop });
+    L.push({ id: f.id, zi: f.zi, patch: true, name: 'Potager', plots: st.plots, own: PATCH_N, sel: f.crop, rect: f.rect, pr: i => patchPlotRect(f, i), well: null });
+  }
   return L;
 }
 const fieldCrops = f => f.id === 'home' ? CROPS.filter(cropAvail) : CROPS.filter(c => c.zi === f.zi);
-function setSel(f, cid) { if (f.id === 'home') S.homeSel = cid; else S.fields[f.id].sel = cid; }
+function setSel(f, cid) { if (f.patch) return; if (f.id === 'home') S.homeSel = cid; else S.fields[f.id].sel = cid; }
 function plant(f, i, cid) { const p = f.plots[i]; p.c = cid || f.sel || 'wheat'; p.s = 0; p.w = false; p.p = 0; p.age = 0; }
 // une récolte mûre qui n'est pas ramassée fane au bout de 7 minutes
 const ROT_TIME = 7 * 60, rotTime = c => ROT_TIME;
@@ -1277,7 +1297,7 @@ function simulateOffline() {
 function farmUpdate(dt) {
   const FL = fieldList();
   // puits (un par champ)
-  if (S.water < canCap() && [...FL.map(f => f.well), ...ORCHS.filter(o => unlocked(o.zi)).map(o => o.well)].some(w => dist(P.x, P.y, w.x + w.w / 2, w.y + w.h + 12) < 62)) {
+  if (S.water < canCap() && [...FL.filter(f => f.well).map(f => f.well), ...ORCHS.filter(o => unlocked(o.zi)).map(o => o.well)].some(w => dist(P.x, P.y, w.x + w.w / 2, w.y + w.h + 12) < 62)) {
     G.wellAcc = (G.wellAcc || 0) + dt;
     if (G.wellAcc > .18) { G.wellAcc = 0; S.water++; tone(500 + S.water * 40, .07, 'sine', .05); if (S.water === canCap()) floatText(P.x, P.y - 60, '💧 Arrosoir plein !', '#6bd4ff'); }
   }
@@ -1308,7 +1328,7 @@ function farmUpdate(dt) {
   BUILDINGS.forEach((b, i) => { const r = workRect(i); if (dist(P.x, P.y, r.x + r.w / 2, r.y + r.h + 22) < 52) ctxT = b; });
   let orch = ctxT ? null : ORCHS.find(o => unlocked(o.zi) && dist(P.x, P.y, o.sign.x, o.sign.y + 20) < 75);
   let merch = !ctxT && !orch && dist(P.x, P.y, MERCHANT.x, MERCHANT.y) < 70, garden = !ctxT && !merch && inRect(P.x, P.y, DECO_AREA);
-  if (!ctxT && !orch && !merch && !garden) for (const f of FL) { const sx = f.id === 'home' ? f.rect.x + 300 : f.rect.x + f.rect.w / 2; if (dist(P.x, P.y, sx, f.rect.y + 14) < 70) seedF = f; }
+  if (!ctxT && !orch && !merch && !garden) for (const f of FL) { if (f.patch) continue; const sx = f.id === 'home' ? f.rect.x + 300 : f.rect.x + f.rect.w / 2; if (dist(P.x, P.y, sx, f.rect.y + 14) < 70) seedF = f; }
   const btn = $('#ctx-btn');
   if (ctxT) { const txt = S.works[ctxT.id] ? `${ctxT.e} Entrer : ${ctxT.n}` : `🔨 ${ctxT.n} : construire`; if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.id = ctxT.id; btn.dataset.kind = 'work'; btn.classList.remove('hidden'); }
   else if (orch) { const txt = `🌳 ${orch.n}`; if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.kind = 'orchard'; btn.dataset.id = orch.id; btn.classList.remove('hidden'); }
@@ -2282,6 +2302,25 @@ function drawWheat(cx, cy, s, t, mcol = '#e8b33a') {
   }
   ctx.lineCap = 'butt';
 }
+// petit potager : terre bordée d'une clôture basse en bois et d'un piquet avec la culture
+function drawPatchFrame(f, locked) {
+  const R0 = f.rect, c = CMAP[f.sel] || CMAP.wheat;
+  ctx.globalAlpha = locked ? .5 : 1;
+  ctx.fillStyle = 'rgba(120,84,44,.22)'; ctx.beginPath(); ctx.roundRect(R0.x, R0.y + 22, R0.w, R0.h - 18, 12); ctx.fill();
+  ctx.strokeStyle = '#8a6038'; ctx.lineWidth = 2;
+  const x0 = R0.x + 2, x1 = R0.x + R0.w - 2, y0 = R0.y + 24, y1 = R0.y + R0.h + 2;
+  ctx.beginPath(); ctx.moveTo(x0, y0 + 6); ctx.lineTo(x1, y0 + 6); ctx.moveTo(x0, y1 - 4); ctx.lineTo(x1, y1 - 4); ctx.stroke();
+  ctx.fillStyle = '#9a6e42';
+  for (let x = x0; x <= x1; x += 23) { ctx.fillRect(x - 2, y0, 4, 12); ctx.fillRect(x - 2, y1 - 10, 4, 12); }
+  // piquet-étiquette
+  const sx = R0.x + R0.w / 2;
+  ctx.fillStyle = '#6a4a30'; ctx.fillRect(sx - 2, R0.y + 4, 4, 24);
+  ctx.fillStyle = '#e9d3a8'; ctx.strokeStyle = 'rgba(70,46,24,.8)'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.roundRect(sx - 40, R0.y - 8, 80, 20, 5); ctx.fill(); ctx.stroke();
+  ctx.font = '800 10px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#5a3315';
+  ctx.fillText(locked ? '🔒 Potager' : `${c.e} Potager`, sx, R0.y + 2);
+  ctx.globalAlpha = 1;
+}
 function drawDeadPlant(cx, cy, k) {
   ctx.strokeStyle = '#7a5a34'; ctx.lineWidth = 2; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(cx, cy + 6); ctx.quadraticCurveTo(cx + 2, cy - 4, cx + 7 + (k % 2) * 2, cy - 2); ctx.moveTo(cx - 3, cy + 6); ctx.quadraticCurveTo(cx - 5, cy - 2, cx - 9, cy + 1); ctx.stroke();
@@ -2380,16 +2419,20 @@ function drawFields(vx0, vy0, vx1, vy1) {
   for (const f of fieldList(true)) {
     const R0 = f.rect;
     if (R0.x > vx1 || R0.x + R0.w < vx0 || R0.y - 30 > vy1 || R0.y + R0.h < vy0) continue;
-    const home = f.id === 'home';
+    const home = f.id === 'home', sel = CMAP[f.sel] || CMAP.wheat;
+    if (f.patch) drawPatchFrame(f, !unlocked(f.zi));
+    else {
     ctx.fillStyle = 'rgba(140,100,50,.18)'; ctx.beginPath(); ctx.roundRect(R0.x, R0.y, R0.w, R0.h, 16); ctx.fill();
     ctx.strokeStyle = '#a8703c'; ctx.lineWidth = 5; ctx.setLineDash([4, 14]); ctx.lineCap = 'round'; ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'butt';
-    const sx = home ? R0.x + 300 : R0.x + R0.w / 2, sel = CMAP[f.sel] || CMAP.wheat;
+    const sx = home ? R0.x + 300 : R0.x + R0.w / 2;
     const label = home ? '🌾 FERME DU LOUP' : `${ZONES[f.zi].ico} ${f.name.toUpperCase()}`;
     ctx.font = '900 13px system-ui,"Segoe UI",Roboto,sans-serif'; const tw = Math.max(200, ctx.measureText(label).width + 30);
     ctx.fillStyle = '#e9c08a'; ctx.strokeStyle = OUT; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.roundRect(sx - tw / 2, R0.y - 22, tw, 40, 8); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#5a3315'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, sx, R0.y - 10);
     ctx.font = '800 11px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.fillText(`Semence : ${sel.e} ${sel.n}`, sx, R0.y + 6);
-    const N = home ? PLOT_N : FIELD_N;
+    }
+    if (f.patch && !unlocked(f.zi)) continue;
+    const N = home ? PLOT_N : f.patch ? PATCH_N : FIELD_N;
     for (let i = 0; i < N; i++) {
       const r = f.pr(i);
       if (i >= f.own) {
@@ -3394,6 +3437,7 @@ function renderPanel() {
       <p>▶ <b>Publicités facultatives</b> : elles ne sont jamais obligatoires, mais font gagner beaucoup de temps : doubler une récolte, une vente, une quête ou la récompense du jour, remplir l'arrosoir, avancer les cultures de 10 min, terminer une recette ou une construction, ouvrir un coffre en plus, recevoir une graine rare, relancer le marchand ou une quête.</p>
       <p>🧩 <b>Chaque publicité donne 1 Fragment Déco.</b> Avec 10 / 50 / 200 / 500 fragments, installe des décorations communes, rares, épiques ou légendaires dans le Jardin du Royaume : elles donnent des bonus permanents (récolte, fabrication, XP, stockage, critique, découverte de recettes, objets rares).</p>
       <p>🦡 <b>Marchand ambulant</b> : à côté du jardin, tu lui achètes des graines rares 🔆, épiques 💠 (Tanière 4) et légendaires 🌟 (Tanière 8, contre des os), et des ingrédients rares. Ses offres changent toutes les 30 minutes.</p>
+      <p>🌱 <b>Petits potagers</b> : il y en a 1 à 3 dans chaque région (22 en tout), avec une culture locale (blé au Village et au Marché). Ils sont gratuits, ont 2 parcelles et poussent comme tes champs : marche dessus pour planter, arroser et récolter pendant tes vols. Remplis ton arrosoir à n'importe quel puits.</p>
       <p>⏱️ <b>Commandes express</b> : toutes les minutes environ, un client apparaît près d'un point de dépôt (tanière ou relais) avec une commande chronométrée : voler des objets, apporter des récoltes ou des plats. Livre-la à temps pour une grosse prime en pièces et en os. Chaque commande réussie fait monter ta série (×1,5, ×2, ×2,5 puis ×3). Si tu rates, la série retombe à zéro, rien de plus.</p>
       <p>🔥 <b>Combo de butin</b> : ramasse des objets à moins de 2 secondes d'intervalle. Dès 3 objets, leur valeur passe à ×2, puis ×3 dès 6 et ×5 dès 10. Si un chien te poursuit pendant le combo, c'est « Butin chaud » : +50 % en plus. Le bonus est payé en pièces quand tu déposes ton sac.</p>
       <p>🌳 <b>Vergers magiques</b> : chaque graine spéciale devient un arbre magnifique dans son verger. Arrose-le, attends, puis reviens réclamer sa récolte. Chaque récolte fait grandir l'arbre (5 niveaux), et chaque verger a 4 emplacements.</p>
@@ -3415,13 +3459,14 @@ function renderPanel() {
     h += `</div>${tot.length ? `<h3>Bonus actifs</h3><div class="row">${tot.map(([k, v]) => `<span class="cost">${{ harvest: '🌾 Récolte', craft: '🏭 Fabrication', xp: '⭐ XP', storage: '🎒 Stockage', crit: '💥 Critique', disc: '📜 Découverte', rare: '💎 Objets rares' }[k]} +${Math.round(v * 100)} %</span>`).join('')}</div>` : ''}`;
   }
   if (curPanel === 'farm') {
-    const FLa = fieldList(true);
+    const FLa = fieldList(true).filter(f => !f.patch);
     const allP = fieldList().flatMap(f => f.plots.slice(0, f.own));
     const thirsty = allP.filter(p => p.s >= 0 && p.s < 3 && !p.w).length, ready = allP.filter(p => p.s === 3).length, dead = allP.filter(p => p.s === 4).length, wilt = allP.filter(p => p.s === 3 && (p.age || 0) > rotTime(cropOf(p)) * WILT).length;
     h += `<div class="box den-head"><div class="den-ico">🌾</div><div style="flex:1"><h2>Ferme & champs</h2>
       <p class="sub">💧 ${S.water}/${canCap()} · ${thirsty} parcelle${thirsty > 1 ? 's' : ''} assoiffée${thirsty > 1 ? 's' : ''} · ${ready} prête${ready > 1 ? 's' : ''} à récolter${wilt ? ` · <b style="color:#c0502e">⚠️ ${wilt} en train de faner</b>` : ''}${dead ? ` · <b style="color:#8a6a3a">🥀 ${dead} fanée${dead > 1 ? 's' : ''} à arracher</b>` : ''} · ${Object.keys(S.cropH).length}/${CROPS.length} cultures découvertes</p>
       <p class="sub">Marche sur une parcelle : elle est plantée, arrosée ou récoltée. Choisis la semence de chaque champ ci-dessous. Culture locale dans un champ régional = <b>+1 par récolte</b>.</p>
-      <p class="sub">⏳ Une récolte mûre ne t'attend pas indéfiniment : si tu ne la ramasses pas, elle fane au bout de <b>7 minutes</b> (⚠️ dans les 2 dernières minutes). Une culture fanée ne rapporte rien et doit être arrachée avant de replanter. Le hérisson de la ferme récolte et arrache les cultures fanées pour toi.</p></div></div>
+      <p class="sub">⏳ Une récolte mûre ne t'attend pas indéfiniment : si tu ne la ramasses pas, elle fane au bout de <b>7 minutes</b> (⚠️ dans les 2 dernières minutes). Une culture fanée ne rapporte rien et doit être arrachée avant de replanter. Le hérisson de la ferme récolte et arrache les cultures fanées pour toi.</p>
+      <p class="sub">🌱 <b>${fieldList().filter(f => f.patch).length} petits potagers</b> sont ouverts dans tes régions (2 parcelles gratuites chacun, culture locale) : récolte-les en passant pendant tes vols.</p></div></div>
       <div class="row" style="margin-top:10px"><button class="btn purple small" data-act="rain" ${thirsty && G.time - (G.lastRainAd || -999) > 300 ? '' : 'disabled'}>🌧️ Pluie magique sur tous les champs ▶ pub</button>
       <button class="btn purple small" data-act="grow10" ${allP.some(p => p.s >= 0 && p.s < 3) && G.time - (G.lastGrowAd || -999) > 180 ? '' : 'disabled'}>⏩ Avancer toutes les cultures de 10 min ▶ pub</button>
       <button class="btn purple small" data-act="seedad" ${G.time - (G.lastSeedAd || -999) > 300 ? '' : 'disabled'}>🔆 Graine rare gratuite ▶ pub</button>
@@ -3651,7 +3696,7 @@ function guideNext() {
   if (!S.helpers.hen) return { e: '🐔', t: 'Recrute des poules pour avoir des œufs', d: 'Onglet Ferme → Assistants animaux.', tab: 'farm' };
   if (S.den < 3) return { e: '🏠', t: 'Agrandis la tanière au niveau 3', d: 'Elle débloque la Pâtisserie, La Ferme et son champ (orge, seigle).', tab: 'den' };
   if (!S.works.patisserie) return { e: '🧁', t: 'Construis la Pâtisserie', tab: 'works' };
-  const fl = fieldList().find(f => f.id !== 'home' && !CROPS.some(x => x.zi === f.zi && S.cropH[x.id]));
+  const fl = fieldList().find(f => f.id !== 'home' && !f.patch && !CROPS.some(x => x.zi === f.zi && S.cropH[x.id]));
   if (fl) return { e: ZONES[fl.zi].ico, t: `Cultive ton ${fl.name} (${CROPS.filter(x => x.zi === fl.zi).map(x => x.e).join(' ')})`, d: 'Chaque territoire a son champ avec un puits. Les cultures locales y donnent +1 (terroir).', tab: 'farm' };
   const todo = RECIPES.find(r => r.tier === 0 && !S.book[r.id] && S.works[r.b] && hasAll(r.in));
   if (todo) return { e: todo.e, t: `Prépare ta première recette « ${todo.n} » (${BMAP[todo.b].n})`, d: 'Tu as tous les ingrédients !', tab: 'works' };
