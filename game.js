@@ -1591,6 +1591,7 @@ function drawDecos(vx0, vy0, vx1, vy1) {
   });
 }
 function drawMerchant() {
+  light(MERCHANT.x, MERCHANT.y - 20, 110, '255,190,95');
   const m = MERCHANT, ready = S.merchant.offers.some(o => !o.sold);
   ell(m.x, m.y + 2, 30, 9, 'rgba(0,0,0,.22)');
   ctx.strokeStyle = OUT; ctx.lineWidth = 1.6;
@@ -1761,7 +1762,7 @@ function dogAlert(g) {
   }
 }
 function updateGuards(dt) {
-  const det0 = DOG_DET * (1 - stealth()) * (EV.sleep ? .75 : 1);
+  const det0 = DOG_DET * (1 - .2 * NIGHT) * (1 - stealth()) * (EV.sleep ? .75 : 1);
   for (const g of guards) {
     g.t += dt;
     if (!unlocked(g.zone)) continue;
@@ -1931,6 +1932,7 @@ function renderOrder() {
   el.classList.toggle('ready', ok); el.classList.toggle('urgent', urg);
 }
 function drawClient(o) {
+  light(o.x, o.y - 30, 100, '255,200,110');
   const b = Math.abs(Math.sin(G.t * 4)) * 4, ok = orderNeed(o) >= o.n;
   ell(o.x, o.y + 2, 18, 6, 'rgba(0,0,0,.25)');
   ctx.globalAlpha = .35 + Math.sin(G.t * 4) * .15; ell(o.x, o.y + 2, 30, 10, ok ? '#8fe36a' : '#ffd34a'); ctx.globalAlpha = 1;
@@ -1979,6 +1981,9 @@ function drawCombo() {
   ctx.restore();
 }
 function updateEvents(dt) {
+  { const t0 = (G.dayT || 0) % DAY_CYCLE; G.dayT = (G.dayT || 0) + dt; const t1 = G.dayT % DAY_CYCLE;
+    if (t0 < DUSK && t1 >= DUSK) toast('🌙 La nuit tombe… Les maisons s\'allument, et les chiens voient moins loin dans le noir.', '', 4000);
+    if (t0 < DAWN && t1 >= DAWN) toast('🌅 Le jour se lève.', '', 2500); }
   if (!G.offline && G.time - (G.rotToastT || -9) > 2) {
     if (G.witherN) { toast(`🥀 ${G.witherN} culture${G.witherN > 1 ? 's ont' : ' a'} fané faute d'être récoltée${G.witherN > 1 ? 's' : ''}. Passe dessus pour ${G.witherN > 1 ? 'les' : "l'"}arracher, puis replante.`, 'bad', 4500); G.witherN = 0; G.wiltN = 0; G.rotToastT = G.time; }
     else if (G.wiltN) { toast(`⚠️ ${G.wiltN} récolte${G.wiltN > 1 ? 's commencent' : ' commence'} à faner : ramasse-${G.wiltN > 1 ? 'les' : 'la'} vite !`, 'gold', 4000); G.wiltN = 0; G.rotToastT = G.time; }
@@ -2149,6 +2154,11 @@ function drawHat(h, hx, hy, dark) {
 }
 function drawBuilding(b) {
   const { x, y, w, h } = b;
+  if (NIGHT > .01) {
+    const LR = { den: 150, castle: 200, works: 95, stall: 80, mill: 90, barn: 95, warehouse: 95, igloo: 80, crystal: 90, lavarock: 85, well: 55 }[b.kind];
+    if (LR) light(x + w / 2, y + h - 12, LR, b.kind === 'crystal' ? '150,200,255' : b.kind === 'lavarock' ? '255,120,60' : b.kind === 'well' ? null : '255,185,90');
+    if (b.kind === 'castle') for (let k = 0; k < 4; k++) light(x + 60 + k * (w - 120) / 3, y + h * .45, 95, '255,190,95');
+  }
   ctx.lineWidth = 1.6; ctx.strokeStyle = OUT; ctx.lineJoin = 'round';
   const SH = { den: 90, castle: 170, works: 70, well: 40, igloo: 50, lavarock: 40, stall: 50, mill: 110, barn: 80, warehouse: 70, house: 70, cabin: 60 }[b.kind];
   if (SH && b.kind !== 'castle') castShadow(x, y, w, h, SH, b.kind === 'lavarock' ? .3 : .22);
@@ -2192,6 +2202,7 @@ function drawHouseBody(b) {
       ctx.fillStyle = '#5c6b70'; ctx.fillRect(sx - 1, wy + 10, 18, 17);
       const wg = ctx.createLinearGradient(0, wy + 11, 0, wy + 26); wg.addColorStop(0, '#b9cdd4'); wg.addColorStop(1, '#7f959c');
       ctx.fillStyle = wg; ctx.fillRect(sx + 1, wy + 12, 14, 13);
+      if (NIGHT > .01) { ctx.fillStyle = `rgba(255,206,112,${NIGHT})`; ctx.fillRect(sx + 1, wy + 12, 14, 13); light(sx + 8, wy + 19, 78, '255,190,95'); }
       ctx.strokeStyle = '#efe6d4'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(sx + 8, wy + 12); ctx.lineTo(sx + 8, wy + 25); ctx.moveTo(sx + 1, wy + 18.5); ctx.lineTo(sx + 15, wy + 18.5); ctx.stroke(); ctx.strokeStyle = O;
       if (b.boxes) { ctx.fillStyle = '#6b4a30'; ctx.fillRect(sx - 2, wy + 27, 20, 4); for (let k = 0; k < 4; k++) ell(sx + 1 + k * 5, wy + 26, 2.2, 2.2, ['#b8483a', '#e0b84a', '#c87a8a', '#f0ead8'][(k + (b.x | 0)) % 4]); }
     }
@@ -2388,6 +2399,7 @@ function drawOrchardOne(o, vx0, vy0, vx1, vy1) {
 }
 function drawMagicTree([o, i]) {
   const T = orchS(o).trees[i]; if (!T.lv) return;
+  { const sp0 = treeSpot(o, i); light(sp0.x, sp0.y - 80, 120 * o.scale, o.aura); }
   const sp = treeSpot(o, i), pal = o.pal[i], now = Date.now(), ready = T.w && now >= T.t;
   const pr = T.w ? Math.max(0, Math.min(1, 1 - (T.t - now) / o.day)) : 0;
   const s = (.45 + T.lv * .042) * (.92 + pr * .08) * o.scale, x = sp.x, y = sp.y, sw = Math.sin(G.t * 1.1 + i * 1.7) * 2.5 * s;
@@ -2499,6 +2511,7 @@ function drawFields(vx0, vy0, vx1, vy1) {
   });
 }
 function drawChest(c) {
+  light(c.x, c.y - 10, 90, '200,160,255');
   const col = CHESTS[c.type].c, bob = Math.abs(Math.sin(G.t * 3)) * 4;
   const g = ctx.createLinearGradient(0, c.y - 200, 0, c.y); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, c.type === 'gold' ? 'rgba(255,210,60,.5)' : 'rgba(200,230,255,.4)');
   ctx.fillStyle = g; ctx.fillRect(c.x - 16, c.y - 200, 32, 200);
@@ -2634,6 +2647,7 @@ function drawProp(p) {
     }
     case 'anchor': { ctx.strokeStyle = '#4a4f55'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y - 26); ctx.lineTo(x, y - 4); ctx.moveTo(x - 8, y - 22); ctx.lineTo(x + 8, y - 22); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y - 10, 10, .2, Math.PI - .2); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y - 29, 3, 0, TAU); ctx.stroke(); return; }
     case 'lighthouse': {
+      light(x, y - 125, 260, '255,230,160');
       castShadow(x - 18, y - 30, 36, 30, 120, .2);
       ctx.fillStyle = '#8a8478'; ctx.beginPath(); ctx.roundRect(x - 26, y - 14, 52, 14, 3); ctx.fill(); ctx.stroke();
       const g = ctx.createLinearGradient(x - 16, 0, x + 16, 0); g.addColorStop(0, '#f0ebe2'); g.addColorStop(1, '#b8b2a6');
@@ -2647,7 +2661,7 @@ function drawProp(p) {
       shadow(6, 2.5, 4);
       ctx.fillStyle = '#3a3a3f'; ctx.fillRect(x - 1.5, y - 40, 3, 40); ctx.fillRect(x - 5, y - 3, 10, 3);
       ctx.fillStyle = '#2f2f34'; ctx.beginPath(); ctx.moveTo(x - 6, y - 40); ctx.lineTo(x + 6, y - 40); ctx.lineTo(x + 4, y - 52); ctx.lineTo(x - 4, y - 52); ctx.closePath(); ctx.fill();
-      ell(x, y - 46, 3.5, 4, '#f5d98a'); ell(x, y - 46, 12, 12, `rgba(255,220,140,${.12 + Math.sin(G.t * 3 + p.ph) * .03})`); return;
+      ell(x, y - 46, 3.5, 4, NIGHT > .3 ? '#fff2c0' : '#f5d98a'); ell(x, y - 46, 12, 12, `rgba(255,220,140,${.12 + NIGHT * .5 + Math.sin(G.t * 3 + p.ph) * .03})`); light(x, y - 40, 135, '255,205,120'); return;
     }
     case 'banner': {
       shadow(6, 2.5, 4);
@@ -2959,7 +2973,7 @@ function drawDeal(d) {
   ctx.strokeStyle = p > .35 ? '#ffd34a' : '#ff5a4a'; ctx.beginPath(); ctx.arc(d.x, d.y - 22, 30, -Math.PI / 2, -Math.PI / 2 + TAU * p); ctx.stroke();
 }
 function drawGuard(g) {
-  const det = DOG_DET * (1 - stealth()) * (EV.sleep ? .75 : 1) * g.det;
+  const det = DOG_DET * (1 - .2 * NIGHT) * (1 - stealth()) * (EV.sleep ? .75 : 1) * g.det;
   const dP = dist(g.x, g.y, P.x, P.y);
   if ((g.state === 'patrol' || g.state === 'search') && dP < det * 1.7) {
     ctx.fillStyle = g.state === 'search' ? 'rgba(255,180,60,.12)' : 'rgba(255,80,60,.08)';
@@ -3108,6 +3122,8 @@ function render() {
   const sx = G.shake > 0 ? (R() - .5) * G.shake : 0, sy = G.shake > 0 ? (R() - .5) * G.shake : 0;
   const vx0 = camLeft(), vy0 = camTop(), vx1 = vx0 + VW / SCALE, vy1 = vy0 + VH / SCALE;
   ctx.setTransform(DPR * SCALE, 0, 0, DPR * SCALE, (-vx0 * SCALE + sx) * DPR, (-vy0 * SCALE + sy) * DPR);
+  NIGHT = nightAmt(); G.lights = G.lights || []; G.lights.length = 0;
+  light(P.x, P.y - 10, 150);
   drawGround(vx0, vy0, vx1, vy1);
   const list = [], pad = 200;
   const inV = (x, y) => x > vx0 - pad && x < vx1 + pad && y > vy0 - 60 && y < vy1 + pad;
@@ -3148,6 +3164,7 @@ function render() {
   ctx.globalAlpha = 1;
   drawBirds();
   drawFog(vx0, vy0, vx1, vy1);
+  drawNight(vx0, vy0);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const f of G.floats) {
     ctx.globalAlpha = Math.min(1, 2 * (1.4 - f.t)); ctx.font = `800 ${Math.round(16 * f.size)}px system-ui,"Segoe UI",Roboto,sans-serif`;
@@ -3181,6 +3198,45 @@ function render() {
 }
 // effets d'écran de la pluie d'or : lumière dorée, rayons, pièces qui tombent du ciel, bannière et compteur
 const RAINFX = [];
+// ===== Cycle jour / nuit : 6 min de jour, 1 min de crépuscule, 2 min de nuit, 1 min d'aube =====
+const DAY_CYCLE = 600, DUSK = 360, NIGHT_FULL = 420, DAWN = 540;
+let NIGHT = 0;
+function nightAmt() {
+  const t = (G.dayT || 0) % DAY_CYCLE;
+  const k = t < DUSK ? 0 : t < NIGHT_FULL ? (t - DUSK) / (NIGHT_FULL - DUSK) : t < DAWN ? 1 : 1 - (t - DAWN) / (DAY_CYCLE - DAWN);
+  return k * k * (3 - 2 * k);
+}
+const light = (x, y, r, c) => { if (NIGHT > .01) G.lights.push({ x, y, r, c }); };
+const NC = document.createElement('canvas'), nctx = NC.getContext('2d');
+function drawNight(vx0, vy0) {
+  if (NIGHT < .01) return;
+  const W = Math.round(VW * DPR), H = Math.round(VH * DPR), k = SCALE * DPR;
+  if (NC.width !== W || NC.height !== H) { NC.width = W; NC.height = H; }
+  nctx.setTransform(1, 0, 0, 1, 0, 0); nctx.globalCompositeOperation = 'source-over'; nctx.clearRect(0, 0, W, H);
+  nctx.fillStyle = `rgba(8,14,40,${.68 * NIGHT})`; nctx.fillRect(0, 0, W, H);
+  // chaque lumière perce l'obscurité
+  nctx.globalCompositeOperation = 'destination-out';
+  const vis = [];
+  for (const L of G.lights) {
+    const x = (L.x - vx0) * k, y = (L.y - vy0) * k, r = L.r * k * (1 + Math.sin(G.t * 3 + L.x) * .02);
+    if (x < -r || y < -r || x > W + r || y > H + r) continue;
+    vis.push([x, y, r, L.c]);
+    const g = nctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(0,0,0,.95)'); g.addColorStop(.4, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    nctx.fillStyle = g; nctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(NC, 0, 0);
+  // halo chaud des lampes et fenêtres
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [x, y, r, c] of vis) {
+    if (!c) continue;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r * .7);
+    g.addColorStop(0, `rgba(${c},${.32 * NIGHT})`); g.addColorStop(1, `rgba(${c},0)`);
+    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  ctx.restore();
+}
 function drawRainFx() {
   const on = G.rainT > 0 && G.state === 'play';
   if (!on && !RAINFX.length && !(G.rainBanner > 0)) return;
@@ -3454,6 +3510,7 @@ function renderPanel() {
       <p>▶ <b>Publicités facultatives</b> : elles ne sont jamais obligatoires, mais font gagner beaucoup de temps : doubler une récolte, une vente, une quête ou la récompense du jour, remplir l'arrosoir, avancer les cultures de 10 min, terminer une recette ou une construction, ouvrir un coffre en plus, recevoir une graine rare, relancer le marchand ou une quête.</p>
       <p>🧩 <b>Chaque publicité donne 1 Fragment Déco.</b> Avec 10 / 50 / 200 / 500 fragments, installe des décorations communes, rares, épiques ou légendaires dans le Jardin du Royaume : elles donnent des bonus permanents (récolte, fabrication, XP, stockage, critique, découverte de recettes, objets rares).</p>
       <p>🦡 <b>Marchand ambulant</b> : à côté du jardin, tu lui achètes des graines rares 🔆, épiques 💠 (Tanière 4) et légendaires 🌟 (Tanière 8, contre des os), et des ingrédients rares. Ses offres changent toutes les 30 minutes.</p>
+      <p>🌙 <b>Jour et nuit</b> : toutes les 10 minutes, la nuit tombe pendant environ 3 minutes (2 minutes de nuit noire). Les fenêtres des maisons, les lampadaires, le phare et les arbres magiques s'allument. Dans le noir, les chiens voient 20 % moins loin : c'est le bon moment pour voler !</p>
       <p>🌱 <b>Petits potagers</b> : il y en a 1 à 3 dans chaque région (22 en tout), avec une culture locale (blé au Village et au Marché). Ils sont gratuits, ont 2 parcelles et poussent comme tes champs : marche dessus pour planter, arroser et récolter pendant tes vols. Remplis ton arrosoir à n'importe quel puits.</p>
       <p>⏱️ <b>Commandes express</b> : toutes les minutes environ, un client apparaît près d'un point de dépôt (tanière ou relais) avec une commande chronométrée : voler des objets, apporter des récoltes ou des plats. Livre-la à temps pour une grosse prime en pièces et en os. Chaque commande réussie fait monter ta série (×1,5, ×2, ×2,5 puis ×3). Si tu rates, la série retombe à zéro, rien de plus.</p>
       <p>🔥 <b>Combo de butin</b> : ramasse des objets à moins de 2 secondes d'intervalle. Dès 3 objets, leur valeur passe à ×2, puis ×3 dès 6 et ×5 dès 10. Si un chien te poursuit pendant le combo, c'est « Butin chaud » : +50 % en plus. Le bonus est payé en pièces quand tu déposes ton sac.</p>
