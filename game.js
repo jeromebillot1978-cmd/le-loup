@@ -522,6 +522,7 @@ const Platform = {
     if (!this.ok) return;
     try {
       const lang = bridge.platform.language; if (lang) document.documentElement.dataset.platformLang = lang;
+      const dt = bridge.device && bridge.device.type; if (dt) document.body.classList.toggle('touch', dt !== 'desktop');
       // son et pause imposés par la plateforme (changement d'onglet, publicité…)
       G.platMute = bridge.platform.isAudioEnabled === false; applyMute();
       bridge.platform.on(bridge.EVENT_NAME.AUDIO_STATE_CHANGED, on => { G.platMute = !on; applyMute(); });
@@ -1697,7 +1698,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (G.state !== 'play') return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
-  if (!$('#modal').classList.contains('hidden') || !$('#popup').classList.contains('hidden')) { if (e.code === 'Escape') closeModal(); return; }
+  if (!$('#modal').classList.contains('hidden') || !$('#popup').classList.contains('hidden')) return;
   if (e.code === 'Space') dash();
   if (e.code === 'KeyE') useLure();
   if (e.code === 'KeyR') useShadow();
@@ -1733,6 +1734,9 @@ const sp = $('#pw-sprint');
 sp.addEventListener('pointerdown', e => { e.preventDefault(); touchSprint = true; sp.classList.add('active'); });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => sp.addEventListener(ev, () => { touchSprint = false; sp.classList.remove('active'); }));
 if ('ontouchstart' in window || matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
+addEventListener('contextmenu', e => e.preventDefault());
+// indication de touche clavier, seulement sur ordinateur
+const kh = k => document.body.classList.contains('touch') ? '' : ` (${k})`;
 
 /* ================= Mise à jour ================= */
 function update(dt) {
@@ -3464,7 +3468,7 @@ function renderPanel() {
     h += `</div><h3>Pouvoirs</h3><div class="grid">`;
     for (const p of POWERS) {
       const own = S.powers[p.id];
-      h += `<div class="ucard ${own ? 'eq' : ''}"><div class="top"><div class="ic">${p.e}</div><div><b>${p.n}</b><div class="lv">Touche ${p.key} · recharge ${p.cd} s</div></div></div><div class="d">${p.d}</div>
+      h += `<div class="ucard ${own ? 'eq' : ''}"><div class="top"><div class="ic">${p.e}</div><div><b>${p.n}</b><div class="lv">${document.body.classList.contains('touch') ? '' : `Touche ${p.key} · `}recharge ${p.cd} s</div></div></div><div class="d">${p.d}</div>
         ${own ? '<button class="btn small" disabled>✅ Débloqué</button>' : `<button class="btn small purple" data-act="power" data-id="${p.id}" ${S.bones >= p.cost ? '' : 'disabled'}>🦴 ${p.cost}</button>`}</div>`;
     }
     h += `</div><h3>Costumes</h3><div class="grid">`;
@@ -3480,7 +3484,7 @@ function renderPanel() {
       <div class="toggle">🔊 Effets sonores <button class="btn small ${S.sound ? '' : 'red'}" data-act="sound">${S.sound ? 'Activés' : 'Coupés'}</button></div>
       <div class="toggle">🎵 Musique <button class="btn small ${S.music ? '' : 'red'}" data-act="music">${S.music ? 'Activée' : 'Coupée'}</button></div>
       <div class="toggle">❓ Besoin d'aide ? <button class="btn small orange" data-act="tab" data-id="guide">Ouvrir le tuto</button></div>
-      <p class="sub desktop-only" style="margin:6px 0 10px">⌨️ ZQSD/WASD/flèches · Maj sprint · Espace ruée · E leurre · R ombre · F flair · Entrée action · Échap fermer</p>
+      <p class="sub desktop-only" style="margin:6px 0 10px">⌨️ ZQSD/WASD/flèches · Maj sprint · Espace ruée · E leurre · R ombre · F flair · Entrée action</p>
       <h3>Statistiques</h3><div class="box" style="font-size:13px;line-height:1.7">Aliments ramassés : <b>${fmt(S.stats.pick)}</b> · Légendaires : <b>${S.stats.legend}</b> · Promos raflées : <b>${S.stats.deal}</b><br>
       Évasions : <b>${S.stats.escape}</b> · Captures : <b>${S.stats.caught}</b> · Pièces gagnées : <b>${fmt(S.stats.coinsEarned)}</b> · Temps de jeu : <b>${Math.floor(S.playTime / 60)} min</b></div>
       <h3>Zone dangereuse</h3><button class="btn small red" data-act="reset">🗑️ Effacer la sauvegarde</button>`;
@@ -3533,7 +3537,7 @@ function renderPanel() {
     h += `<h3 id="g7">🐕 7. Les dangers</h3><div class="box gstep">
       <p>🐕 Les <b>chiens de garde</b> (un de plus tous les 2 niveaux de tanière) patrouillent (cercle rouge en pointillé = leur zone de vision). S'ils t'attrapent, ils volent la moitié de ton sac.</p>
       <p>🌿 Cache-toi dans les <b>buissons</b> : les chiens ne te voient plus. La ferme, les ateliers et le dépôt sont des zones sûres.</p>
-      <p>⚡ <b>Ruée</b> (Espace) pour t'échapper · 🌭 <b>Leurre</b> (E) · 👻 <b>Ombre</b> (R) · 👃 <b>Flair</b> (F). Les pouvoirs se débloquent dans 🎩 Garde-robe avec des os dorés 🦴.</p>
+      <p>⚡ <b>Ruée</b>${kh('Espace')} pour t'échapper · 🌭 <b>Leurre</b>${kh('E')} · 👻 <b>Ombre</b>${kh('R')} · 👃 <b>Flair</b>${kh('F')}. Les pouvoirs se débloquent dans 🎩 Garde-robe avec des os dorés 🦴.</p>
       <p>📢 Les <b>bonnes affaires</b> 🎁 et les <b>coffres</b> 🧰 apparaissent avec une flèche et un compte à rebours : fonce avant les habitants !</p></div>`;
     h += `<h3 id="g8">📅 8. Revenir chaque jour</h3><div class="box gstep">
       <p>🎁 <b>Récompense de connexion</b> : une série de 7 jours, de plus en plus généreuse.</p>

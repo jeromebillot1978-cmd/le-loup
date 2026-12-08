@@ -41,12 +41,16 @@ Ouvrir `index.html` dans un navigateur, ou déployer le dossier tel quel (Vercel
 - Chaque pub donne 1 **Fragment Déco** 🧩 : 10 / 50 / 200 / 500 fragments pour une décoration commune / rare / épique / légendaire.
 
 ## Plateformes
-Le jeu est intégré à **Playgama Bridge** (chargé en premier dans `index.html` depuis le CDN officiel) :
+Le jeu est intégré à **Playgama Bridge** v2.5.1 (fichier `playgama-bridge.js` fourni dans le dépôt, chargé en premier dans `index.html` : le jeu ne charge rien d'extérieur) :
 - démarrage dans l'ordre exigé : Bridge initialisé, sauvegarde chargée, monde généré avec la progression envoyée à Bridge, puis `game_ready` une fois la première image affichée ;
 - **sauvegarde uniquement via le Storage de Bridge** (clé `save`), écrite au plus toutes les 20 s et tout de suite quand on quitte la page ou que la plateforme met en pause (une ancienne sauvegarde locale est reprise une seule fois) ;
 - son et pause imposés par la plateforme (changement d'onglet, publicité) ;
 - pubs récompensées données **uniquement** dans l'état `rewarded`, et interstitielles à des moments calmes (après plusieurs dépôts, après une amélioration de la tanière), sans minuterie maison : Bridge décide de la fréquence ;
 - messages `level_started`, `level_paused`, `level_resumed` ;
 - classement `chef_fermier` (voir `playgama-bridge-config.json`).
+
+Commandes : tactiles ou clavier selon le type d'appareil donné par Bridge. La touche Échap n'est pas utilisée (réservée au navigateur), les indications de touches sont masquées sur mobile, et l'appui long n'ouvre aucun menu.
+
+Archive à envoyer sur Playgama : `index.html`, `game.js`, `style.css`, `playgama-bridge.js`, `playgama-bridge-config.json`.
 
 Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), les boutons « ▶ pub » sont masqués et aucune récompense n'est donnée gratuitement.
