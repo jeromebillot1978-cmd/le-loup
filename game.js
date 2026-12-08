@@ -106,23 +106,47 @@ const WORKS = { x: 30, y: 940, w: 615, h: 185 };
 const PLOT_N = 18;
 const plotRect = i => ({ x: 52 + (i % 6) * 84, y: 1560 + Math.floor(i / 6) * 72, w: 72, h: 58 });
 const WELL = { x: 586, y: 1572, w: 50, h: 38, kind: 'well' };
-// Verger magique : les graines rares deviennent des arbres qui donnent des pièces une fois par jour
-const ORCHARD = { x: 745, y: 1480, w: 480, h: 290 };
-const ORCH_N = 4, ORCH_COST = [0, 3000, 15000, 50000], TREE_DAY = 24 * 3600 * 1000, TREE_WATER = 3, TREE_MAX = 5;
-const ORCH_WELL = { x: ORCHARD.x + ORCHARD.w - 66, y: ORCHARD.y + 34, w: 50, h: 38, kind: 'well' };
-const ORCH_SIGN = { x: ORCHARD.x + 120, y: ORCHARD.y + 16 };
-const treeSpot = i => ({ x: ORCHARD.x + 70 + i * 108, y: ORCHARD.y + 230 });
-const TREE_PAL = [
-  { n: 'Chêne d\'or', leaf: ['#b88a2c', '#e2b54c', '#f6dc86'], trunk: '#6a4a30' },
-  { n: 'Cerisier de lune', leaf: ['#b56a8c', '#e39ab9', '#f7cfe0'], trunk: '#5a4038' },
-  { n: 'Saule d\'azur', leaf: ['#2f7f7a', '#4fb3aa', '#9be0d6'], trunk: '#4e4438' },
-  { n: 'Érable améthyste', leaf: ['#5e4796', '#8f72cf', '#c7b2f0'], trunk: '#4a3a40' },
+// Vergers magiques : les graines rares, épiques et légendaires deviennent des arbres qui donnent des pièces
+const ORCH_N = 4, TREE_MAX = 5;
+const ORCHS = [
+  { id: 'rare', n: 'Verger magique', ico: '✨', seed: 'rareseed', zi: 0, rect: { x: 745, y: 1480, w: 480, h: 290 }, hours: 24, mult: 1, water: 3, scale: 1,
+    cost: [0, 3000, 15000, 50000], where: 'à droite de ta ferme, au Village', col: '#e0b45a', aura: '255,224,120', fruit: ['#f5c542', '#9a6a12'], ground: 'rgba(70,110,50,.35)',
+    pal: [
+      { n: 'Chêne d\'or', leaf: ['#b88a2c', '#e2b54c', '#f6dc86'], trunk: '#6a4a30' },
+      { n: 'Cerisier de lune', leaf: ['#b56a8c', '#e39ab9', '#f7cfe0'], trunk: '#5a4038' },
+      { n: 'Saule d\'azur', leaf: ['#2f7f7a', '#4fb3aa', '#9be0d6'], trunk: '#4e4438' },
+      { n: 'Érable améthyste', leaf: ['#5e4796', '#8f72cf', '#c7b2f0'], trunk: '#4a3a40' }] },
+  { id: 'epic', n: 'Bosquet épique', ico: '💜', seed: 'epicseed', zi: 3, rect: { x: 150, y: 1900, w: 480, h: 290 }, hours: 48, mult: 3, water: 4, scale: 1.07, bones: 6,
+    cost: [0, 25000, 90000, 250000], where: 'dans la Forêt Profonde', col: '#b98cff', aura: '190,140,255', fruit: ['#c9a2ff', '#5d3a9a'], ground: 'rgba(80,60,120,.32)',
+    pal: [
+      { n: 'Arbre de cristal', leaf: ['#4a6fa8', '#7fa6e0', '#cfe3ff'], trunk: '#3f3a52' },
+      { n: 'Glycine royale', leaf: ['#7a4fb0', '#a97de0', '#e2ccff'], trunk: '#4d3a44' },
+      { n: 'Pin d\'aurore', leaf: ['#2f8a6e', '#58c49c', '#c4f5dc'], trunk: '#3e3a30' },
+      { n: 'Saule spectral', leaf: ['#5d7d8f', '#94b8c8', '#e4f4fb'], trunk: '#44464e' }] },
+  { id: 'leg', n: 'Jardin légendaire', ico: '👑', seed: 'legseed', zi: 5, rect: { x: 2470, y: 545, w: 480, h: 290 }, hours: 72, mult: 8, water: 6, scale: 1.13, frag: 3, bones: 15,
+    cost: [0, 150000, 500000, 1500000], where: 'au pied du Château Gourmand', col: '#ffb21e', aura: '255,190,60', fruit: ['#ffcf3a', '#a8560c'], ground: 'rgba(120,90,30,.3)',
+    pal: [
+      { n: 'Arbre-phénix', leaf: ['#b8341c', '#ef6a2a', '#ffc35a'], trunk: '#4a2a1e' },
+      { n: 'Chêne du Roi', leaf: ['#a8801a', '#e2b52c', '#fff0a0'], trunk: '#5a3f22' },
+      { n: 'Arbre céleste', leaf: ['#9fb3c8', '#d8e4f0', '#ffffff'], trunk: '#6a6460' },
+      { n: 'Arbre des étoiles', leaf: ['#1e2f6e', '#3a56b0', '#a8c0ff'], trunk: '#2c2a3e' }] },
 ];
-const treeGain = lv => Math.round((600 + 350 * S.den) * (1 + .25 * (lv - 1)) * (1 + deco('harvest')));
+const SEEDS_SP = ['rareseed', 'epicseed', 'legseed'];
+const OMAP = Object.fromEntries(ORCHS.map(o => [o.id, o]));
+ORCHS.forEach(o => {
+  o.well = { x: o.rect.x + o.rect.w - 66, y: o.rect.y + 34, w: 50, h: 38, kind: 'well' };
+  o.sign = { x: o.rect.x + 130, y: o.rect.y + 16 };
+  o.day = o.hours * 3600 * 1000;
+});
+const treeSpot = (o, i) => ({ x: o.rect.x + 70 + i * 108, y: o.rect.y + 230 });
+const orchS = o => S.orchards[o.id];
+const treeGain = (o, lv) => Math.round((600 + 350 * S.den) * o.mult * (1 + .25 * (lv - 1)) * (1 + deco('harvest')));
+const treeExtra = (o, lv) => ({ b: o.bones ? Math.round(o.bones * (1 + .25 * (lv - 1))) : 0, frag: o.frag ? o.frag + (lv >= TREE_MAX ? 1 : 0) : 0, seed: o.id === 'leg' ? 1 : 0 });
+const extraTxt = x => [x.b ? `${x.b} 🦴` : '', x.frag ? `${x.frag} 🧩` : '', x.seed ? `${x.seed} 🔆` : ''].filter(Boolean).join(' + ');
 const fmtDur = sec => { sec = Math.max(0, Math.ceil(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return h ? `${h} h ${String(m).padStart(2, '0')}` : m ? `${m} min ${String(sec % 60).padStart(2, '0')}` : `${sec} s`; };
 const DOG_DET = 150;
 const inRect = (x, y, r, pad = 0) => x > r.x - pad && x < r.x + r.w + pad && y > r.y - pad && y < r.y + r.h + pad;
-const inReserved = (x, y, pad = 0) => RELAYS.some(r => inRect(x, y, r.area, pad)) || inRect(x, y, FARM, pad) || inRect(x, y, WORKS, pad) || inRect(x, y, DECO_AREA, pad) || inRect(x, y, ORCHARD, pad) || FIELDS.some(f => inRect(x, y, f.rect, pad));
+const inReserved = (x, y, pad = 0) => RELAYS.some(r => inRect(x, y, r.area, pad)) || inRect(x, y, FARM, pad) || inRect(x, y, WORKS, pad) || inRect(x, y, DECO_AREA, pad) || ORCHS.some(o => inRect(x, y, o.rect, pad)) || FIELDS.some(f => inRect(x, y, f.rect, pad));
 const WATER = { x: 3260, y: 900, w: 340, h: 900 };
 
 const UPGRADES = [
@@ -254,7 +278,7 @@ const ING = {
   sugarcrystal: { n: 'Cristal sucré', e: '💎', v: 32, r: 2 },
   sunflower: { n: 'Graines de tournesol', e: '🌻', v: 12, r: 0 }, pumpkin: { n: 'Citrouille', e: '🎃', v: 22, r: 1 },
   polarberry: { n: 'Baie polaire', e: '💠', v: 28, r: 1 }, frostflower: { n: 'Fleur de givre', e: '💮', v: 34, r: 2 },
-  firetomato: { n: 'Tomate de feu', e: '🍅', v: 26, r: 1 }, rareseed: { n: 'Graine rare', e: '🔆', v: 60, r: 2 }, volcspice: { n: 'Épice volcanique', e: '♨️', v: 42, r: 2 },
+  firetomato: { n: 'Tomate de feu', e: '🍅', v: 26, r: 1 }, rareseed: { n: 'Graine rare', e: '🔆', v: 60, r: 1 }, epicseed: { n: 'Graine épique', e: '💠', v: 300, r: 2 }, legseed: { n: 'Graine légendaire', e: '🌟', v: 1500, r: 3 }, volcspice: { n: 'Épice volcanique', e: '♨️', v: 42, r: 2 },
 };
 // cultures : zi = territoire d'origine (champ régional), t = durée d'un stade après arrosage
 const CROPS = [
@@ -448,7 +472,7 @@ const DEFAULT = () => ({
   helpers: {}, hacc: {}, fupg: { can: 0, grow: 0, yield: 0 }, skin: 'grey', skins: { grey: true }, bookRew: {},
   week: { n: 0, pts: 0, got: [] }, ftut: 0, title: '', restoAcc: 0, lbSent: 0,
   homeSel: 'wheat', fields: {}, cropH: {}, cropSets: {}, revealed: {},
-  frag: 0, decos: {}, merchant: { t: 0, offers: [] }, adCD: {}, orchard: { own: 1, trees: [] },
+  frag: 0, decos: {}, merchant: { t: 0, offers: [] }, adCD: {}, orchards: {},
 });
 let S = DEFAULT();
 function load() {
@@ -457,7 +481,7 @@ function load() {
     if (raw) {
       const d = JSON.parse(raw), def = DEFAULT();
       S = Object.assign(def, d);
-      for (const k of ['upg', 'powers', 'stats', 'daily', 'quests', 'fupg', 'week', 'merchant', 'adCD', 'orchard']) S[k] = Object.assign(def[k], d[k] || {});
+      for (const k of ['upg', 'powers', 'stats', 'daily', 'quests', 'fupg', 'week', 'merchant', 'adCD', 'orchards']) S[k] = Object.assign(def[k], d[k] || {});
     }
   } catch (e) { S = DEFAULT(); }
   while (S.plots.length < PLOT_N) S.plots.push({ s: -1, w: false, p: 0 });
@@ -469,7 +493,9 @@ function load() {
   // une recette secrète découverte autrefois et devenue légendaire reste acquise
   if (!S.stats.legendCraft) S.stats.legendCraft = 0;
   for (const k in S.works) if (!S.works[k].jobs) S.works[k].jobs = [];
-  while (S.orchard.trees.length < ORCH_N) S.orchard.trees.push({ lv: 0, w: false, t: 0 });
+  if (S.orchard && !S.orchards.rare) S.orchards.rare = S.orchard; // ancienne sauvegarde (un seul verger)
+  delete S.orchard;
+  for (const o of ORCHS) { const O = S.orchards[o.id] = S.orchards[o.id] || { own: 1, trees: [] }; while (O.trees.length < ORCH_N) O.trees.push({ lv: 0, w: false, t: 0 }); }
   if (S.week.n !== weekNum()) S.week = { n: weekNum(), pts: 0, got: [] };
 }
 function save() {
@@ -609,7 +635,7 @@ function rectFree(x, y, w, h, pad) {
     else if (y < r.y2 && y + h > r.y1 && x < r.x1 + 42 + pad && x + w > r.x1 - 42 - pad) return false;
   }
   if (x < DEN.x + DEN.w + 140 && x + w > DEN.x - 80 && y < DEN.y + DEN.h + 200 && y + h > DEN.y - 100) return false;
-  for (const r of [FARM, WORKS, DECO_AREA, ORCHARD, ...FIELDS.map(f => f.rect), ...RELAYS.map(x => x.area)]) if (x < r.x + r.w + pad + 40 && x + w + pad + 40 > r.x && y < r.y + r.h + pad + 50 && y + h + pad > r.y - 60) return false;
+  for (const r of [FARM, WORKS, DECO_AREA, ...ORCHS.map(o => o.rect), ...FIELDS.map(f => f.rect), ...RELAYS.map(x => x.area)]) if (x < r.x + r.w + pad + 40 && x + w + pad + 40 > r.x && y < r.y + r.h + pad + 50 && y + h + pad > r.y - 60) return false;
   return true;
 }
 const HOUSE_WALLS = ['#e6d8bf', '#dccab0', '#d4c4a6', '#e8d3b4', '#cfc0a8', '#e2d6c6'];
@@ -674,7 +700,7 @@ function genWorld() {
   rects.push(DEN);
   BUILDINGS.forEach((b, i) => rects.push(Object.assign({ kind: 'works', id: b.id, zone: 0 }, workRect(i))));
   rects.push(WELL);
-  rects.push(ORCH_WELL);
+  ORCHS.forEach(o => rects.push(Object.assign({ zone: o.zi }, o.well)));
   FIELDS.forEach(f => rects.push(Object.assign({ field: f.zi, zone: f.zi }, f.well)));
   rects.push({ x: WATER.x, y: WATER.y, w: WATER.w, h: WATER.h, kind: 'water' });
   ZONES.forEach((z, zi) => {
@@ -1241,7 +1267,7 @@ function simulateOffline() {
 function farmUpdate(dt) {
   const FL = fieldList();
   // puits (un par champ)
-  if (S.water < canCap() && [...FL.map(f => f.well), ORCH_WELL].some(w => dist(P.x, P.y, w.x + w.w / 2, w.y + w.h + 12) < 62)) {
+  if (S.water < canCap() && [...FL.map(f => f.well), ...ORCHS.filter(o => unlocked(o.zi)).map(o => o.well)].some(w => dist(P.x, P.y, w.x + w.w / 2, w.y + w.h + 12) < 62)) {
     G.wellAcc = (G.wellAcc || 0) + dt;
     if (G.wellAcc > .18) { G.wellAcc = 0; S.water++; tone(500 + S.water * 40, .07, 'sine', .05); if (S.water === canCap()) floatText(P.x, P.y - 60, '💧 Arrosoir plein !', '#6bd4ff'); }
   }
@@ -1264,17 +1290,17 @@ function farmUpdate(dt) {
         break outer;
       }
     }
-    if (G.farmCD <= 0 && inRect(P.x, P.y, ORCHARD, 10)) for (let i = 0; i < S.orchard.own; i++) { const sp = treeSpot(i); if (dist(P.x, P.y, sp.x, sp.y + 10) < 40) { treeStep(i); break; } }
+    for (const o of ORCHS) if (G.farmCD <= 0 && unlocked(o.zi) && inRect(P.x, P.y, o.rect, 10)) for (let i = 0; i < orchS(o).own; i++) { const sp = treeSpot(o, i); if (dist(P.x, P.y, sp.x, sp.y + 10) < 48) { treeStep(o, i); break; } }
   }
   // bouton contextuel : atelier, ou choix de semence près du panneau d'un champ
   let ctxT = null, seedF = null;
   BUILDINGS.forEach((b, i) => { const r = workRect(i); if (dist(P.x, P.y, r.x + r.w / 2, r.y + r.h + 22) < 52) ctxT = b; });
-  let orch = !ctxT && dist(P.x, P.y, ORCH_SIGN.x, ORCH_SIGN.y + 20) < 75;
+  let orch = ctxT ? null : ORCHS.find(o => unlocked(o.zi) && dist(P.x, P.y, o.sign.x, o.sign.y + 20) < 75);
   let merch = !ctxT && !orch && dist(P.x, P.y, MERCHANT.x, MERCHANT.y) < 70, garden = !ctxT && !merch && inRect(P.x, P.y, DECO_AREA);
   if (!ctxT && !orch && !merch && !garden) for (const f of FL) { const sx = f.id === 'home' ? f.rect.x + 300 : f.rect.x + f.rect.w / 2; if (dist(P.x, P.y, sx, f.rect.y + 14) < 70) seedF = f; }
   const btn = $('#ctx-btn');
   if (ctxT) { const txt = S.works[ctxT.id] ? `${ctxT.e} Entrer : ${ctxT.n}` : `🔨 ${ctxT.n} : construire`; if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.id = ctxT.id; btn.dataset.kind = 'work'; btn.classList.remove('hidden'); }
-  else if (orch) { const txt = '🌳 Verger magique'; if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.kind = 'orchard'; btn.classList.remove('hidden'); }
+  else if (orch) { const txt = `🌳 ${orch.n}`; if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.kind = 'orchard'; btn.dataset.id = orch.id; btn.classList.remove('hidden'); }
   else if (merch) { const txt = '🛒 Voir le marchand ambulant'; if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.kind = 'merchant'; btn.classList.remove('hidden'); }
   else if (garden) { const txt = '🏛️ Décorations du royaume'; if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.kind = 'decos'; btn.classList.remove('hidden'); }
   else if (seedF) { const c = CMAP[seedF.sel] || CMAP.wheat, txt = `🌱 Semence : ${c.e} ${c.n} ▸ changer`; if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.id = seedF.id; btn.dataset.kind = 'seed'; btn.classList.remove('hidden'); }
@@ -1282,7 +1308,8 @@ function farmUpdate(dt) {
 }
 function ctxAction() {
   const btn = $('#ctx-btn'); audio();
-  if (btn.dataset.kind === 'merchant' || btn.dataset.kind === 'decos' || btn.dataset.kind === 'orchard') { openPanel(btn.dataset.kind); return; }
+  if (btn.dataset.kind === 'orchard') { G.focusSec = 's-orch-' + btn.dataset.id; openPanel('farm'); return; }
+  if (btn.dataset.kind === 'merchant' || btn.dataset.kind === 'decos') { openPanel(btn.dataset.kind); return; }
   if (btn.dataset.kind === 'seed') {
     const f = fieldList().find(x => String(x.id) === btn.dataset.id); if (!f) return;
     const cs = fieldCrops(f), i = cs.findIndex(c => c.id === f.sel), nx = cs[(i + 1) % cs.length];
@@ -1292,48 +1319,59 @@ function ctxAction() {
   openWorks(btn.dataset.id);
 }
 function orchardHTML() {
-  const now = Date.now(), O = S.orchard, nb = invQ('rareseed');
-  let h = `<div class="box" id="s-orch" style="margin-top:14px"><h2>✨ Verger magique</h2>
-    <p class="sub">Plante une <b>graine rare 🔆</b> sur un emplacement du verger (à droite de ta ferme) : elle devient un arbre magnifique. Arrose-le avec ${TREE_WATER} 💧, puis reviens <b>24 h plus tard</b> réclamer ses pièces. À chaque récolte, l'arbre grandit et rapporte plus (jusqu'au niveau ${TREE_MAX}).</p>
-    <p class="sub">🔆 Graines rares : <b>${nb}</b> · achète-les au <b>marchand ambulant</b> 🦡 (Garde-manger), dans les coffres ou avec une pub.</p><div class="grid">`;
-  for (let i = 0; i < ORCH_N; i++) {
-    const T = O.trees[i], pal = TREE_PAL[i], own = i < O.own;
-    let st, act = '';
-    if (!own) { st = 'Emplacement à débloquer'; act = i === O.own ? `<button class="btn small orange" data-act="orchbuy" ${S.coins >= ORCH_COST[i] ? '' : 'disabled'}>🔓 ${fmt(ORCH_COST[i])} 🪙</button>` : '<button class="btn small" disabled>🔒 Débloque le précédent</button>'; }
-    else if (!T.lv) st = nb ? 'Libre : marche dessus pour planter une graine rare' : 'Libre : il te faut une graine rare 🔆';
-    else if (!T.w) st = `<b>À arroser</b> (${TREE_WATER} 💧) pour lancer la journée`;
-    else if (now < T.t) { st = `Pièces dans <b>${fmtDur((T.t - now) / 1000)}</b>`; act = `<button class="btn small purple" data-act="treead" data-id="${i}" ${G.time - ((G.treeAd || {})[i] || -999) > 300 ? '' : 'disabled'}>⏩ −3 h ▶ pub</button>`; }
-    else st = `<b style="color:#b8860b">Prêt !</b> Va le récolter au verger`;
-    h += `<div class="ucard"><div class="top"><div class="ic">${own ? (T.lv ? '🌳' : '🔆') : '🔒'}</div><div><b>${T.lv ? pal.n : 'Emplacement ' + (i + 1)}</b><div class="lv" style="color:#b8860b">${T.lv ? '★'.repeat(T.lv) + '☆'.repeat(TREE_MAX - T.lv) + ' · ' + fmt(treeGain(T.lv)) + ' 🪙 / jour' : ''}</div></div></div><div class="d">${st}</div>${act}</div>`;
+  const now = Date.now();
+  let h = `<div class="box" id="s-orch" style="margin-top:14px"><h2>🌳 Vergers magiques</h2>
+    <p class="sub">Chaque graine spéciale se plante dans son verger et devient un arbre magnifique. Arrose-le, attends, puis reviens réclamer sa récolte. À chaque récolte, l'arbre grandit et rapporte plus (jusqu'au niveau ${TREE_MAX}). Plus la graine est rare, plus l'attente est longue et plus la récompense est grosse.</p>
+    <p class="sub">Graines : 🔆 <b>${invQ('rareseed')}</b> rare${invQ('rareseed') > 1 ? 's' : ''} · 💠 <b>${invQ('epicseed')}</b> épique${invQ('epicseed') > 1 ? 's' : ''} · 🌟 <b>${invQ('legseed')}</b> légendaire${invQ('legseed') > 1 ? 's' : ''}. On les achète au <b>marchand ambulant</b> 🦡 (Garde-manger) ; on en trouve aussi dans les cadeaux.</p>`;
+  for (const o of ORCHS) {
+    const O = orchS(o), sd = info(o.seed), nb = invQ(o.seed), open = unlocked(o.zi), ex = treeExtra(o, 1);
+    h += `<div class="box" id="s-orch-${o.id}" style="border-left:4px solid ${o.col}"><h3>${o.ico} ${o.n} <span class="cost">${sd.e} ${sd.n}</span></h3>
+      <p class="sub">📍 ${o.where} · ⏳ <b>${o.hours} h</b> par récolte · 💧 ${o.water} par arrosage · gain de départ <b>${fmt(treeGain(o, 1))} 🪙</b>${extraTxt(ex) ? ' + ' + extraTxt(ex) : ''}</p>`;
+    if (!open) { h += `<p class="sub">🔒 Se débloque avec la <b>Tanière niveau ${ZONES[o.zi].lvl}</b> (${ZONES[o.zi].ico} ${ZONES[o.zi].n}).</p></div>`; continue; }
+    h += '<div class="grid">';
+    for (let i = 0; i < ORCH_N; i++) {
+      const T = O.trees[i], pal = o.pal[i], own = i < O.own;
+      let st, act = '';
+      if (!own) { st = 'Emplacement à débloquer'; act = i === O.own ? `<button class="btn small orange" data-act="orchbuy" data-id="${o.id}" ${S.coins >= o.cost[i] ? '' : 'disabled'}>🔓 ${fmt(o.cost[i])} 🪙</button>` : '<button class="btn small" disabled>🔒 Débloque le précédent</button>'; }
+      else if (!T.lv) st = nb ? `Libre : marche dessus pour planter une ${sd.n.toLowerCase()}` : `Libre : il te faut une ${sd.n.toLowerCase()} ${sd.e}`;
+      else if (!T.w) st = `<b>À arroser</b> (${o.water} 💧) pour lancer la pousse`;
+      else if (now < T.t) { st = `Récolte dans <b>${fmtDur((T.t - now) / 1000)}</b>`; const key = o.id + i; act = `<button class="btn small purple" data-act="treead" data-id="${key}" ${G.time - ((G.treeAd || {})[key] || -999) > 300 ? '' : 'disabled'}>⏩ −3 h ▶ pub</button>`; }
+      else st = `<b style="color:#b8860b">Prêt !</b> Va le récolter`;
+      const x = treeExtra(o, T.lv || 1);
+      h += `<div class="ucard"><div class="top"><div class="ic">${own ? (T.lv ? '🌳' : sd.e) : '🔒'}</div><div><b>${T.lv ? pal.n : 'Emplacement ' + (i + 1)}</b><div class="lv" style="color:#b8860b">${T.lv ? '★'.repeat(T.lv) + '☆'.repeat(TREE_MAX - T.lv) + ' · ' + fmt(treeGain(o, T.lv)) + ' 🪙' + (extraTxt(x) ? ' + ' + extraTxt(x) : '') : ''}</div></div></div><div class="d">${st}</div>${act}</div>`;
+    }
+    h += '</div></div>';
   }
-  return h + '</div></div>';
+  return h + '</div>';
 }
 function treeHint(t) { if (G.time - (G.lastTreeHint || -9) > 2.5) { G.lastTreeHint = G.time; floatText(P.x, P.y - 64, t, '#fff3c4'); } }
-function treeStep(i) {
-  const T = S.orchard.trees[i], sp = treeSpot(i), pal = TREE_PAL[i], now = Date.now();
+function treeStep(o, i) {
+  const T = orchS(o).trees[i], sp = treeSpot(o, i), pal = o.pal[i], sd = info(o.seed), now = Date.now();
   G.farmCD = .4;
   if (!T.lv) {
-    if (invQ('rareseed') <= 0) { treeHint('🔆 Il faut une graine rare (marchand ambulant)'); return; }
-    addInv('rareseed', -1); T.lv = 1; T.w = false; T.t = 0;
-    sfx('tree'); sparkle(sp.x, sp.y - 30, pal.leaf[2], 18); confetti(sp.x, sp.y - 40, 30, [...pal.leaf, '#ffd34a']);
+    if (invQ(o.seed) <= 0) { treeHint(`${sd.e} Il faut une ${sd.n.toLowerCase()} (marchand ambulant)`); return; }
+    addInv(o.seed, -1); T.lv = 1; T.w = false; T.t = 0;
+    sfx('tree'); sparkle(sp.x, sp.y - 30, pal.leaf[2], 18); confetti(sp.x, sp.y - 40, 30, [...pal.leaf, o.col]);
     floatText(sp.x, sp.y - 80, `🌱 ${pal.n} planté !`, '#fff3c4', 1.2);
-    toast(`🌳 ${pal.n} planté ! Arrose-le (${TREE_WATER} 💧) : 24 h plus tard, il donnera des pièces.`, 'gold', 4200); return;
+    toast(`🌳 ${pal.n} planté ! Arrose-le (${o.water} 💧) : ${o.hours} h plus tard, il donnera sa récolte.`, 'gold', 4200); return;
   }
   if (!T.w) {
-    if (S.water < TREE_WATER) { treeHint(`💧 Il faut ${TREE_WATER} gouttes : puits du verger`); sfx('no'); return; }
-    S.water -= TREE_WATER; T.w = true; T.t = now + TREE_DAY; track('water');
+    if (S.water < o.water) { treeHint(`💧 Il faut ${o.water} gouttes : puits du verger`); sfx('no'); return; }
+    S.water -= o.water; T.w = true; T.t = now + o.day; track('water');
     tone(700, .2, 'sine', .06); tone(1050, .25, 'sine', .05, .12);
     for (let k = 0; k < 16; k++) G.parts.push({ x: sp.x + (R() - .5) * 90, y: sp.y - 150 + R() * 60, vx: 0, vy: 120, t: 0, life: .6, c: '#6bd4ff', s: 3 });
-    floatText(sp.x, sp.y - 90, '💧 Arrosé ! Pièces dans 24 h', '#9fe3ff', 1.1); return;
+    floatText(sp.x, sp.y - 90, `💧 Arrosé ! Récolte dans ${o.hours} h`, '#9fe3ff', 1.1); return;
   }
-  if (now < T.t) { treeHint(`⏳ ${pal.n} : pièces dans ${fmtDur((T.t - now) / 1000)}`); return; }
-  const c = treeGain(T.lv);
-  addCoins(c); T.lv = Math.min(TREE_MAX, T.lv + 1); T.w = false; T.t = 0; G.shake = 8;
-  sfx('jackpot'); sfx('tree'); confetti(sp.x, sp.y - 80, 70, ['#ffd34a', '#fff3b0', '#e8a52a', pal.leaf[2]]);
-  for (let k = 0; k < 24; k++) { const a = -Math.PI / 2 + (R() - .5) * 2.2, v = 160 + R() * 200; G.parts.push({ x: sp.x, y: sp.y - 100, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 520, t: 0, life: 1, c: R() < .5 ? '#ffd34a' : '#f2a93b', s: 5, sq: true }); }
-  floatText(sp.x, sp.y - 120, `+${fmt(c)} 🪙`, '#ffe066', 1.8);
+  if (now < T.t) { treeHint(`⏳ ${pal.n} : récolte dans ${fmtDur((T.t - now) / 1000)}`); return; }
+  const c = treeGain(o, T.lv), x = treeExtra(o, T.lv);
+  addCoins(c); S.bones += x.b; S.frag += x.frag; if (x.seed) addInv('rareseed', x.seed);
+  T.lv = Math.min(TREE_MAX, T.lv + 1); T.w = false; T.t = 0; G.shake = 8 + o.mult;
+  sfx('jackpot'); sfx('tree'); confetti(sp.x, sp.y - 80, 60 + o.mult * 8, ['#ffd34a', '#fff3b0', o.col, pal.leaf[2]]);
+  for (let k = 0; k < 20 + o.mult * 3; k++) { const a = -Math.PI / 2 + (R() - .5) * 2.2, v = 160 + R() * 220; G.parts.push({ x: sp.x, y: sp.y - 100, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 520, t: 0, life: 1, c: R() < .5 ? '#ffd34a' : o.col, s: 5, sq: true }); }
+  floatText(sp.x, sp.y - 120, `+${fmt(c)} 🪙`, '#ffe066', 1.8 + o.mult * .05);
+  if (extraTxt(x)) floatText(sp.x, sp.y - 150, '+' + extraTxt(x), '#fff3c4', 1.3);
   const m = adMult();
-  promptToast(`🌳 ${pal.n} : +${fmt(c)} 🪙${T.lv > 1 ? ` · l'arbre grandit (niv. ${T.lv})` : ''}`, `x${m} ▶`, () => Platform.rewarded(() => { addCoins(c * (m - 1)); toast(`🌳 Récolte magique x${m} : +${fmt(c * (m - 1))} 🪙`, 'gold'); }));
+  promptToast(`🌳 ${pal.n} : +${fmt(c)} 🪙${extraTxt(x) ? ' + ' + extraTxt(x) : ''}${T.lv > 1 ? ` · l'arbre grandit (niv. ${T.lv})` : ''}`, `x${m} ▶`, () => Platform.rewarded(() => { addCoins(c * (m - 1)); toast(`🌳 Récolte magique x${m} : +${fmt(c * (m - 1))} 🪙`, 'gold'); }));
 }
 function openWorks(id) { G.focusWork = id; openPanel('works'); }
 
@@ -1456,6 +1494,8 @@ function giftRewards(tier, boost) {
 function openGift(boost) {
   const tier = G.gifts.shift(); if (tier == null) return;
   const r = giftRewards(tier, boost), lines = [];
+  if (tier >= 6 && unlocked(OMAP.epic.zi) && R() < (boost ? .45 : .2)) r.items.epicseed = (r.items.epicseed || 0) + 1;
+  if (tier === 7 && unlocked(OMAP.leg.zi) && R() < (boost ? .12 : .04)) r.items.legseed = (r.items.legseed || 0) + 1;
   addCoins(r.c); S.bones += r.b; S.frag += r.frag; addInv('rareseed', r.seed); weekPts(r.tickets);
   for (const [k, n] of Object.entries(r.items)) { addInv(k, n); if (ING[k] && ING[k].leg) track('legres'); lines.push(`<span class="cost">${info(k).e} ${n} ${info(k).n}</span>`); }
   if (r.seed) lines.push(`<span class="cost">🔆 ${r.seed} Graine${r.seed > 1 ? 's' : ''} rare${r.seed > 1 ? 's' : ''}</span>`);
@@ -1517,6 +1557,8 @@ function genMerchant() {
   const f = 1 + .4 * (S.den - 1), offers = [];
   const n1 = 1 + Math.floor(R() * 3); offers.push({ k: 'rareseed', n: n1, price: Math.round(350 * n1 * f), cur: 'c' });
   const k2 = pick(pool), n2 = 3 + Math.floor(R() * 3); offers.push({ k: k2, n: n2, price: Math.round(info(k2).v * n2 * 2.2 * f), cur: 'c' });
+  if (S.den >= ZONES[OMAP.leg.zi].lvl && R() < .3) offers.push({ k: 'legseed', n: 1, price: 45, cur: 'b' });
+  else if (S.den >= ZONES[OMAP.epic.zi].lvl && R() < .6) offers.push({ k: 'epicseed', n: 1, price: Math.round(2500 * f), cur: 'c' });
   if (R() < .35 && S.den >= 4) { const k3 = pick(LEG_RES.slice(0, 2)); offers.push({ k: k3, n: 1, price: 12, cur: 'b' }); }
   else { const k3 = pick(pool), n3 = 5 + Math.floor(R() * 4); offers.push({ k: k3, n: n3, price: Math.round(info(k3).v * n3 * 1.8 * f), cur: 'c' }); }
   S.merchant = { t: Date.now() + 30 * 60000, offers };
@@ -2100,11 +2142,12 @@ function drawPlant(cx, cy, s, t, c) {
   if (s === 2) { ell(cx + sw, cy - sz - 2, 2.5, 2.5, '#ffe9a8'); }
   if (s === 3) drawEmo(c.e, 15, cx + sw, cy - sz - 4);
 }
-function drawOrchard(vx0, vy0, vx1, vy1) {
-  const O = ORCHARD;
+function drawOrchard(vx0, vy0, vx1, vy1) { for (const o of ORCHS) drawOrchardOne(o, vx0, vy0, vx1, vy1); }
+function drawOrchardOne(o, vx0, vy0, vx1, vy1) {
+  const O = o.rect, OS = orchS(o);
   if (O.x > vx1 || O.x + O.w < vx0 || O.y - 40 > vy1 || O.y + O.h < vy0) return;
   // pelouse soignée bordée de pierres
-  ctx.fillStyle = 'rgba(70,110,50,.35)'; ctx.beginPath(); ctx.roundRect(O.x, O.y, O.w, O.h, 22); ctx.fill();
+  ctx.fillStyle = o.ground; ctx.beginPath(); ctx.roundRect(O.x, O.y, O.w, O.h, 22); ctx.fill();
   const g = ctx.createRadialGradient(O.x + O.w / 2, O.y + O.h * .7, 20, O.x + O.w / 2, O.y + O.h * .7, O.w * .6);
   g.addColorStop(0, 'rgba(255,236,160,.16)'); g.addColorStop(1, 'rgba(255,236,160,0)'); ctx.fillStyle = g; ctx.fill();
   ctx.fillStyle = '#9a9184';
@@ -2117,29 +2160,29 @@ function drawOrchard(vx0, vy0, vx1, vy1) {
   for (let i = 0; i < 9; i++) ell(O.x + 40 + i * 50, O.y + O.h - 26, 15, 6, 'rgba(190,178,150,.7)');
   // emplacements
   for (let i = 0; i < ORCH_N; i++) {
-    const sp = treeSpot(i), T = S.orchard.trees[i], own = i < S.orchard.own;
+    const sp = treeSpot(o, i), T = OS.trees[i], own = i < OS.own;
     ell(sp.x, sp.y + 4, 40, 14, own ? 'rgba(92,64,40,.55)' : 'rgba(60,50,40,.3)');
-    if (!own) { ctx.font = '700 12px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillText(`🔒 ${fmt(ORCH_COST[i])} 🪙`, sp.x, sp.y + 4); continue; }
+    if (!own) { ctx.font = '700 12px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillText(`🔒 ${fmt(o.cost[i])} 🪙`, sp.x, sp.y + 4); continue; }
     if (!T.lv) {
       ctx.globalAlpha = .35 + Math.sin(G.t * 3 + i) * .2; ell(sp.x, sp.y + 4, 30, 10, '#ffd34a'); ctx.globalAlpha = 1;
-      drawEmo('🔆', 20, sp.x, sp.y - 12 + Math.sin(G.t * 3 + i) * 3);
+      drawEmo(info(o.seed).e, 20, sp.x, sp.y - 12 + Math.sin(G.t * 3 + i) * 3);
     }
   }
   // panneau
-  const sx = ORCH_SIGN.x, sy = ORCH_SIGN.y;
+  const sx = o.sign.x, sy = o.sign.y;
   ctx.fillStyle = '#5a4030'; ctx.fillRect(sx - 3, sy, 6, 34);
   ctx.fillStyle = '#2c2620'; ctx.beginPath(); ctx.roundRect(sx - 82, sy - 16, 164, 30, 8); ctx.fill();
-  ctx.strokeStyle = '#e0b45a'; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.font = '700 14px Georgia,"Times New Roman",serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f3d68a'; ctx.fillText('✨ Verger magique', sx, sy - 1);
+  ctx.strokeStyle = o.col; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.font = '700 14px Georgia,"Times New Roman",serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f3d68a'; ctx.fillText(`${o.ico} ${o.n}`, sx, sy - 1);
 }
-function drawMagicTree(i) {
-  const T = S.orchard.trees[i]; if (!T.lv) return;
-  const sp = treeSpot(i), pal = TREE_PAL[i], now = Date.now(), ready = T.w && now >= T.t;
-  const pr = T.w ? Math.max(0, Math.min(1, 1 - (T.t - now) / TREE_DAY)) : 0;
-  const s = (.46 + T.lv * .055) * (.92 + pr * .08), x = sp.x, y = sp.y, sw = Math.sin(G.t * 1.1 + i * 1.7) * 2.5 * s;
-  if (ready) {
-    const a = .3 + Math.sin(G.t * 3) * .1, r = 125 * s, g = ctx.createRadialGradient(x, y - 110 * s, 10, x, y - 110 * s, r);
-    g.addColorStop(0, `rgba(255,224,120,${a})`); g.addColorStop(1, 'rgba(255,224,120,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - 110 * s, r, 0, TAU); ctx.fill();
+function drawMagicTree([o, i]) {
+  const T = orchS(o).trees[i]; if (!T.lv) return;
+  const sp = treeSpot(o, i), pal = o.pal[i], now = Date.now(), ready = T.w && now >= T.t;
+  const pr = T.w ? Math.max(0, Math.min(1, 1 - (T.t - now) / o.day)) : 0;
+  const s = (.45 + T.lv * .042) * (.92 + pr * .08) * o.scale, x = sp.x, y = sp.y, sw = Math.sin(G.t * 1.1 + i * 1.7) * 2.5 * s;
+  if (ready || o.mult > 1) {
+    const a = (ready ? .3 : .12) + Math.sin(G.t * 3) * .1, r = 125 * s, g = ctx.createRadialGradient(x, y - 110 * s, 10, x, y - 110 * s, r);
+    g.addColorStop(0, `rgba(${o.aura},${a})`); g.addColorStop(1, `rgba(${o.aura},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - 110 * s, r, 0, TAU); ctx.fill();
   }
   ell(x + 18 * s, y + 4, 58 * s, 16 * s, 'rgba(20,28,16,.3)');
   // tronc noueux et racines
@@ -2161,7 +2204,7 @@ function drawMagicTree(i) {
   const nF = ready ? F.length : T.w ? Math.floor(pr * F.length) : 0;
   for (let k = 0; k < nF; k++) {
     const fx = cx + F[k][0] * s, fy = y + F[k][1] * s + (ready ? Math.sin(G.t * 3 + k) * 1.5 : 0);
-    if (ready) { ctx.fillStyle = '#f5c542'; ctx.strokeStyle = '#9a6a12'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(fx, fy, 6.5 * s + 1, 0, TAU); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.arc(fx - 2, fy - 2, 2, 0, TAU); ctx.fill(); }
+    if (ready) { ctx.fillStyle = o.fruit[0]; ctx.strokeStyle = o.fruit[1]; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(fx, fy, 6.5 * s + 1, 0, TAU); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.arc(fx - 2, fy - 2, 2, 0, TAU); ctx.fill(); }
     else { ctx.fillStyle = '#fff8e6'; ctx.beginPath(); ctx.arc(fx, fy, 3.5 * s, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffd34a'; ctx.beginPath(); ctx.arc(fx, fy, 1.5 * s, 0, TAU); ctx.fill(); }
   }
   if (R() < (ready ? .25 : .07)) G.parts.push({ x: cx + (R() - .5) * 110 * s, y: y - 90 * s - R() * 100 * s, vx: (R() - .5) * 10, vy: -16 - R() * 14, t: 0, life: 1.4, c: ready ? '#ffe27a' : pal.leaf[2], s: 2.5 });
@@ -2170,7 +2213,7 @@ function drawMagicTree(i) {
   if (ready) drawEmo('🪙', 26, x, top);
   else if (!T.w) drawEmo('💧', 22, x, top);
   if (dist(P.x, P.y, x, y) < 230) {
-    const txt = ready ? `Réclamer ${fmt(treeGain(T.lv))} 🪙` : T.w ? `⏳ ${fmtDur((T.t - now) / 1000)}` : `Arroser (${TREE_WATER} 💧)`;
+    const txt = ready ? `Réclamer ${fmt(treeGain(o, T.lv))} 🪙` : T.w ? `⏳ ${fmtDur((T.t - now) / 1000)}` : `Arroser (${o.water} 💧)`;
     ctx.font = '700 12px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const w = ctx.measureText(txt).width + 18;
     ctx.fillStyle = 'rgba(26,22,14,.78)'; ctx.beginPath(); ctx.roundRect(x - w / 2, y + 16, w, 20, 10); ctx.fill();
@@ -2853,7 +2896,7 @@ function render() {
   if (G.lure) list.push([G.lure.y, 7, G.lure]);
   if (G.chest && inV(G.chest.x, G.chest.y)) list.push([G.chest.y, 9, G.chest]);
   if (inV(MERCHANT.x, MERCHANT.y)) list.push([MERCHANT.y, 10, MERCHANT]);
-  for (let i = 0; i < ORCH_N; i++) { const sp = treeSpot(i); if (S.orchard.trees[i].lv && inV(sp.x, sp.y)) list.push([sp.y, 12, i]); }
+  for (const o of ORCHS) for (let i = 0; i < ORCH_N; i++) { const sp = treeSpot(o, i); if (orchS(o).trees[i].lv && inV(sp.x, sp.y)) list.push([sp.y, 12, [o, i]]); }
   for (const pr of props) if (inV(pr.x, pr.y) || pr.t === 'lighthouse' || pr.t === 'bunting') list.push([pr.y, 11, pr]);
   if (G.state === 'play' || G.state === 'title') list.push([P.y + .1, 8, P]);
   list.sort((a, b) => a[0] - b[0]);
@@ -2978,7 +3021,7 @@ function drawMinimap() {
   mctx.fillStyle = '#2b7fc0'; mctx.fillRect(WATER.x * k, WATER.y * k, WATER.w * k, WATER.h * k);
   mctx.strokeStyle = '#e6cf9c'; mctx.lineWidth = 1.6; mctx.beginPath(); for (const r of ROADS) { mctx.moveTo(r.x1 * k, r.y1 * k); mctx.lineTo(r.x2 * k, r.y2 * k); } mctx.stroke();
   mctx.fillStyle = '#8a5a2b'; for (const f of fieldList()) mctx.fillRect(f.rect.x * k, f.rect.y * k, f.rect.w * k, f.rect.h * k);
-  mctx.fillStyle = '#e0b45a'; mctx.fillRect(ORCHARD.x * k, ORCHARD.y * k, ORCHARD.w * k, ORCHARD.h * k);
+  for (const o of ORCHS) { mctx.fillStyle = o.col; mctx.fillRect(o.rect.x * k, o.rect.y * k, o.rect.w * k, o.rect.h * k); }
   mctx.fillStyle = 'rgba(80,50,30,.55)'; for (const b of rects) if (b.kind !== 'water') mctx.fillRect(b.x * k, b.y * k, Math.max(2, b.w * k), Math.max(2, b.h * k));
   mctx.strokeStyle = 'rgba(0,0,0,.3)'; mctx.lineWidth = 1; ZONES.forEach(z => mctx.strokeRect(z.x * k, z.y * k, z.w * k, z.h * k));
   if (P.flairT > 0) for (const it of G.items) { const d = ITEMS[it.k] || ING[it.k]; if (d && d.r >= 2) { mctx.fillStyle = RARITY[d.r].c; mctx.beginPath(); mctx.arc(it.x * k, it.y * k, d.r === 3 ? 3.5 : 2.5, 0, TAU); mctx.fill(); } }
@@ -3180,8 +3223,9 @@ function renderPanel() {
       <p>🎁 <b>Cadeaux de session</b> : en jouant, un cadeau arrive à 3, 4, 5… 10 minutes (du Petit Cadeau au Coffre Mythique), puis un coffre toutes les 10 minutes. Le bouton 🎁 sous tes ressources indique le temps restant.</p>
       <p>▶ <b>Publicités facultatives</b> : elles ne sont jamais obligatoires, mais font gagner beaucoup de temps : doubler une récolte, une vente, une quête ou la récompense du jour, remplir l'arrosoir, avancer les cultures de 10 min, terminer une recette ou une construction, ouvrir un coffre en plus, recevoir une graine rare, relancer le marchand ou une quête.</p>
       <p>🧩 <b>Chaque publicité donne 1 Fragment Déco.</b> Avec 10 / 50 / 200 / 500 fragments, installe des décorations communes, rares, épiques ou légendaires dans le Jardin du Royaume : elles donnent des bonus permanents (récolte, fabrication, XP, stockage, critique, découverte de recettes, objets rares).</p>
-      <p>🦡 <b>Marchand ambulant</b> : à côté du jardin, tu lui achètes des graines rares 🔆 et des ingrédients rares. Ses offres changent toutes les 30 minutes.</p>
-      <p>✨ <b>Verger magique</b> : à droite de ta ferme. Plante-y une graine rare : elle devient un arbre magnifique. Arrose-le (3 💧), puis reviens 24 h plus tard réclamer ses pièces. Chaque récolte fait grandir l'arbre (5 niveaux). 4 emplacements.</p>
+      <p>🦡 <b>Marchand ambulant</b> : à côté du jardin, tu lui achètes des graines rares 🔆, épiques 💠 (Tanière 4) et légendaires 🌟 (Tanière 8, contre des os), et des ingrédients rares. Ses offres changent toutes les 30 minutes.</p>
+      <p>🌳 <b>Vergers magiques</b> : chaque graine spéciale devient un arbre magnifique dans son verger. Arrose-le, attends, puis reviens réclamer sa récolte. Chaque récolte fait grandir l'arbre (5 niveaux), et chaque verger a 4 emplacements.</p>
+      <p>✨ <b>Verger magique</b> (Village, à droite de ta ferme) : graine rare 🔆, 24 h, pièces.<br>💜 <b>Bosquet épique</b> (Forêt Profonde) : graine épique 💠, 48 h, environ 3 fois plus de pièces + des os.<br>👑 <b>Jardin légendaire</b> (pied du Château) : graine légendaire 🌟, 72 h, environ 8 fois plus de pièces + os, fragments 🧩 et une graine rare.</p>
       <p>📅 <b>Calendrier de 30 jours</b> : coffre rare au jour 7, coffre épique au jour 14, décoration exclusive au jour 21, skin exclusif au jour 30.</p></div>`;
   }
   if (curPanel === 'decos') {
@@ -3208,7 +3252,7 @@ function renderPanel() {
       <div class="row" style="margin-top:10px"><button class="btn purple small" data-act="rain" ${thirsty && G.time - (G.lastRainAd || -999) > 300 ? '' : 'disabled'}>🌧️ Pluie magique sur tous les champs ▶ pub</button>
       <button class="btn purple small" data-act="grow10" ${allP.some(p => p.s >= 0 && p.s < 3) && G.time - (G.lastGrowAd || -999) > 180 ? '' : 'disabled'}>⏩ Avancer toutes les cultures de 10 min ▶ pub</button>
       <button class="btn purple small" data-act="seedad" ${G.time - (G.lastSeedAd || -999) > 300 ? '' : 'disabled'}>🔆 Graine rare gratuite ▶ pub</button>
-      <button class="btn small" data-act="jump" data-id="s-orch">✨ Verger magique</button></div>`;
+      <button class="btn small" data-act="jump" data-id="s-orch">🌳 Vergers magiques</button></div>`;
     h += orchardHTML();
     h += `<h3>Champs</h3>`;
     for (const f of FLa) {
@@ -3294,14 +3338,14 @@ function renderPanel() {
     h += `<div class="gnav" style="margin-top:0"><button class="btn small" data-act="jump" data-id="s-merch">🦡 Marchand ambulant</button></div><h2>🧺 Garde-manger</h2><p class="sub">Tes récoltes, ingrédients et recettes.${S.works.moulin ? '' : ' Tant que le Moulin n\'est pas construit, œufs, miel, lait… sont vendus au dépôt.'}</p>`;
     const row = (k, prod) => { const d = info(k), val = Math.round(d.v * (prod ? valMul() : 1)); return `<div class="rec">${d.e}<div style="flex:1"><b>${d.n}</b> <span class="cost">×${fmt(S.inv[k])}</span><br><small style="color:${RARITY[d.r || 0].c}">${prod ? TIER_N[RMAP[k].tier] : RARITY[d.r || 0].n}</small> <small>· ${fmt(val)} 🪙 pièce</small></div>
       ${prod ? `<button class="btn small ${S.keep[k] ? 'red' : 'ghost'}" data-act="keep" data-id="${k}" title="Le restaurant ne vendra pas cette recette">${S.keep[k] ? '🔒 Gardé' : 'Garder'}</button>` : ''}
-      ${k === 'rareseed' ? '<span class="cost">✨ À planter au Verger magique</span>' : `<button class="btn small orange" data-act="sell" data-id="${k}">Vendre 1</button><button class="btn small orange" data-act="sellall" data-id="${k}">Tout</button>`}</div>`; };
+      ${SEEDS_SP.includes(k) ? `<span class="cost">🌳 À planter : ${ORCHS.find(o => o.seed === k).n}</span>` : `<button class="btn small orange" data-act="sell" data-id="${k}">Vendre 1</button><button class="btn small orange" data-act="sellall" data-id="${k}">Tout</button>`}</div>`; };
     h += `<h3>🍽️ Recettes</h3>${prods.length ? prods.map(k => row(k, true)).join('') : '<p class="sub">Aucune recette en stock.</p>'}`;
     h += `<h3>🧺 Ingrédients</h3>${ings.length ? ings.map(k => row(k, false)).join('') : '<p class="sub">Vide. Récolte du blé et explore le monde !</p>'}`;
   }
   if (curPanel === 'pantry') {
     checkMerchant();
     const left = Math.max(0, (S.merchant.t - Date.now()) / 1000);
-    h += `<div class="box den-head" id="s-merch" style="margin-top:18px"><div class="den-ico">🦡</div><div style="flex:1"><h2>Marchand ambulant</h2><p class="sub">Achète-lui des ingrédients rares et des <b>graines rares 🔆</b> à planter au <b>Verger magique</b> : chaque graine devient un arbre qui donne des pièces tous les jours. Il se trouve à côté du Jardin du Royaume.</p>
+    h += `<div class="box den-head" id="s-merch" style="margin-top:18px"><div class="den-ico">🦡</div><div style="flex:1"><h2>Marchand ambulant</h2><p class="sub">Achète-lui des ingrédients rares et des graines spéciales : <b>rares 🔆</b>, <b>épiques 💠</b> et <b>légendaires 🌟</b>. Chacune se plante dans son verger magique et devient un arbre qui donne des pièces. Il se trouve à côté du Jardin du Royaume.</p>
       <p class="sub">Nouvelles offres dans <b>${fmtT(left)}</b>.</p></div></div>
       <div class="row" style="margin:10px 0"><button class="btn purple small" data-act="merchreroll" ${G.time - (G.lastMerchAd || -999) > 120 ? '' : 'disabled'}>🔄 Faire revenir le marchand maintenant ▶ pub</button></div><div class="grid">`;
     S.merchant.offers.forEach((o, i) => {
@@ -3489,15 +3533,15 @@ $('#panel-content').addEventListener('click', e => {
   if (act === 'plotad') Platform.rewarded(() => { S.adCD.plot = Date.now() + 20 * 60000; if (id === 'home') { if (S.plotsOwned < PLOT_N) S.plotsOwned++; } else { const st = S.fields[id]; if (st.own < FIELD_N) st.own++; } toast('🌾 Parcelle débloquée !', 'gold'); renderPanel(); });
   if (act === 'buydeco') buyDeco(id);
   if (act === 'buyoffer') buyOffer(+id);
-  if (act === 'orchbuy') { const i = S.orchard.own; if (i < ORCH_N && S.coins >= ORCH_COST[i]) { S.coins -= ORCH_COST[i]; S.orchard.own++; sfx('level'); toast('✨ Nouvel emplacement au verger magique !', 'gold'); renderPanel(); } }
-  if (act === 'treead') { const i = +id; G.treeAd = G.treeAd || {}; G.treeAd[i] = G.time; Platform.rewarded(() => { const T = S.orchard.trees[i]; if (T.w) T.t -= 3 * 3600000; toast(`⏩ ${TREE_PAL[i].n} : 3 h de gagnées !`, 'gold'); renderPanel(); }); }
+  if (act === 'orchbuy') { const o = OMAP[id], O = orchS(o), i = O.own; if (i < ORCH_N && S.coins >= o.cost[i]) { S.coins -= o.cost[i]; O.own++; sfx('level'); toast(`${o.ico} Nouvel emplacement : ${o.n} !`, 'gold'); renderPanel(); } }
+  if (act === 'treead') { const o = OMAP[id.replace(/\d+$/, '')], i = +id.match(/\d+$/)[0]; G.treeAd = G.treeAd || {}; G.treeAd[id] = G.time; Platform.rewarded(() => { const T = orchS(o).trees[i]; if (T.w) T.t -= 3 * 3600000; toast(`⏩ ${o.pal[i].n} : 3 h de gagnées !`, 'gold'); renderPanel(); }); }
   if (act === 'merchreroll') { G.lastMerchAd = G.time; Platform.rewarded(() => { genMerchant(); toast('🦡 Le marchand revient avec de nouvelles offres !', 'gold'); renderPanel(); }); }
   if (act === 'daily2') Platform.rewarded(() => { if (S.daily.second === dayNum()) return; S.daily.second = dayNum(); const day = (S.daily.streak - 1) % 30 + 1, r = calReward(day); const rr = (r.chest || r.deco || r.skin) ? { c: Math.round((200 + day * 40) * (1 + .35 * (S.den - 1))), b: 2 } : r; giveCal(rr, 1); toast(`🎁 Récompense bonus du jour : ${rr.t || fmt(rr.c) + ' 🪙 + 2 🦴'}`, 'legend'); renderPanel(); });
   if (act === 'questx2') { const q = S.quests.list.find(x => x.id === id); if (q && q.done && !q.claimed) Platform.rewarded(() => { if (q.claimed) return; const m = adMult(); q.claimed = true; S.bones += q.b * (EV.bones || 1) * m; addCoins(q.c * m); track('quests'); sfx('quest'); toast(`📜 Quête x${m} : +${q.b * (EV.bones || 1) * m} 🦴 +${fmt(q.c * m)} 🪙`, 'legend'); renderPanel(); }); return; }
   if (act === 'questre') { Platform.rewarded(() => { const q = S.quests.list.find(x => x.id === id); if (!q || q.done) return; const tier = Math.min(2, Math.floor((S.den - 1) / 3)); const pool = QUEST_TYPES.filter(t => (!t.req || t.req()) && !S.quests.list.some(x => x.id === t.id)); const t = pick(pool); if (!t) return; Object.assign(q, { id: t.id, k: t.k, n: t.n[tier], p: 0, txt: t.t(t.n[tier]), done: false }); toast(`🔄 Nouvelle quête : ${q.txt}`, 'gold'); renderPanel(); }); return; }
   if (act === 'craft') enqueue(id);
   if (act === 'speed') { Platform.rewarded(() => { const w = S.works[id]; if (w && w.jobs[0]) { w.jobs[0].p = RMAP[w.jobs[0].r].t; tickEconomy(0); toast('⏩ Recette terminée !', 'gold'); renderPanel(); } }); }
-  if ((act === 'sell' || act === 'sellall') && id === 'rareseed') return;
+  if ((act === 'sell' || act === 'sellall') && SEEDS_SP.includes(id)) return;
   if (act === 'sell' || act === 'sellall') { const n = act === 'sell' ? 1 : invQ(id), d = info(id); if (n > 0) { const v = Math.round(d.v * (RMAP[id] ? valMul() : 1)) * n; addInv(id, -n); addCoins(v); sfx('coin');
     if (v >= 80 && G.time - (G.lastSaleAd || -999) > 60) { G.lastSaleAd = G.time; const m = adMult(); promptToast(`💰 Vendu ${n} ${d.e} : +${fmt(v)} 🪙`, `x${m} ▶`, () => Platform.rewarded(() => { addCoins(v * (m - 1)); toast(`💰 Vente x${m} : +${fmt(v * (m - 1))} 🪙`, 'gold'); })); }
     else toast(`💰 Vendu ${n} ${d.e} : +${fmt(v)} 🪙`); } }
