@@ -3,7 +3,7 @@
 Jeu navigateur HTML5 (canvas 2D, sans dépendance). Un loup malin et gourmand chaparde la meilleure nourriture, cultive ses champs, cuisine dans ses ateliers et devient le plus grand chef fermier du royaume.
 
 ## Jouer
-Ouvrir `index.html` dans un navigateur, ou déployer le dossier tel quel (Vercel pour les tests, Playgama pour la publication).
+Ouvrir `index.html` dans un navigateur, ou déployer le dossier tel quel (Vercel pour les tests, Playgama et CrazyGames pour la publication).
 
 - **Clavier** : ZQSD / WASD / flèches · Maj sprint · Espace ruée · E leurre · R ombre · F flair · Entrée action · Échap fermer
 - **Mobile** : joystick virtuel et boutons de pouvoirs
@@ -54,5 +54,18 @@ Commandes : tactiles ou clavier selon le type d'appareil donné par Bridge. La t
 **Langues** : anglais par défaut et en secours, français pour les joueurs francophones. La langue vient uniquement de Bridge (`platform.language`). Titre anglais affiché dans le jeu : « The Wolf of Great Deals ».
 
 Archive à envoyer sur Playgama : `index.html`, `game.js`, `style.css`, `playgama-bridge.js`, `playgama-bridge-config.json`.
+
+### CrazyGames
+Même `game.js` et `style.css` : le jeu détecte la plateforme au démarrage (SDK CrazyGames v3 actif → mode CrazyGames, sinon Playgama Bridge, sinon mode web sans pub).
+
+Construire l'archive : `./build-crazygames.sh` → `dist/le-loup-crazygames.zip` (`index.html` qui charge `https://sdk.crazygames.com/crazygames-sdk-v3.js` à la place de `playgama-bridge.js`, `game.js`, `style.css`). À envoyer sur le Developer Portal de CrazyGames, moteur « HTML5 ».
+
+Intégration :
+- `loadingStart` / `loadingStop` pendant le chargement ; `gameplayStart` / `gameplayStop` quand la partie tourne ou non (onglet caché, pub) ; `happytime` à chaque amélioration de la tanière ;
+- **sauvegarde dans le module `data`** du SDK (clé `save`, suivie sur tous les appareils du joueur connecté), écrite au plus toutes les 5 s et tout de suite quand on quitte la page (une ancienne sauvegarde locale est reprise une seule fois) ;
+- pubs récompensées `rewarded` : récompense donnée **uniquement** dans `adFinished`, rien en cas d'`adError` (pas de pub, bloqueur) ; pubs `midgame` aux mêmes moments calmes que sur Playgama, la fréquence étant gérée par CrazyGames ;
+- jeu en pause et muet pendant les pubs, son coupé si le joueur le coupe dans les réglages CrazyGames (`muteAudio`) ;
+- langue (`user.systemInfo.locale`) et type d'appareil (`systemInfo.device.type`) donnés par le SDK ;
+- pas de classement mondial sur CrazyGames (seuls les rivaux du jeu s'affichent) ; aucune mention d'une autre plateforme dans le jeu.
 
 Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), les boutons « ▶ pub » sont masqués et aucune récompense n'est donnée gratuitement.

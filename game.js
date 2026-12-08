@@ -1,9 +1,12 @@
 /* Le Loup des Bonnes Affaires — jeu HTML5 (canvas 2D, sans dépendance) */
 'use strict';
 (async () => {
-// Bridge s'initialise avant tout le reste : la langue du joueur vient uniquement de lui (anglais par défaut)
-const BRIDGE_READY = await (async () => { try { if (window.bridge && bridge.initialize) { await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
-const LANG = (() => { try { const l = BRIDGE_READY ? bridge.platform.language : 'en'; return String(l || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en'; } catch (e) { return 'en'; } })();
+// Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
+// CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
+const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
+const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
+const PLAT_LANG = (() => { try { if (CG) return (CG.user && CG.user.systemInfo && CG.user.systemInfo.locale) || 'en'; if (BRIDGE_READY) return bridge.platform.language || 'en'; } catch (e) { } return 'en'; })();
+const LANG = String(PLAT_LANG).toLowerCase().startsWith('fr') ? 'fr' : 'en';
 const L = (fr, en) => LANG === 'fr' ? fr : en;
 document.documentElement.lang = LANG;
 // textes fixes de index.html (écrits en français) : version anglaise
@@ -533,16 +536,32 @@ function save(now) {
   Platform.store(JSON.stringify(S), now);
 }
 
-/* ================= Plateforme : Playgama Bridge ================= */
-// Bridge est chargé en premier dans index.html. Sans lui (hors ligne, CDN bloqué), le jeu tourne en mode « web »
-// sans publicités : les boutons « ▶ pub » sont alors masqués et aucune récompense n'est donnée gratuitement.
+/* ================= Plateforme : CrazyGames SDK v3 / Playgama Bridge ================= */
+// index.html charge le SDK de la plateforme visée (Playgama : playgama-bridge.js ; CrazyGames : sdk.crazygames.com).
+// Sans SDK actif (test local, Vercel), le jeu tourne en mode « web » sans publicités : les boutons « ▶ pub »
+// sont alors masqués et aucune récompense n'est donnée gratuitement.
 const SAVE_STORE_KEY = 'save';
+const AD_KO = () => toast(L('Publicité indisponible pour le moment', 'Ad unavailable right now'), 'bad');
 const Platform = {
-  name: 'web', lastWrite: 0, pending: null, timer: 0,
-  get ok() { return this.name === 'playgama'; },
+  name: 'web', lastWrite: 0, pending: null, timer: 0, playing: false, loading: false,
+  get ok() { return this.name !== 'web'; },
+  get pg() { return this.name === 'playgama'; },
+  get cg() { return this.name === 'crazygames'; },
   async init() {
-    this.name = BRIDGE_READY ? 'playgama' : 'web';
-    if (!this.ok) return;
+    this.name = CG ? 'crazygames' : BRIDGE_READY ? 'playgama' : 'web';
+    document.documentElement.dataset.platform = this.name;
+    if (this.cg) {
+      try {
+        document.documentElement.dataset.platformLang = PLAT_LANG;
+        const dev = CG.user && CG.user.systemInfo && CG.user.systemInfo.device; if (dev && dev.type) document.body.classList.toggle('touch', dev.type !== 'desktop');
+        // son coupé depuis les réglages de CrazyGames
+        const st = s => { G.platMute = !!(s && s.muteAudio); applyMute(); };
+        st(CG.game.settings);
+        if (CG.game.addSettingsChangeListener) CG.game.addSettingsChangeListener(st);
+      } catch (e) { console.warn('CrazyGames setup', e); }
+      return;
+    }
+    if (!this.pg) return;
     try {
       const lang = bridge.platform.language; if (lang) document.documentElement.dataset.platformLang = lang;
       const dt = bridge.device && bridge.device.type; if (dt) document.body.classList.toggle('touch', dt !== 'desktop');
@@ -555,19 +574,28 @@ const Platform = {
       bridge.advertisement.on(bridge.EVENT_NAME.INTERSTITIAL_STATE_CHANGED, inter);
     } catch (e) { console.warn('Bridge setup', e); }
   },
-  progress(pc) { try { if (this.ok && bridge.setGameLoadingProgress) bridge.setGameLoadingProgress(pc); } catch (e) { } },
-  // lecture de la sauvegarde : Storage de Bridge, sinon ancienne sauvegarde locale (migration)
+  progress(pc) {
+    try {
+      if (this.pg && bridge.setGameLoadingProgress) bridge.setGameLoadingProgress(pc);
+      if (this.cg) {
+        if (pc < 100 && !this.loading) { this.loading = true; CG.game.loadingStart(); }
+        if (pc >= 100 && this.loading) { this.loading = false; CG.game.loadingStop(); }
+      }
+    } catch (e) { }
+  },
+  // lecture de la sauvegarde : stockage de la plateforme, sinon ancienne sauvegarde locale (migration)
   async loadSave() {
-    if (this.ok) {
+    if (this.cg) { try { const v = CG.data.getItem(SAVE_STORE_KEY); if (v) return v; } catch (e) { console.warn('data.getItem', e); } }
+    if (this.pg) {
       try { const d = await bridge.storage.get([SAVE_STORE_KEY]); const v = Array.isArray(d) ? d[0] : d && d[SAVE_STORE_KEY]; if (v) return typeof v === 'string' ? v : JSON.stringify(v); } catch (e) { console.warn('storage.get', e); }
     }
     try { return localStorage.getItem(SAVE_KEY); } catch (e) { return null; }
   },
-  // écriture groupée : au plus toutes les 20 s, immédiate quand on quitte ou met en pause
+  // écriture groupée : au plus toutes les 20 s (Playgama) ou 5 s (CrazyGames), immédiate quand on quitte ou met en pause
   store(json, now) {
     this.pending = json;
     if (!this.ok) { try { localStorage.setItem(SAVE_KEY, json); } catch (e) { } this.pending = null; return; }
-    const wait = now ? 0 : Math.max(0, 20000 - (Date.now() - this.lastWrite));
+    const wait = now ? 0 : Math.max(0, (this.cg ? 5000 : 20000) - (Date.now() - this.lastWrite));
     if (wait === 0) this.flush();
     else if (!this.timer) this.timer = setTimeout(() => this.flush(), wait);
   },
@@ -575,42 +603,70 @@ const Platform = {
     clearTimeout(this.timer); this.timer = 0;
     if (!this.pending) return;
     const v = this.pending; this.pending = null; this.lastWrite = Date.now();
+    if (this.cg) { try { CG.data.setItem(SAVE_STORE_KEY, v); } catch (e) { console.warn('data.setItem', e); } return; }
     try { const pr = bridge.storage.set([SAVE_STORE_KEY], [v]); if (pr && pr.catch) pr.catch(e => console.warn('storage.set', e)); } catch (e) { console.warn('storage.set', e); }
   },
   async wipe() {
-    if (this.ok) { try { await bridge.storage.delete([SAVE_STORE_KEY]); } catch (e) { } }
+    if (this.cg) { try { CG.data.removeItem(SAVE_STORE_KEY); } catch (e) { } }
+    if (this.pg) { try { await bridge.storage.delete([SAVE_STORE_KEY]); } catch (e) { } }
     try { localStorage.removeItem(SAVE_KEY); } catch (e) { }
   },
-  msg(m) { try { if (this.ok) bridge.platform.sendMessage(m); } catch (e) { } },
+  msg(m) { try { if (this.pg) bridge.platform.sendMessage(m); } catch (e) { } },
   ready() { this.msg('game_ready'); },
-  start() { this.msg(G.levelStarted ? 'level_resumed' : 'level_started'); G.levelStarted = true; },
-  stop() { this.msg('level_paused'); },
-  adsOK() { try { return this.ok && !!bridge.advertisement.isRewardedSupported; } catch (e) { return false; } },
+  // CrazyGames : gameplayStart / gameplayStop (partie en cours ou non), sans doublon
+  cgPlay(on) { if (!this.cg || this.playing === on) return; this.playing = on; try { on ? CG.game.gameplayStart() : CG.game.gameplayStop(); } catch (e) { } },
+  start() { this.msg(G.levelStarted ? 'level_resumed' : 'level_started'); G.levelStarted = true; this.cgPlay(true); },
+  stop() { this.msg('level_paused'); this.cgPlay(false); },
+  // moment de joie (amélioration de la tanière…) : CrazyGames uniquement
+  happy() { try { if (this.cg && CG.game.happytime) CG.game.happytime(); } catch (e) { } },
+  adsOK() { try { return this.cg || (this.pg && !!bridge.advertisement.isRewardedSupported); } catch (e) { return false; } },
   rewarded(ok0, fail) {
     if (G.adBusy) return;
-    if (!this.adsOK()) { toast(L('Publicité indisponible pour le moment', 'Ad unavailable right now'), 'bad'); if (fail) fail(); return; }
+    if (!this.adsOK()) { AD_KO(); if (fail) fail(); return; }
     G.adBusy = true;
     const ok = () => { G.adBusy = false; onAdReward(); ok0(); updateHUD(); save(); };
-    const resume = () => { G.adPause = false; applyMute(); G.adBusy = false; };
+    const wasPlaying = this.playing;
+    const resume = () => { G.adPause = false; applyMute(); G.adBusy = false; if (wasPlaying) this.cgPlay(true); };
     G.adPause = true; applyMute();
+    if (this.cg) {
+      // la récompense n'est donnée qu'à la fin de la pub (adFinished) ; adError = pas de pub (ou bloqueur)
+      let done = false;
+      const end = got => { if (done) return; done = true; resume(); if (got) ok(); else { AD_KO(); if (fail) fail(); } };
+      try {
+        this.cgPlay(false);
+        CG.ad.requestAd('rewarded', { adStarted: () => { G.adPause = true; applyMute(); }, adFinished: () => end(true), adError: () => end(false) });
+      } catch (e) { console.warn(e); end(false); }
+      return;
+    }
     try {
       let got = false;
       const ev = bridge.EVENT_NAME.REWARDED_STATE_CHANGED;
       const h = st => {
         if (st === 'rewarded') got = true; // la récompense n'est donnée que dans l'état « rewarded »
-        if (st === 'closed' || st === 'failed') { bridge.advertisement.off(ev, h); resume(); if (got) ok(); else { toast(L('Publicité indisponible pour le moment', 'Ad unavailable right now'), 'bad'); if (fail) fail(); } }
+        if (st === 'closed' || st === 'failed') { bridge.advertisement.off(ev, h); resume(); if (got) ok(); else { AD_KO(); if (fail) fail(); } }
       };
       bridge.advertisement.on(ev, h); bridge.advertisement.showRewarded();
-    } catch (e) { console.warn(e); resume(); toast(L('Publicité indisponible pour le moment', 'Ad unavailable right now'), 'bad'); if (fail) fail(); }
+    } catch (e) { console.warn(e); resume(); AD_KO(); if (fail) fail(); }
   },
-  lbType() { try { return this.ok && bridge.leaderboards ? bridge.leaderboards.type : 'not_available'; } catch (e) { return 'not_available'; } },
+  lbType() { try { return this.pg && bridge.leaderboards ? bridge.leaderboards.type : 'not_available'; } catch (e) { return 'not_available'; } },
   submitScore(sc) {
     const t = this.lbType();
     if (t === 'in_game' || t === 'native' || t === 'native_popup') { try { const pr = bridge.leaderboards.setScore(LB_ID, sc); if (pr && pr.catch) pr.catch(() => { }); } catch (e) { } }
   },
   async entries() { if (this.lbType() !== 'in_game') return null; try { return await bridge.leaderboards.getEntries(LB_ID); } catch (e) { return null; } },
-  // pub entre deux moments du jeu : Bridge décide lui-même de la fréquence
-  interstitial() { try { if (this.ok && bridge.advertisement.isInterstitialSupported) bridge.advertisement.showInterstitial(); } catch (e) { } },
+  // pub entre deux moments du jeu : la plateforme décide elle-même de la fréquence
+  interstitial() {
+    if (this.cg) {
+      if (G.adBusy) return;
+      const wasPlaying = this.playing;
+      const end = () => { G.interOpen = false; applyMute(); if (wasPlaying) this.cgPlay(true); };
+      try {
+        CG.ad.requestAd('midgame', { adStarted: () => { this.cgPlay(false); G.interOpen = true; applyMute(); }, adFinished: end, adError: end });
+      } catch (e) { end(); }
+      return;
+    }
+    try { if (this.pg && bridge.advertisement.isInterstitialSupported) bridge.advertisement.showInterstitial(); } catch (e) { }
+  },
 };
 // le jeu se tait quand la plateforme le demande, pendant une pub, ou quand il est en pause
 function applyMute() { setMute(!!(G.platMute || G.platPause || G.adPause || G.interOpen)); }
@@ -3874,7 +3930,7 @@ function renderPanel() {
     h += L(`<div class="box den-head" id="s-rank"><div class="den-ico">🥇</div><div><h2>Renommée du chef : ${fmt(sc)}</h2><p class="sub">Elle augmente avec tes pièces, ton Livre, ta tanière et ton niveau.</p></div></div>`, `<div class="box den-head" id="s-rank"><div class="den-ico">🥇</div><div><h2>Chef renown: ${fmt(sc)}</h2><p class="sub">It grows with your coins, your Book, your den and your level.</p></div></div>`);
     if (lb === 'in_game') { h += L(`<h3>🌍 Classement mondial</h3><div id="lb-list"><p class="sub">Chargement…</p></div>`, `<h3>🌍 World leaderboard</h3><div id="lb-list"><p class="sub">Loading…</p></div>`); loadLeaderboard(); }
     else if (lb === 'native' || lb === 'native_popup') h += L(`<h3>🌍 Classement mondial</h3><p class="sub">Ton score est envoyé au classement de la plateforme.</p>`, `<h3>🌍 World leaderboard</h3><p class="sub">Your score is sent to the platform's leaderboard.</p>`);
-    else h += L(`<h3>🌍 Classement mondial</h3><p class="sub">Le classement mondial s'affiche quand le jeu tourne sur une plateforme qui le propose (Playgama). Ton score y sera envoyé automatiquement.</p>`, `<h3>🌍 World leaderboard</h3><p class="sub">The world leaderboard appears when the game runs on a platform that offers one. Your score will be sent automatically.</p>`);
+    else h += L(`<h3>🌍 Classement mondial</h3><p class="sub">Le classement mondial s'affiche quand le jeu tourne sur une plateforme qui le propose. Ton score y sera envoyé automatiquement.</p>`, `<h3>🌍 World leaderboard</h3><p class="sub">The world leaderboard appears when the game runs on a platform that offers one. Your score will be sent automatically.</p>`);
     const all = RIVAL_CHEFS.map(r => ({ ...r, me: false })).concat([{ n: L('Toi, le Loup', 'You, the Wolf'), e: '🐺', s: sc, me: true }]).sort((a, b) => b.s - a.s);
     h += L(`<h3>👑 Rivaux du royaume <small style="font-weight:600">(personnages du jeu)</small></h3>`, `<h3>👑 Rivals of the realm <small style="font-weight:600">(game characters)</small></h3>`);
     all.forEach((r, i) => { h += `<div class="ach ${r.me ? 'ok' : ''}"><b style="width:28px">#${i + 1}</b><div class="ai">${r.e}</div><div class="at"><b>${r.n}</b></div><b>${fmt(r.s)}</b></div>`; });
@@ -4035,7 +4091,7 @@ function upgradeDen() {
   ZONES.forEach((z, zi) => { if (z.lvl === S.den) setTimeout(() => { const cs = CROPS.filter(c => c.zi === zi); toast(L(`🗺️ Nouveau territoire : ${z.ico} ${z.n} !${cs.length ? ' Nouvelles cultures : ' + cs.map(c => c.e + ' ' + c.n).join(', ') : ''}`, `🗺️ New territory: ${z.ico} ${z.n}!${cs.length ? ' New crops: ' + cs.map(c => c.e + ' ' + c.n).join(', ') : ''}`), 'legend', 5000); sfx('legend'); }, 600); });
   RELAYS.forEach(r => { if (ZONES[r.zi].lvl === S.den) setTimeout(() => toast(L(`🏠 Nouveau terrier relais (${r.n}) : tu peux y déposer ton butin !`, `🏠 New relay burrow (${r.n}): you can drop off your loot there!`), 'gold', 4500), 1400); });
   if (!ZONES.some(z => z.lvl === S.den) && S.den > 10) setTimeout(() => toast(L(`✨ Bonus global de la tanière : +${Math.round((denBoost() - 1) * 100)} % production et cultures !`, `✨ Den global bonus: +${Math.round((denBoost() - 1) * 100)}% production and crops!`), 'legend', 4000), 600);
-  checkAch(); save();
+  checkAch(); save(); Platform.happy();
   setTimeout(() => Platform.interstitial(), 800);
 }
 
