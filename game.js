@@ -619,7 +619,9 @@ const Platform = {
   stop() { this.msg('level_paused'); this.cgPlay(false); },
   // moment de joie (amélioration de la tanière…) : CrazyGames uniquement
   happy() { try { if (this.cg && CG.game.happytime) CG.game.happytime(); } catch (e) { } },
-  adsOK() { try { return this.cg || (this.pg && !!bridge.advertisement.isRewardedSupported); } catch (e) { return false; } },
+  // CrazyGames Basic Launch : pubs désactivées par la plateforme, donc aucun bouton « ▶ pub » (build avec LOUP_NO_ADS)
+  get cgAds() { return this.cg && !window.LOUP_NO_ADS; },
+  adsOK() { try { return this.cgAds || (this.pg && !!bridge.advertisement.isRewardedSupported); } catch (e) { return false; } },
   rewarded(ok0, fail) {
     if (G.adBusy) return;
     if (!this.adsOK()) { AD_KO(); if (fail) fail(); return; }
@@ -630,11 +632,13 @@ const Platform = {
     G.adPause = true; applyMute();
     if (this.cg) {
       // la récompense n'est donnée qu'à la fin de la pub (adFinished) ; adError = pas de pub (ou bloqueur)
-      let done = false;
-      const end = got => { if (done) return; done = true; resume(); if (got) ok(); else { AD_KO(); if (fail) fail(); } };
+      // sécurité : si la pub ne démarre pas dans les 10 s (pas de réponse du SDK), on rend la main au joueur
+      let done = false, started = false;
+      const end = got => { if (done) return; done = true; clearTimeout(guard); resume(); if (got) ok(); else { AD_KO(); if (fail) fail(); } };
+      let guard = setTimeout(() => { if (!started) end(false); }, 10000);
       try {
         this.cgPlay(false);
-        CG.ad.requestAd('rewarded', { adStarted: () => { G.adPause = true; applyMute(); }, adFinished: () => end(true), adError: () => end(false) });
+        CG.ad.requestAd('rewarded', { adStarted: () => { started = true; G.adPause = true; applyMute(); clearTimeout(guard); guard = setTimeout(() => end(false), 90000); }, adFinished: () => end(true), adError: e => { console.warn('rewarded', e); end(false); } });
       } catch (e) { console.warn(e); end(false); }
       return;
     }
@@ -657,11 +661,13 @@ const Platform = {
   // pub entre deux moments du jeu : la plateforme décide elle-même de la fréquence
   interstitial() {
     if (this.cg) {
-      if (G.adBusy) return;
+      if (G.adBusy || !this.cgAds) return;
       const wasPlaying = this.playing;
-      const end = () => { G.interOpen = false; applyMute(); if (wasPlaying) this.cgPlay(true); };
+      let done = false, started = false;
+      const end = () => { if (done) return; done = true; clearTimeout(guard); G.interOpen = false; applyMute(); if (wasPlaying) this.cgPlay(true); };
+      let guard = setTimeout(() => { if (!started) end(); }, 10000);
       try {
-        CG.ad.requestAd('midgame', { adStarted: () => { this.cgPlay(false); G.interOpen = true; applyMute(); }, adFinished: end, adError: end });
+        CG.ad.requestAd('midgame', { adStarted: () => { started = true; this.cgPlay(false); G.interOpen = true; applyMute(); clearTimeout(guard); guard = setTimeout(end, 90000); }, adFinished: end, adError: end });
       } catch (e) { end(); }
       return;
     }

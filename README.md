@@ -58,12 +58,14 @@ Archive à envoyer sur Playgama : `index.html`, `game.js`, `style.css`, `playgam
 ### CrazyGames
 Même `game.js` et `style.css` : le jeu détecte la plateforme au démarrage (SDK CrazyGames v3 actif → mode CrazyGames, sinon Playgama Bridge, sinon mode web sans pub).
 
-Construire l'archive : `./build-crazygames.sh` → `dist/le-loup-crazygames.zip` (`index.html` qui charge `https://sdk.crazygames.com/crazygames-sdk-v3.js` à la place de `playgama-bridge.js`, `game.js`, `style.css`). À envoyer sur le Developer Portal de CrazyGames, moteur « HTML5 ».
+Construire les archives : `./build-crazygames.sh` (`index.html` qui charge `https://sdk.crazygames.com/crazygames-sdk-v3.js` à la place de `playgama-bridge.js`, `game.js`, `style.css`). À envoyer sur le Developer Portal de CrazyGames, moteur « HTML5 » :
+- `dist/le-loup-crazygames-basic.zip` pour le **Basic Launch** : CrazyGames y désactive les pubs, donc la version Basic n'affiche aucun bouton « ▶ pub » (`window.LOUP_NO_ADS = true`), comme l'exigent les règles (pas de bouton de pub sans effet) ;
+- `dist/le-loup-crazygames-full.zip` pour le **Full Launch**, avec pubs récompensées et midgame.
 
 Intégration :
 - `loadingStart` / `loadingStop` pendant le chargement ; `gameplayStart` / `gameplayStop` quand la partie tourne ou non (onglet caché, pub) ; `happytime` à chaque amélioration de la tanière ;
 - **sauvegarde dans le module `data`** du SDK (clé `save`, suivie sur tous les appareils du joueur connecté), écrite au plus toutes les 5 s et tout de suite quand on quitte la page (une ancienne sauvegarde locale est reprise une seule fois) ;
-- pubs récompensées `rewarded` : récompense donnée **uniquement** dans `adFinished`, rien en cas d'`adError` (pas de pub, bloqueur) ; pubs `midgame` aux mêmes moments calmes que sur Playgama, la fréquence étant gérée par CrazyGames ;
+- pubs récompensées `rewarded` : récompense donnée **uniquement** dans `adFinished`, rien en cas d'`adError` (pas de pub, bloqueur) ; si le SDK ne répond pas dans les 10 s (ou 90 s après le début de la pub), le jeu reprend la main ; pubs `midgame` aux mêmes moments calmes que sur Playgama, la fréquence étant gérée par CrazyGames ;
 - jeu en pause et muet pendant les pubs, son coupé si le joueur le coupe dans les réglages CrazyGames (`muteAudio`) ;
 - langue (`user.systemInfo.locale`) et type d'appareil (`systemInfo.device.type`) donnés par le SDK ;
 - pas de classement mondial sur CrazyGames (seuls les rivaux du jeu s'affichent) ; aucune mention d'une autre plateforme dans le jeu.
