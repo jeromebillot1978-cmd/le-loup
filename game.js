@@ -2985,12 +2985,12 @@ function drawRainFx() {
     ctx.restore();
   }
   if (on) {
-    const w = Math.min(320, VW - 40), x = VW / 2 - w / 2, y = document.body.classList.contains('touch') ? 252 : 52;
+    const w = Math.min(320, VW - 40, VH < 460 ? VW * .24 : 999), x = VW / 2 - w / 2, y = VH < 460 ? 8 : document.body.classList.contains('touch') ? 252 : 52;
     ctx.fillStyle = 'rgba(26,22,14,.78)'; ctx.beginPath(); ctx.roundRect(x, y, w, 40, 20); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.roundRect(x + 8, y + 30, w - 16, 5, 3); ctx.fill();
     const g = ctx.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, '#f2a93b'); g.addColorStop(1, '#ffe27a');
     ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x + 8, y + 30, (w - 16) * G.rainT / RAIN_LEN, 5, 3); ctx.fill();
-    ctx.font = '800 15px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.fillStyle = '#ffe9a0';
+    ctx.font = `800 ${w < 260 ? 12 : 15}px system-ui,"Segoe UI",Roboto,sans-serif`; ctx.fillStyle = '#ffe9a0';
     ctx.fillText(`🪙 ×${G.rainCnt || 0}   +${fmt(G.rainGot || 0)}   ⏱ ${Math.ceil(G.rainT)} s`, VW / 2, y + 16);
   }
 }
