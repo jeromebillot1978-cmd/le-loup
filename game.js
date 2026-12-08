@@ -1880,7 +1880,7 @@ function orderPick(it) {
 function updateOrder(dt) {
   if (S.tut < 3 || (S.stats.deposits || 0) < 2) return;
   const o = G.order;
-  if (!o) { G.orderNext = (G.orderNext ?? 40) - dt; if (G.orderNext <= 0) newOrder(); return; }
+  if (!o) { G.orderNext = (G.orderNext ?? 20) - dt; if (G.orderNext <= 0) newOrder(); return; }
   o.t -= dt;
   const near = dist(P.x, P.y, o.x, o.y) < 62;
   if (near) {
