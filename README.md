@@ -3,7 +3,7 @@
 Jeu navigateur HTML5 (canvas 2D, sans dépendance). Un loup malin et gourmand chaparde la meilleure nourriture, cultive ses champs, cuisine dans ses ateliers et devient le plus grand chef fermier du royaume.
 
 ## Jouer
-Ouvrir `index.html` dans un navigateur, ou déployer le dossier tel quel (Vercel, Playgama, CrazyGames).
+Ouvrir `index.html` dans un navigateur, ou déployer le dossier tel quel (Vercel pour les tests, Playgama pour la publication).
 
 - **Clavier** : ZQSD / WASD / flèches · Maj sprint · Espace ruée · E leurre · R ombre · F flair · Entrée action · Échap fermer
 - **Mobile** : joystick virtuel et boutons de pouvoirs
@@ -41,8 +41,12 @@ Ouvrir `index.html` dans un navigateur, ou déployer le dossier tel quel (Vercel
 - Chaque pub donne 1 **Fragment Déco** 🧩 : 10 / 50 / 200 / 500 fragments pour une décoration commune / rare / épique / légendaire.
 
 ## Plateformes
-Le jeu détecte le SDK s'il est chargé dans `index.html` :
-- **Playgama Bridge** (`window.bridge`) : `game_ready`, pubs récompensées et interstitielles, classement `chef_fermier` (voir `playgama-bridge-config.json`).
-- **CrazyGames SDK v3** (`window.CrazyGames.SDK`) : `gameplayStart/Stop`, pubs `rewarded` et `midgame`.
+Le jeu est intégré à **Playgama Bridge** (chargé en premier dans `index.html` depuis le CDN officiel) :
+- démarrage dans l'ordre exigé : Bridge initialisé, sauvegarde chargée, monde généré avec la progression envoyée à Bridge, puis `game_ready` une fois la première image affichée ;
+- **sauvegarde uniquement via le Storage de Bridge** (clé `save`), écrite au plus toutes les 20 s et tout de suite quand on quitte la page ou que la plateforme met en pause (une ancienne sauvegarde locale est reprise une seule fois) ;
+- son et pause imposés par la plateforme (changement d'onglet, publicité) ;
+- pubs récompensées données **uniquement** dans l'état `rewarded`, et interstitielles à des moments calmes (après plusieurs dépôts, après une amélioration de la tanière), sans minuterie maison : Bridge décide de la fréquence ;
+- messages `level_started`, `level_paused`, `level_resumed` ;
+- classement `chef_fermier` (voir `playgama-bridge-config.json`).
 
-Sans SDK (test local, Vercel), les boutons « ▶ » accordent directement la récompense.
+Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), les boutons « ▶ pub » sont masqués et aucune récompense n'est donnée gratuitement.

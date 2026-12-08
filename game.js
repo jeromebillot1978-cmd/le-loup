@@ -478,9 +478,11 @@ const DEFAULT = () => ({
   frag: 0, decos: {}, merchant: { t: 0, offers: [] }, adCD: {}, orchards: {},
 });
 let S = DEFAULT();
+// la sauvegarde brute est lue au démarrage (Platform.loadSave) avant d'appeler load()
+let RAW_SAVE = null;
 function load() {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = RAW_SAVE;
     if (raw) {
       const d = JSON.parse(raw), def = DEFAULT();
       S = Object.assign(def, d);
@@ -501,61 +503,94 @@ function load() {
   for (const o of ORCHS) { const O = S.orchards[o.id] = S.orchards[o.id] || { own: 1, trees: [] }; while (O.trees.length < ORCH_N) O.trees.push({ lv: 0, w: false, t: 0 }); }
   if (S.week.n !== weekNum()) S.week = { n: weekNum(), pts: 0, got: [] };
 }
-function save() {
+function save(now) {
+  if (G.wiping) return;
   S.lastSeen = Date.now(); S.px = P.x; S.py = P.y;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* stockage indisponible */ }
+  Platform.store(JSON.stringify(S), now);
 }
 
-/* ================= Plateformes (Playgama / CrazyGames) ================= */
+/* ================= Plateforme : Playgama Bridge ================= */
+// Bridge est chargé en premier dans index.html. Sans lui (hors ligne, CDN bloqué), le jeu tourne en mode « web »
+// sans publicités : les boutons « ▶ pub » sont alors masqués et aucune récompense n'est donnée gratuitement.
+const SAVE_STORE_KEY = 'save';
 const Platform = {
-  name: 'web', lastInter: -999,
+  name: 'web', lastWrite: 0, pending: null, timer: 0,
+  get ok() { return this.name === 'playgama'; },
   async init() {
+    try { if (window.bridge && bridge.initialize) { await bridge.initialize(); this.name = 'playgama'; } }
+    catch (e) { console.warn('Bridge', e); this.name = 'web'; }
+    if (!this.ok) return;
     try {
-      if (window.bridge && bridge.initialize) { await bridge.initialize(); this.name = 'playgama'; }
-      else if (window.CrazyGames && CrazyGames.SDK) { await CrazyGames.SDK.init(); this.name = 'crazygames'; }
-    } catch (e) { console.warn('SDK', e); this.name = 'web'; }
+      const lang = bridge.platform.language; if (lang) document.documentElement.dataset.platformLang = lang;
+      // son et pause imposés par la plateforme (changement d'onglet, publicité…)
+      G.platMute = bridge.platform.isAudioEnabled === false; applyMute();
+      bridge.platform.on(bridge.EVENT_NAME.AUDIO_STATE_CHANGED, on => { G.platMute = !on; applyMute(); });
+      bridge.platform.on(bridge.EVENT_NAME.PAUSE_STATE_CHANGED, p => { G.platPause = !!p; applyMute(); if (p) save(true); });
+      const inter = st => { G.interOpen = st === 'opened'; applyMute(); };
+      inter(bridge.advertisement.interstitialState);
+      bridge.advertisement.on(bridge.EVENT_NAME.INTERSTITIAL_STATE_CHANGED, inter);
+    } catch (e) { console.warn('Bridge setup', e); }
   },
-  ready() { try { if (this.name === 'playgama') bridge.platform.sendMessage('game_ready'); else if (this.name === 'crazygames') CrazyGames.SDK.game.loadingStop(); } catch (e) { } },
-  start() { try { if (this.name === 'playgama') bridge.platform.sendMessage('gameplay_started'); else if (this.name === 'crazygames') CrazyGames.SDK.game.gameplayStart(); } catch (e) { } },
-  stop() { try { if (this.name === 'playgama') bridge.platform.sendMessage('gameplay_stopped'); else if (this.name === 'crazygames') CrazyGames.SDK.game.gameplayStop(); } catch (e) { } },
+  progress(pc) { try { if (this.ok && bridge.setGameLoadingProgress) bridge.setGameLoadingProgress(pc); } catch (e) { } },
+  // lecture de la sauvegarde : Storage de Bridge, sinon ancienne sauvegarde locale (migration)
+  async loadSave() {
+    if (this.ok) {
+      try { const d = await bridge.storage.get([SAVE_STORE_KEY]); const v = Array.isArray(d) ? d[0] : d && d[SAVE_STORE_KEY]; if (v) return typeof v === 'string' ? v : JSON.stringify(v); } catch (e) { console.warn('storage.get', e); }
+    }
+    try { return localStorage.getItem(SAVE_KEY); } catch (e) { return null; }
+  },
+  // écriture groupée : au plus toutes les 20 s, immédiate quand on quitte ou met en pause
+  store(json, now) {
+    this.pending = json;
+    if (!this.ok) { try { localStorage.setItem(SAVE_KEY, json); } catch (e) { } this.pending = null; return; }
+    const wait = now ? 0 : Math.max(0, 20000 - (Date.now() - this.lastWrite));
+    if (wait === 0) this.flush();
+    else if (!this.timer) this.timer = setTimeout(() => this.flush(), wait);
+  },
+  flush() {
+    clearTimeout(this.timer); this.timer = 0;
+    if (!this.pending) return;
+    const v = this.pending; this.pending = null; this.lastWrite = Date.now();
+    try { const pr = bridge.storage.set([SAVE_STORE_KEY], [v]); if (pr && pr.catch) pr.catch(e => console.warn('storage.set', e)); } catch (e) { console.warn('storage.set', e); }
+  },
+  async wipe() {
+    if (this.ok) { try { await bridge.storage.delete([SAVE_STORE_KEY]); } catch (e) { } }
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) { }
+  },
+  msg(m) { try { if (this.ok) bridge.platform.sendMessage(m); } catch (e) { } },
+  ready() { this.msg('game_ready'); },
+  start() { this.msg(G.levelStarted ? 'level_resumed' : 'level_started'); G.levelStarted = true; },
+  stop() { this.msg('level_paused'); },
+  adsOK() { try { return this.ok && !!bridge.advertisement.isRewardedSupported; } catch (e) { return false; } },
   rewarded(ok0, fail) {
     if (G.adBusy) return;
+    if (!this.adsOK()) { toast('Publicité indisponible pour le moment', 'bad'); if (fail) fail(); return; }
     G.adBusy = true;
     const ok = () => { G.adBusy = false; onAdReward(); ok0(); updateHUD(); save(); };
-    const resume = () => { G.adPause = false; setMute(false); G.adBusy = false; };
-    G.adPause = true; setMute(true);
+    const resume = () => { G.adPause = false; applyMute(); G.adBusy = false; };
+    G.adPause = true; applyMute();
     try {
-      if (this.name === 'playgama') {
-        let got = false;
-        const ev = bridge.EVENT_NAME.REWARDED_STATE_CHANGED;
-        const h = st => {
-          if (st === 'rewarded') got = true;
-          if (st === 'closed' || st === 'failed') { bridge.advertisement.off(ev, h); resume(); if (got) ok(); else { toast('Publicité indisponible pour le moment', 'bad'); if (fail) fail(); } }
-        };
-        bridge.advertisement.on(ev, h); bridge.advertisement.showRewarded(); return;
-      }
-      if (this.name === 'crazygames') {
-        CrazyGames.SDK.ad.requestAd('rewarded', { adFinished: () => { resume(); ok(); }, adError: () => { resume(); toast('Publicité indisponible pour le moment', 'bad'); if (fail) fail(); } });
-        return;
-      }
-    } catch (e) { console.warn(e); }
-    resume(); ok();
+      let got = false;
+      const ev = bridge.EVENT_NAME.REWARDED_STATE_CHANGED;
+      const h = st => {
+        if (st === 'rewarded') got = true; // la récompense n'est donnée que dans l'état « rewarded »
+        if (st === 'closed' || st === 'failed') { bridge.advertisement.off(ev, h); resume(); if (got) ok(); else { toast('Publicité indisponible pour le moment', 'bad'); if (fail) fail(); } }
+      };
+      bridge.advertisement.on(ev, h); bridge.advertisement.showRewarded();
+    } catch (e) { console.warn(e); resume(); toast('Publicité indisponible pour le moment', 'bad'); if (fail) fail(); }
   },
-  lbType() { try { return this.name === 'playgama' && bridge.leaderboards ? bridge.leaderboards.type : 'not_available'; } catch (e) { return 'not_available'; } },
+  lbType() { try { return this.ok && bridge.leaderboards ? bridge.leaderboards.type : 'not_available'; } catch (e) { return 'not_available'; } },
   submitScore(sc) {
     const t = this.lbType();
     if (t === 'in_game' || t === 'native' || t === 'native_popup') { try { const pr = bridge.leaderboards.setScore(LB_ID, sc); if (pr && pr.catch) pr.catch(() => { }); } catch (e) { } }
   },
   async entries() { if (this.lbType() !== 'in_game') return null; try { return await bridge.leaderboards.getEntries(LB_ID); } catch (e) { return null; } },
-  interstitial() {
-    if (G.time - this.lastInter < 180) return;
-    this.lastInter = G.time;
-    try {
-      if (this.name === 'playgama') { bridge.advertisement.showInterstitial(); }
-      else if (this.name === 'crazygames') { G.adPause = true; setMute(true); CrazyGames.SDK.ad.requestAd('midgame', { adFinished: () => { G.adPause = false; setMute(false); }, adError: () => { G.adPause = false; setMute(false); } }); }
-    } catch (e) { }
-  },
+  // pub entre deux moments du jeu : Bridge décide lui-même de la fréquence
+  interstitial() { try { if (this.ok && bridge.advertisement.isInterstitialSupported) bridge.advertisement.showInterstitial(); } catch (e) { } },
 };
+// le jeu se tait quand la plateforme le demande, pendant une pub, ou quand il est en pause
+function applyMute() { setMute(!!(G.platMute || G.platPause || G.adPause || G.interOpen)); }
+const platformHold = () => !!(G.adPause || G.platPause || G.interOpen);
 
 /* ================= Audio ================= */
 let AC = null, master = null, musicGain = null;
@@ -570,7 +605,7 @@ function audio() {
   if (AC && AC.state === 'suspended') AC.resume();
   return AC;
 }
-function setMute(m) { if (master) master.gain.value = m ? 0 : 1; }
+function setMute(m) { G.muted = m; if (master) master.gain.value = m ? 0 : 1; }
 function tone(f, d, type = 'square', v = .06, delay = 0, slide = 0, out) {
   if (!AC || !S.sound) return;
   const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
@@ -607,7 +642,7 @@ const MEL = [0, 2, 4, 2, 4, 7, 4, 2, 0, -1, 0, 2, 4, -1, 2, -1, 4, 5, 7, 5, 4, 2
 const BASS = [0, 0, -3, -3, -7, -7, -5, -5];
 let musicNext = 0, musicStep = 0;
 function scheduleMusic() {
-  if (!AC || !S.music || !S.sound || G.adPause) return;
+  if (!AC || !S.music || !S.sound || platformHold()) return;
   const beat = 60 / 112 / 2;
   if (musicNext < AC.currentTime) musicNext = AC.currentTime + .05;
   while (musicNext < AC.currentTime + .25) {
@@ -3356,6 +3391,7 @@ function toast(txt, cls = '', dur = 2800) {
   return el;
 }
 function promptToast(txt, label, fn, cls = 'gold') {
+  if (!Platform.adsOK()) { toast(txt, cls); return; }
   const el = toast(txt, cls, 6500);
   const b = document.createElement('button'); b.className = 'btn small purple'; b.textContent = label;
   b.addEventListener('click', e => { e.stopPropagation(); b.disabled = true; el.remove(); fn(); });
@@ -3723,7 +3759,7 @@ function renderPanel() {
     }
   }
   const keepScroll = G.lastPanel === curPanel ? c.scrollTop : 0;
-  if (c._h !== h || G.lastPanel !== curPanel) { c._h = h; c.innerHTML = h; c.scrollTop = keepScroll; }
+  if (c._h !== h || G.lastPanel !== curPanel) { c._h = h; c.innerHTML = h; c.scrollTop = keepScroll; if (!Platform.adsOK()) c.querySelectorAll('.btn.purple').forEach(b => { if (b.textContent.includes('▶')) b.remove(); }); }
   G.lastPanel = curPanel; G.panelDirty = false;
   if (G.focusSec) { const el = document.getElementById(G.focusSec); if (el) el.scrollIntoView({ block: 'start' }); G.focusSec = null; }
   if (G.focusWork && curPanel === 'works') { const el = document.getElementById('w-' + G.focusWork); if (el) el.scrollIntoView({ block: 'start' }); G.focusWork = null; }
@@ -3857,7 +3893,7 @@ $('#panel-content').addEventListener('click', e => {
   if (act === 'wear') { S.costume = id; sfx('click'); }
   if (act === 'sound') { S.sound = !S.sound; }
   if (act === 'music') { S.music = !S.music; }
-  if (act === 'reset') { if (b.dataset.confirm) { try { localStorage.removeItem(SAVE_KEY); } catch (er) { } location.reload(); return; } b.dataset.confirm = '1'; b.textContent = '⚠️ Cliquer encore pour confirmer'; return; }
+  if (act === 'reset') { if (b.dataset.confirm) { Platform.pending = null; clearTimeout(Platform.timer); G.wiping = true; Platform.wipe().then(() => location.reload()); return; } b.dataset.confirm = '1'; b.textContent = '⚠️ Cliquer encore pour confirmer'; return; }
   updateBadges(); updateHUD(); renderPanel(); save();
 });
 function upgradeDen() {
@@ -3876,7 +3912,7 @@ function upgradeDen() {
 
 /* ================= Popups (quotidien / hors ligne) ================= */
 const popQueue = [];
-function popup(html, buttons) { popQueue.push({ html, buttons }); if ($('#popup').classList.contains('hidden')) nextPopup(); }
+function popup(html, buttons) { if (buttons && !Platform.adsOK()) buttons = buttons.filter(b => !/▶/.test(b.label)); popQueue.push({ html, buttons }); if ($('#popup').classList.contains('hidden')) nextPopup(); }
 function nextPopup() {
   const p = popQueue.shift(), el = $('#popup');
   if (!p) { el.classList.add('hidden'); G.paused = !$('#modal').classList.contains('hidden'); return; }
@@ -3930,13 +3966,13 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   G.t += dt;
-  if (G.state === 'play' && !G.adPause) {
+  if (G.state === 'play' && !platformHold()) {
     tickEconomy(dt); updateGifts(dt);
     G.panelT -= dt;
     if (G.panelT <= 0) { G.panelT = .5; if (!$('#modal').classList.contains('hidden')) refreshPanelLive(); }
     G.lbT -= dt; if (G.lbT <= 0) { G.lbT = 60; const sc = renown(); if (sc !== S.lbSent) { S.lbSent = sc; Platform.submitScore(sc); } }
   }
-  if (G.state === 'play' && !G.paused && !G.adPause) {
+  if (G.state === 'play' && !G.paused && !platformHold()) {
     update(dt);
     G.cam.x += (P.x - G.cam.x) * Math.min(1, dt * 6); G.cam.y += (P.y - 20 - G.cam.y) * Math.min(1, dt * 6);
   } else if (G.state === 'title') {
@@ -3967,19 +4003,31 @@ function startGame() {
   Platform.start(); save();
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { save(); if (G.state === 'play') Platform.stop(); if (AC) AC.suspend(); }
+  if (document.hidden) { save(true); if (G.state === 'play') Platform.stop(); if (AC) AC.suspend(); }
   else { if (G.state === 'play') Platform.start(); if (AC) AC.resume(); }
 });
-addEventListener('pagehide', save);
+addEventListener('pagehide', () => save(true));
 
 async function init() {
-  resize(); load(); genWorld(); spawnNPCs(); syncBonusDogs(false);
+  // 1. le SDK d'abord, avant de charger quoi que ce soit du jeu
+  await Platform.init();
+  Platform.progress(10);
+  // 2. la progression du joueur
+  RAW_SAVE = await Platform.loadSave();
+  Platform.progress(35);
+  resize(); load(); RAW_SAVE = null;
+  Platform.progress(55);
+  genWorld(); spawnNPCs(); syncBonusDogs(false);
+  Platform.progress(85);
   if (!playerBlocked(S.px, S.py, P.r) && unlocked(zoneAt(S.px, S.py))) { P.x = S.px; P.y = S.py; }
   for (let i = 0; i < 6; i++) maintainItems();
   G.cam.x = 520; G.cam.y = 1380;
-  requestAnimationFrame(frame);
-  await Platform.init(); Platform.ready();
+  if (!Platform.adsOK()) document.body.classList.add('no-ads');
   $('#btn-play').addEventListener('click', startGame);
+  requestAnimationFrame(frame);
+  Platform.progress(100);
+  // 3. première image jouable à l'écran : on prévient la plateforme
+  requestAnimationFrame(() => requestAnimationFrame(() => Platform.ready()));
 }
 init();
 })();
