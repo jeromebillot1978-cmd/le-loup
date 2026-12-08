@@ -1167,7 +1167,10 @@ function fieldList(all) {
 }
 const fieldCrops = f => f.id === 'home' ? CROPS.filter(cropAvail) : CROPS.filter(c => c.zi === f.zi);
 function setSel(f, cid) { if (f.id === 'home') S.homeSel = cid; else S.fields[f.id].sel = cid; }
-function plant(f, i, cid) { const p = f.plots[i]; p.c = cid || f.sel || 'wheat'; p.s = 0; p.w = false; p.p = 0; }
+function plant(f, i, cid) { const p = f.plots[i]; p.c = cid || f.sel || 'wheat'; p.s = 0; p.w = false; p.p = 0; p.age = 0; }
+// une récolte mûre qui n'est pas ramassée finit par faner : 6 fois le temps d'un stade (30 min mini, 4 h maxi)
+const rotTime = c => Math.min(4 * 3600, Math.max(1800, growTime(c) * 6));
+const WILT = .7; // à 70 % du délai, la culture commence à faner (avertissement)
 function waterPlot(p, free) {
   if (p.s < 0 || p.s >= 3 || p.w) return false;
   if (!free) { if (S.water <= 0) return false; S.water--; }
@@ -1233,6 +1236,7 @@ function helperAct(h) {
   if (h.id === 'hedgehog') {
     const FL = fieldList();
     for (const f of FL) for (let i = 0; i < f.own; i++) if (f.plots[i].s === 3) { harvest(f, i, true); return; }
+    for (const f of FL) for (let i = 0; i < f.own; i++) if (f.plots[i].s === 4) { f.plots[i].s = -1; f.plots[i].age = 0; return; }
     for (const f of FL) for (let i = 0; i < f.own; i++) if (f.plots[i].s === -1) { plant(f, i); return; }
   }
   if (h.id === 'squirrel' && S.works.moulin && invQ('wheat') >= 6) enqueue('farine', true);
@@ -1243,7 +1247,11 @@ function helperAct(h) {
   }
 }
 function tickEconomy(dt) {
-  for (const f of fieldList()) for (let i = 0; i < f.own; i++) { const p = f.plots[i]; if (p.s >= 0 && p.s < 3 && p.w) { p.p += dt; if (p.p >= growTime(cropOf(p))) { p.s++; p.w = false; p.p = 0; } } }
+  for (const f of fieldList()) for (let i = 0; i < f.own; i++) {
+    const p = f.plots[i];
+    if (p.s === 3) { const rt = rotTime(cropOf(p)), a0 = p.age || 0; p.age = a0 + dt; if (a0 < rt * WILT && p.age >= rt * WILT) G.wiltN = (G.wiltN || 0) + 1; if (p.age >= rt) { p.s = 4; p.w = false; p.rare = false; G.witherN = (G.witherN || 0) + 1; } }
+  }
+  for (const f of fieldList()) for (let i = 0; i < f.own; i++) { const p = f.plots[i]; if (p.s >= 0 && p.s < 3 && p.w) { p.p += dt; if (p.p >= growTime(cropOf(p))) { p.s++; p.w = false; p.p = 0; if (p.s === 3) p.age = 0; } } }
   for (const h of HELPERS) {
     const n = S.helpers[h.id] || 0; if (!n) continue;
     const iv = h.int / n; S.hacc[h.id] = (S.hacc[h.id] || 0) + dt;
@@ -1282,6 +1290,7 @@ function farmUpdate(dt) {
         const p = f.plots[i];
         if (p.s === -1) { plant(f, i); sfx('pick'); floatText(r.x + r.w / 2, r.y, `${cropOf(p).e} Planté !${p.rare ? ' 🔆 x3' : ''}`, p.rare ? '#ffd34a' : '#8fe36a'); G.farmCD = .2; if (S.ftut === 0) S.ftut = 1; }
         else if (p.s === 3) { harvest(f, i); G.farmCD = .2; }
+        else if (p.s === 4) { p.s = -1; p.age = 0; p.w = false; sfx('pick'); floatText(r.x + r.w / 2, r.y, '🥀 Culture fanée arrachée', '#c9a27a'); for (let k = 0; k < 8; k++) G.parts.push({ x: r.x + R() * r.w, y: r.y + R() * r.h, vx: (R() - .5) * 60, vy: -40 - R() * 40, g: 200, t: 0, life: .7, c: '#8a6a3a', s: 3 }); G.farmCD = .35; }
         else if (!p.w) {
           if (waterPlot(p)) { tone(900, .12, 'sine', .06); floatText(r.x + r.w / 2, r.y, '💧', '#6bd4ff'); G.farmCD = .2; if (S.ftut === 1) S.ftut = 2; for (let k = 0; k < 6; k++) G.parts.push({ x: r.x + R() * r.w, y: r.y + R() * 20, vx: 0, vy: 60, t: 0, life: .4, c: '#6bd4ff', s: 3 }); }
           else if (G.time - (G.lastWaterHint || -9) > 3) {
@@ -1468,7 +1477,7 @@ function speedCrops(sec) {
     const p = f.plots[i]; if (p.s < 0 || p.s >= 3) continue;
     let rem = sec; n++;
     while (rem > 0 && p.s < 3) { const need = growTime(cropOf(p)) - p.p; if (rem >= need) { rem -= need; p.s++; p.p = 0; } else { p.p += rem; rem = 0; } }
-    p.w = p.s < 3;
+    p.w = p.s < 3; if (p.s === 3) p.age = 0;
   }
   return n;
 }
@@ -1477,8 +1486,12 @@ function updateGifts(dt) {
   G.sessT += dt;
   while (G.sessT >= giftTime(G.giftIdx)) { G.gifts.push(giftTier(G.giftIdx)); G.giftIdx++; sfx('deal'); }
   const b = $('#gift-btn');
-  if (G.gifts.length) { b.innerHTML = `<i>🎁</i><span><b>${GIFTS[G.gifts[0]].n}</b><small>${G.gifts.length > 1 ? G.gifts.length + ' cadeaux à ouvrir' : 'Prêt à ouvrir'}</small></span>`; b.classList.add('ready'); }
-  else { const r = Math.max(0, giftTime(G.giftIdx) - G.sessT); b.innerHTML = `<i>🎁</i><span><b>${GIFTS[giftTier(G.giftIdx)].n}</b><small>dans ${Math.floor(r / 60)}:${String(Math.floor(r % 60)).padStart(2, '0')}</small></span>`; b.classList.remove('ready'); }
+  // on ne réécrit le bouton que si son texte change : sinon un clic en cours est perdu
+  let h;
+  if (G.gifts.length) h = `<i>🎁</i><span><b>${GIFTS[G.gifts[0]].n}</b><small>${G.gifts.length > 1 ? G.gifts.length + ' cadeaux à ouvrir' : 'Prêt à ouvrir'}</small></span>`;
+  else { const r = Math.max(0, giftTime(G.giftIdx) - G.sessT); h = `<i>🎁</i><span><b>${GIFTS[giftTier(G.giftIdx)].n}</b><small>dans ${Math.floor(r / 60)}:${String(Math.floor(r % 60)).padStart(2, '0')}</small></span>`; }
+  if (b._h !== h) { b._h = h; b.innerHTML = h; }
+  b.classList.toggle('ready', G.gifts.length > 0);
 }
 function giftRewards(tier, boost) {
   const t = boost ? Math.min(7, tier + 1) : tier, m = boost ? adMult() : 1;
@@ -1621,6 +1634,10 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('keydown', e => { if (G.state === 'play' && (e.code === 'Enter' || e.code === 'KeyC') && !$('#ctx-btn').classList.contains('hidden') && $('#modal').classList.contains('hidden')) ctxAction(); });
 $('#ctx-btn').addEventListener('click', ctxAction);
 $('#gift-btn').addEventListener('click', () => { audio(); showGift(); });
+// pendant un appui, on évite de redessiner les panneaux (sinon le clic peut être perdu)
+addEventListener('pointerdown', () => { G.ptrDown = true; }, true);
+addEventListener('pointerup', () => { G.ptrDown = false; }, true);
+addEventListener('pointercancel', () => { G.ptrDown = false; }, true);
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 const joyEl = $('#joy'), joyBase = $('#joy-base'), joyKnob = $('#joy-knob');
 joyEl.addEventListener('pointerdown', e => {
@@ -1925,6 +1942,10 @@ function drawCombo() {
   ctx.restore();
 }
 function updateEvents(dt) {
+  if (!G.offline && G.time - (G.rotToastT || -9) > 2) {
+    if (G.witherN) { toast(`🥀 ${G.witherN} culture${G.witherN > 1 ? 's ont' : ' a'} fané faute d'être récoltée${G.witherN > 1 ? 's' : ''}. Passe dessus pour ${G.witherN > 1 ? 'les' : "l'"}arracher, puis replante.`, 'bad', 4500); G.witherN = 0; G.wiltN = 0; G.rotToastT = G.time; }
+    else if (G.wiltN) { toast(`⚠️ ${G.wiltN} récolte${G.wiltN > 1 ? 's commencent' : ' commence'} à faner : ramasse-${G.wiltN > 1 ? 'les' : 'la'} vite !`, 'gold', 4000); G.wiltN = 0; G.rotToastT = G.time; }
+  }
   if (G.chest) {
     G.chest.t -= dt;
     if (dist(G.chest.x, G.chest.y, P.x, P.y) < 38) { const t = G.chest.type; G.chest = null; openChest(t); }
@@ -2261,6 +2282,12 @@ function drawWheat(cx, cy, s, t, mcol = '#e8b33a') {
   }
   ctx.lineCap = 'butt';
 }
+function drawDeadPlant(cx, cy, k) {
+  ctx.strokeStyle = '#7a5a34'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx, cy + 6); ctx.quadraticCurveTo(cx + 2, cy - 4, cx + 7 + (k % 2) * 2, cy - 2); ctx.moveTo(cx - 3, cy + 6); ctx.quadraticCurveTo(cx - 5, cy - 2, cx - 9, cy + 1); ctx.stroke();
+  ctx.fillStyle = '#8f6b3e'; ctx.beginPath(); ctx.ellipse(cx + 8, cy - 1, 3, 1.6, .6, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(cx - 9, cy + 2, 3, 1.6, -.5, 0, TAU); ctx.fill();
+  ctx.lineCap = 'butt';
+}
 function drawPlant(cx, cy, s, t, c) {
   if (c.g === 'grain') return drawWheat(cx, cy, s, t, c.col);
   if (s === 0) return drawWheat(cx, cy, 0, t);
@@ -2378,9 +2405,19 @@ function drawFields(vx0, vy0, vx1, vy1) {
       if (p.rare) { ctx.strokeStyle = `rgba(255,210,60,${.6 + Math.sin(G.t * 4) * .3})`; ctx.lineWidth = 4; ctx.stroke(); }
       ctx.strokeStyle = p.w ? 'rgba(40,20,10,.45)' : 'rgba(90,50,20,.35)'; ctx.lineWidth = 3;
       for (let k = 1; k < 3; k++) { ctx.beginPath(); ctx.moveTo(r.x + 6, r.y + k * r.h / 3); ctx.lineTo(r.x + r.w - 6, r.y + k * r.h / 3); ctx.stroke(); }
-      if (p.s >= 0) for (let row = 0; row < 2; row++) for (let col = 0; col < 3; col++) drawPlant(r.x + 14 + col * 22, r.y + 22 + row * 24, p.s, G.t, c);
+      const rot = p.s === 3 ? (p.age || 0) / rotTime(c) : 0;
+      if (p.s === 4) for (let row = 0; row < 2; row++) for (let col = 0; col < 3; col++) drawDeadPlant(r.x + 14 + col * 22, r.y + 22 + row * 24, col + row);
+      else if (p.s >= 0) for (let row = 0; row < 2; row++) for (let col = 0; col < 3; col++) drawPlant(r.x + 14 + col * 22, r.y + 22 + row * 24, p.s, G.t, c);
+      if (rot > WILT) { ctx.fillStyle = `rgba(120,80,30,${(rot - WILT) / (1 - WILT) * .5})`; ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 8); ctx.fill(); }
       const by = r.y - 10 + Math.sin(G.t * 5 + i) * 3;
       if (p.s === -1) { ctx.globalAlpha = .6; drawEmo(sel.e, 16, r.x + r.w / 2, r.y + r.h / 2); ctx.globalAlpha = 1; }
+      else if (p.s === 4) { drawEmo('🥀', 15, r.x + r.w / 2, by); }
+      else if (p.s === 3 && rot > WILT) {
+        const left = rotTime(c) - (p.age || 0), urg = .55 + Math.sin(G.t * 8) * .45;
+        ctx.fillStyle = `rgba(214,72,48,${.7 + urg * .3})`; ctx.beginPath(); ctx.arc(r.x + r.w / 2, by, 11, 0, TAU); ctx.fill(); drawEmo('⚠️', 12, r.x + r.w / 2, by);
+        ctx.font = '800 10px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 3;
+        const tt = left > 60 ? Math.ceil(left / 60) + ' min' : Math.ceil(left) + ' s'; ctx.strokeText(tt, r.x + r.w / 2, r.y + r.h - 8); ctx.fillText(tt, r.x + r.w / 2, r.y + r.h - 8);
+      }
       else if (p.s === 3) { drawEmo('✨', 14, r.x + r.w - 10, by); }
       else if (!p.w) { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#2b7fc0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(r.x + r.w / 2, by, 11, 0, TAU); ctx.fill(); ctx.stroke(); drawEmo('💧', 13, r.x + r.w / 2, by); }
       else { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(r.x + 8, r.y + r.h - 9, r.w - 16, 5); ctx.fillStyle = '#6bd4ff'; ctx.fillRect(r.x + 8, r.y + r.h - 9, (r.w - 16) * Math.min(1, p.p / growTime(c)), 5); }
@@ -3380,10 +3417,11 @@ function renderPanel() {
   if (curPanel === 'farm') {
     const FLa = fieldList(true);
     const allP = fieldList().flatMap(f => f.plots.slice(0, f.own));
-    const thirsty = allP.filter(p => p.s >= 0 && p.s < 3 && !p.w).length, ready = allP.filter(p => p.s === 3).length;
+    const thirsty = allP.filter(p => p.s >= 0 && p.s < 3 && !p.w).length, ready = allP.filter(p => p.s === 3).length, dead = allP.filter(p => p.s === 4).length, wilt = allP.filter(p => p.s === 3 && (p.age || 0) > rotTime(cropOf(p)) * WILT).length;
     h += `<div class="box den-head"><div class="den-ico">🌾</div><div style="flex:1"><h2>Ferme & champs</h2>
-      <p class="sub">💧 ${S.water}/${canCap()} · ${thirsty} parcelle${thirsty > 1 ? 's' : ''} assoiffée${thirsty > 1 ? 's' : ''} · ${ready} prête${ready > 1 ? 's' : ''} à récolter · ${Object.keys(S.cropH).length}/${CROPS.length} cultures découvertes</p>
-      <p class="sub">Marche sur une parcelle : elle est plantée, arrosée ou récoltée. Choisis la semence de chaque champ ci-dessous. Culture locale dans un champ régional = <b>+1 par récolte</b>.</p></div></div>
+      <p class="sub">💧 ${S.water}/${canCap()} · ${thirsty} parcelle${thirsty > 1 ? 's' : ''} assoiffée${thirsty > 1 ? 's' : ''} · ${ready} prête${ready > 1 ? 's' : ''} à récolter${wilt ? ` · <b style="color:#c0502e">⚠️ ${wilt} en train de faner</b>` : ''}${dead ? ` · <b style="color:#8a6a3a">🥀 ${dead} fanée${dead > 1 ? 's' : ''} à arracher</b>` : ''} · ${Object.keys(S.cropH).length}/${CROPS.length} cultures découvertes</p>
+      <p class="sub">Marche sur une parcelle : elle est plantée, arrosée ou récoltée. Choisis la semence de chaque champ ci-dessous. Culture locale dans un champ régional = <b>+1 par récolte</b>.</p>
+      <p class="sub">⏳ Une récolte mûre ne t'attend pas indéfiniment : si tu ne la ramasses pas, elle fane (au bout de 30 min à 4 h selon la culture, ⚠️ quand elle commence à faner). Une culture fanée ne rapporte rien et doit être arrachée avant de replanter. Le hérisson de la ferme récolte et arrache les cultures fanées pour toi.</p></div></div>
       <div class="row" style="margin-top:10px"><button class="btn purple small" data-act="rain" ${thirsty && G.time - (G.lastRainAd || -999) > 300 ? '' : 'disabled'}>🌧️ Pluie magique sur tous les champs ▶ pub</button>
       <button class="btn purple small" data-act="grow10" ${allP.some(p => p.s >= 0 && p.s < 3) && G.time - (G.lastGrowAd || -999) > 180 ? '' : 'disabled'}>⏩ Avancer toutes les cultures de 10 min ▶ pub</button>
       <button class="btn purple small" data-act="seedad" ${G.time - (G.lastSeedAd || -999) > 300 ? '' : 'disabled'}>🔆 Graine rare gratuite ▶ pub</button>
@@ -3566,7 +3604,8 @@ function renderPanel() {
     }
   }
   const keepScroll = G.lastPanel === curPanel ? c.scrollTop : 0;
-  c.innerHTML = h; c.scrollTop = keepScroll; G.lastPanel = curPanel; G.panelDirty = false;
+  if (c._h !== h || G.lastPanel !== curPanel) { c._h = h; c.innerHTML = h; c.scrollTop = keepScroll; }
+  G.lastPanel = curPanel; G.panelDirty = false;
   if (G.focusSec) { const el = document.getElementById(G.focusSec); if (el) el.scrollIntoView({ block: 'start' }); G.focusSec = null; }
   if (G.focusWork && curPanel === 'works') { const el = document.getElementById('w-' + G.focusWork); if (el) el.scrollIntoView({ block: 'start' }); G.focusWork = null; }
 }
@@ -3638,7 +3677,7 @@ async function loadLeaderboard() {
   el.innerHTML = e.slice(0, 50).map(x => `<div class="ach"><b style="width:34px">#${x.rank}</b><div class="at"><b>${String(x.name || 'Joueur').replace(/[<>&]/g, '')}</b></div><b>${fmt(x.score)}</b></div>`).join('');
 }
 function refreshPanelLive() {
-  if (['works', 'farm', 'pantry', 'book', 'den'].includes(curPanel) && G.panelDirty && performance.now() - (G.lastRender || 0) > 1500) { G.lastRender = performance.now(); renderPanel(); return; }
+  if (['works', 'farm', 'pantry', 'book', 'den'].includes(curPanel) && G.panelDirty && !G.ptrDown && performance.now() - (G.lastRender || 0) > 1500) { G.lastRender = performance.now(); renderPanel(); return; }
   document.querySelectorAll('[data-jobbar]').forEach(el => { const [bid, ji] = el.dataset.jobbar.split('-'); const w = S.works[bid]; const j = w && w.jobs[+ji]; if (j) el.style.width = Math.min(100, j.p / RMAP[j.r].t * 100) + '%'; });
 }
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { curPanel = b.dataset.tab; sfx('click'); renderPanel(); } });
