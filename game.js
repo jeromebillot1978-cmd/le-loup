@@ -465,8 +465,8 @@ const DEFAULT = () => ({
   upg: { speed: 0, bag: 0, magnet: 0, stealth: 0, stamina: 0, haggle: 0 },
   bag: [], disc: {}, powers: { dash: true, lure: false, flair: false, shadow: false },
   costumes: { none: true }, costume: 'none', ach: {}, zoneSets: {},
-  stats: { pick: 0, pickRare: 0, legend: 0, deal: 0, escape: 0, caught: 0, wood: 0, stone: 0, dash: 0, lure: 0, coinsEarned: 0, quests: 0, deposits: 0, depositValue: 0, regionHarvest: 0, legendCraft: 0, harvest: 0, water: 0, craft: 0, secret: 0, restoSold: 0, chest: 0, legres: 0, experiment: 0 },
-  daily: { last: 0, streak: 0, claimed: 0 }, quests: { day: 0, list: [], bonus: false },
+  stats: { pick: 0, pickRare: 0, legend: 0, deal: 0, escape: 0, caught: 0, wood: 0, stone: 0, dash: 0, lure: 0, coinsEarned: 0, quests: 0, deposits: 0, depositValue: 0, regionHarvest: 0, legendCraft: 0, orders: 0, harvest: 0, water: 0, craft: 0, secret: 0, restoSold: 0, chest: 0, legres: 0, experiment: 0 },
+  daily: { last: 0, streak: 0, claimed: 0 }, quests: { day: 0, list: [], bonus: false }, ord: { streak: 0, best: 0, done: 0 }, comboBest: 0,
   tut: 0, lastSeen: Date.now(), sound: true, music: true, px: 300, py: 1500, playTime: 0,
   inv: {}, keep: {}, water: 6, plotsOwned: 4, plots: [], works: {}, recipesKnown: {}, book: {}, tried: [], seen: {},
   helpers: {}, hacc: {}, fupg: { can: 0, grow: 0, yield: 0 }, skin: 'grey', skins: { grey: true }, bookRew: {},
@@ -481,7 +481,7 @@ function load() {
     if (raw) {
       const d = JSON.parse(raw), def = DEFAULT();
       S = Object.assign(def, d);
-      for (const k of ['upg', 'powers', 'stats', 'daily', 'quests', 'fupg', 'week', 'merchant', 'adCD', 'orchards']) S[k] = Object.assign(def[k], d[k] || {});
+      for (const k of ['upg', 'powers', 'stats', 'daily', 'quests', 'fupg', 'week', 'merchant', 'adCD', 'orchards', 'ord']) S[k] = Object.assign(def[k], d[k] || {});
     }
   } catch (e) { S = DEFAULT(); }
   while (S.plots.length < PLOT_N) S.plots.push({ s: -1, w: false, p: 0 });
@@ -1003,37 +1003,39 @@ function pickup(it) {
     floatText(it.x, it.y, `+${it.a} ${RES[it.k].e}`, '#fff'); sfx('pick'); return true;
   }
   if (ING[it.k]) {
-    const d = ING[it.k]; S.bag.push({ k: it.k });
+    const d = ING[it.k], cm = comboPick(it); S.bag.push({ k: it.k, m: cm }); orderPick(it);
     if (!S.seen[it.k]) { S.seen[it.k] = 1; toast(`🧺 Nouvel ingrédient : ${d.e} ${d.n}`, 'r' + d.r); }
     if (d.leg) { track('legres'); S.bones += 1; toast(`🌟 RESSOURCE LÉGENDAIRE ! ${d.e} ${d.n} (+1 🦴)`, 'legend'); sfx('legend'); G.shake = 10; confetti(it.x, it.y, 50); }
     else if (d.r >= 1) { sfx('rare'); sparkle(it.x, it.y, RARITY[d.r].c, 14); } else sfx('pick');
-    floatText(it.x, it.y, d.e + ' ' + d.n, RARITY[d.r].c);
+    floatText(it.x, it.y, d.e + ' ' + d.n + (cm > 1 ? ` ×${+cm.toFixed(1)}` : ''), RARITY[d.r].c);
     return true;
   }
-  const d = ITEMS[it.k]; S.bag.push({ k: it.k });
+  const d = ITEMS[it.k], cm = comboPick(it); S.bag.push({ k: it.k, m: cm }); orderPick(it);
   const isNew = !S.disc[it.k]; S.disc[it.k] = (S.disc[it.k] || 0) + 1;
   track('pick');
   if (d.r >= 1) track('pickRare');
   if (d.r === 3) { track('legend'); S.bones += 1; toast(`✨ LÉGENDAIRE ! ${d.e} ${d.n} (+1 🦴)`, 'legend'); sfx('legend'); G.shake = 10; confetti(it.x, it.y, 50); }
   else if (d.r >= 1) { sfx('rare'); sparkle(it.x, it.y, RARITY[d.r].c, 14); } else sfx('pick');
   if (isNew) { toast(`📖 Nouveau : ${d.e} ${d.n} — ${RARITY[d.r].n}`, 'r' + d.r); checkZoneSets(); checkAch(); }
-  floatText(it.x, it.y, d.e + ' ' + d.n, RARITY[d.r].c);
+  floatText(it.x, it.y, d.e + ' ' + d.n + (cm > 1 ? ` ×${+cm.toFixed(1)}` : ''), RARITY[d.r].c);
   if (S.tut === 1) S.tut = 2;
   return true;
 }
 function deposit(at = DEPOSIT) {
   if (!S.bag.length) return;
-  let coins = 0, wood = 0, stone = 0, xp = 0, n = 0, ning = 0;
+  let coins = 0, wood = 0, stone = 0, xp = 0, n = 0, ning = 0, cbonus = 0;
   for (const it of S.bag) {
+    const m = it.m || 1;
     if (it.k === 'wood') wood += it.a; else if (it.k === 'stone') stone += it.a;
-    else if (ING[it.k] || (S.works.moulin && FOOD_ING.includes(it.k))) { addInv(it.k, 1); ning++; xp += 2; }
-    else { const d = ITEMS[it.k]; let v = d.v; if (EV.cheese && it.k === 'cheese') v *= 1.2; coins += v; xp += Math.ceil(v / 2); n++; }
+    else if (ING[it.k] || (S.works.moulin && FOOD_ING.includes(it.k))) { addInv(it.k, 1); ning++; xp += 2; if (m > 1) { const b = Math.max(3, info(it.k).v) * (m - 1); cbonus += b; coins += b; } }
+    else { const d = ITEMS[it.k]; let v = d.v; if (EV.cheese && it.k === 'cheese') v *= 1.2; coins += v * m; if (m > 1) cbonus += v * (m - 1); xp += Math.ceil(v / 2); n++; }
   }
+  cbonus = Math.round(cbonus * valMul());
   coins = Math.round(coins * valMul());
   S.bag = []; S.wood += wood; S.stone += stone;
   addCoins(coins); addXP(Math.round(xp * (EV.xp || 1)));
   track('deposits'); if (coins) track('depositValue', coins);
-  const parts = []; if (coins) parts.push(`+${fmt(coins)} 🪙`); if (wood) parts.push(`+${wood} 🪵`); if (stone) parts.push(`+${stone} 🪨`); if (ning) parts.push(`+${ning} 🧺`);
+  const parts = []; if (coins) parts.push(`+${fmt(coins)} 🪙${cbonus > 0 ? ` (dont combo +${fmt(cbonus)})` : ''}`); if (wood) parts.push(`+${wood} 🪵`); if (stone) parts.push(`+${stone} 🪨`); if (ning) parts.push(`+${ning} 🧺`);
   floatText(at.x, at.y - 60, parts.join('  '), '#ffd34a', 1.4);
   sfx('deposit'); confetti(at.x, at.y - 20, 24, ['#ffd34a', '#ffb21e', '#fff']);
   if (S.tut === 2) S.tut = 3;
@@ -1645,7 +1647,7 @@ if ('ontouchstart' in window || matchMedia('(pointer:coarse)').matches) document
 /* ================= Mise à jour ================= */
 function update(dt) {
   G.time += dt; S.playTime += dt;
-  updatePlayer(dt); farmUpdate(dt); updateGuards(dt); updateRivals(dt); updateItems(dt); updateDeal(dt); updateEvents(dt);
+  updatePlayer(dt); farmUpdate(dt); updateGuards(dt); updateRivals(dt); updateItems(dt); updateDeal(dt); updateEvents(dt); updateOrder(dt); updateCombo(dt);
   // revenu passif du garde-manger
   G.incomeAcc += denIncome() / 60 * dt;
   if (G.incomeAcc >= 1) { const a = Math.floor(G.incomeAcc); G.incomeAcc -= a; addCoins(a); }
@@ -1796,6 +1798,132 @@ function updateDeal(dt) {
   if (d.t <= 0) { toast('⌛ La promo est terminée…', 'bad'); endDeal(); }
 }
 const RAIN_LEN = 20;
+// ===== Commandes express : un client attend près d'un point de dépôt, avec un chrono =====
+const CLIENTS = [['🦊', 'Mme Renarde'], ['🐻', 'Papi Ours'], ['🦝', 'Raton Malin'], ['🐰', 'Lili Lapin'], ['🦔', 'Hérisson Gourmet'], ['🐷', 'Dame Cochonne'], ['🐮', 'Mamie Meuh'], ['🐔', 'Cocotte'], ['🦉', 'Hibou Savant'], ['🐸', 'Grenouille Chef']];
+const ORD_MUL = [1, 1.5, 2, 2.5, 3];
+const ordMul = () => ORD_MUL[Math.min(ORD_MUL.length - 1, S.ord.streak)];
+function orderNeed(o) { return o.type === 'steal' || o.type === 'zone' ? Math.min(o.got, o.n) : Math.min(invQ(o.k), o.n); }
+function orderText(o) {
+  if (o.type === 'steal') return `Vole ${o.n} objets`;
+  if (o.type === 'zone') return `Vole ${o.n} objets : ${ZONES[o.zi].ico} ${ZONES[o.zi].n}`;
+  const d = info(o.k); return `Apporte ${o.n} ${d.e} ${d.n}`;
+}
+function newOrder() {
+  const dps = depots().filter(d => unlocked(zoneAt(d.x, d.y)));
+  // un dépôt ni trop près (sinon c'est trop facile) ni trop loin
+  const dd = d => dist(P.x, P.y, d.x, d.y), mid = dps.filter(d => dd(d) > 420 && dd(d) < 1700);
+  const dp = mid.length ? pick(mid) : dps.reduce((a, b) => dd(a) > dd(b) ? a : b);
+  // le client se place à côté du point de dépôt, sur un endroit libre
+  let x = dp.x + 80, y = dp.y + 30;
+  for (let k = 0; k < 12 && blocked(x, y, 16); k++) { const a = k * .55; x = dp.x + Math.cos(a) * 90; y = dp.y + Math.sin(a) * 70; }
+  if (dist(P.x, P.y, x, y) < 380) { const a = Math.atan2(y - P.y, x - P.x) || 0; for (let r = 420; r < 900; r += 60) { const nx = P.x + Math.cos(a) * r, ny = P.y + Math.sin(a) * r; if (unlocked(zoneAt(nx, ny)) && !blocked(nx, ny, 16)) { x = nx; y = ny; break; } } }
+  const c = pick(CLIENTS), o = { e: c[0], name: c[1], x, y, got: 0, zi: 0 };
+  const inv = Object.keys(S.inv).filter(k => S.inv[k] > 0);
+  const prod = inv.filter(k => ING[k] && !ING[k].leg && ING[k].r <= 1 && S.inv[k] >= 2);
+  const dish = inv.filter(k => RMAP[k] && S.inv[k] >= 1);
+  const zones = ZONES.map((z, i) => i).filter(i => unlocked(i) && i !== zoneAt(x, y));
+  const r = R();
+  if (dish.length && r < .2) { o.type = 'dish'; o.k = pick(dish); o.n = Math.min(S.inv[o.k], 1 + Math.floor(R() * 3)); }
+  else if (prod.length && r < .42) { o.type = 'prod'; o.k = pick(prod); o.n = Math.min(S.inv[o.k], 2 + Math.floor(R() * 5)); }
+  else if (zones.length && r < .6) { o.type = 'zone'; o.zi = zoneAt(P.x, P.y) !== zoneAt(x, y) && unlocked(zoneAt(P.x, P.y)) ? zoneAt(P.x, P.y) : pick(zones); o.n = 3 + Math.floor(R() * 3); }
+  else { o.type = 'steal'; o.n = Math.min(bagCap() - 1, 4 + Math.floor(R() * 3) + Math.min(4, Math.floor(S.den / 3))); }
+  const travel = dist(P.x, P.y, x, y) / 140;
+  o.max = o.t = Math.round(o.type === 'steal' ? 45 + o.n * 7 + travel : o.type === 'zone' ? 60 + o.n * 8 + travel * 2 : 35 + travel * 1.6);
+  const base = 30 + 32 * S.den, typeB = { steal: 1, zone: 1.4, prod: .8, dish: 1.4 }[o.type];
+  o.coins = Math.round(base * typeB + (o.k ? info(o.k).v * o.n * 1.5 : 0));
+  o.bones = 1 + Math.floor(S.den / 5) + (o.type === 'dish' ? 1 : 0);
+  G.order = o; G.orderIn = 0;
+  sfx('deal'); toast(`${o.e} Commande express de ${o.name} : ${orderText(o)} en ${o.t} s !`, 'gold', 3800);
+}
+function orderPick(it) {
+  const o = G.order; if (!o || (o.type !== 'steal' && o.type !== 'zone')) return;
+  if (o.type === 'zone' && it.zone !== o.zi) return;
+  if (o.got < o.n) { o.got++; if (o.got === o.n) { toast(`${o.e} Commande prête : va voir ${o.name} !`, 'gold'); tone(880, .12, 'triangle', .06); tone(1320, .18, 'triangle', .05, .1); } }
+}
+function updateOrder(dt) {
+  if (S.tut < 3 || (S.stats.deposits || 0) < 2) return;
+  const o = G.order;
+  if (!o) { G.orderNext = (G.orderNext ?? 40) - dt; if (G.orderNext <= 0) newOrder(); return; }
+  o.t -= dt;
+  const near = dist(P.x, P.y, o.x, o.y) < 62;
+  if (near) {
+    if (orderNeed(o) >= o.n) {
+      const m = ordMul(), c = Math.round(o.coins * m);
+      if (o.type === 'prod' || o.type === 'dish') addInv(o.k, -o.n);
+      addCoins(c); S.bones += o.bones; addXP(10 + S.den * 4);
+      S.ord.streak++; S.ord.done++; S.ord.best = Math.max(S.ord.best, S.ord.streak); track('orders');
+      sfx('deposit'); sfx('jackpot'); confetti(o.x, o.y - 30, 50); G.shake = 6;
+      floatText(o.x, o.y - 70, `+${fmt(c)} 🪙  +${o.bones} 🦴`, '#ffe066', 1.6);
+      if (m > 1) floatText(o.x, o.y - 100, `Série ×${m} 🔥`, '#ff9f43', 1.3);
+      toast(`${o.e} Merci ! +${fmt(c)} 🪙 +${o.bones} 🦴 · série de ${S.ord.streak} (prochaine ×${ordMul()})`, 'gold');
+      G.order = null; G.orderNext = 45 + R() * 30; save(); return;
+    }
+    if (G.time - (G.orderHint || -9) > 2.5) { G.orderHint = G.time; floatText(o.x, o.y - 70, `Encore ${o.n - orderNeed(o)} !`, '#fff3c4'); }
+  }
+  if (o.t <= 0) {
+    const lost = S.ord.streak; S.ord.streak = 0;
+    floatText(o.x, o.y - 70, '😤 Trop tard !', '#ff8a7a', 1.2); sfx('lose');
+    toast(`${o.e} ${o.name} est parti${lost ? ` · série de ${lost} perdue` : ''}. Une autre commande arrive bientôt.`, 'bad');
+    G.order = null; G.orderNext = 30 + R() * 25;
+  }
+}
+function renderOrder() {
+  const el = $('#order'), o = G.order;
+  if (!o || G.state !== 'play') { el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  const done = orderNeed(o), ok = done >= o.n, urg = o.t < 15;
+  const html = `<div class="o-top"><i>${o.e}</i><div><b>${orderText(o)}</b><small>${ok ? `✅ Prête : livre-la à ${o.name}` : `${done}/${o.n} · ${o.name}`} · ${fmt(Math.round(o.coins * ordMul()))} 🪙${ordMul() > 1 ? ` <em>×${ordMul()}</em>` : ''}</small></div><span class="${urg ? 'urg' : ''}">${Math.ceil(o.t)} s</span></div><div class="o-bar"><i style="width:${Math.max(0, o.t / o.max * 100)}%"></i></div>`;
+  if (el._h !== html) { el._h = html; el.innerHTML = html; }
+  el.classList.toggle('ready', ok); el.classList.toggle('urgent', urg);
+}
+function drawClient(o) {
+  const b = Math.abs(Math.sin(G.t * 4)) * 4, ok = orderNeed(o) >= o.n;
+  ell(o.x, o.y + 2, 18, 6, 'rgba(0,0,0,.25)');
+  ctx.globalAlpha = .35 + Math.sin(G.t * 4) * .15; ell(o.x, o.y + 2, 30, 10, ok ? '#8fe36a' : '#ffd34a'); ctx.globalAlpha = 1;
+  drawEmo(o.e, 34, o.x, o.y - 18 - b);
+  // bulle de commande avec l'anneau du chrono
+  const bx = o.x, by = o.y - 74;
+  ctx.fillStyle = 'rgba(255,253,248,.96)'; ctx.strokeStyle = 'rgba(46,32,20,.6)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(bx, by, 19, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = o.t < 15 ? '#e8352a' : '#e0a33a'; ctx.lineWidth = 3.5;
+  ctx.beginPath(); ctx.arc(bx, by, 19, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0, o.t / o.max)); ctx.stroke();
+  drawEmo(ok ? '✅' : o.k ? info(o.k).e : '🎒', 18, bx, by);
+}
+
+// ===== Combo de butin : ramasser vite multiplie la valeur du butin =====
+const COMBO_WIN = 2.2;
+const comboMul = n => n >= 10 ? 5 : n >= 6 ? 3 : n >= 3 ? 2 : 1;
+const dogChasing = () => guards.some(g => g.state === 'chase');
+function comboPick(it) {
+  G.combo = (G.comboT > 0 ? G.combo : 0) + 1; G.comboT = COMBO_WIN;
+  let m = comboMul(G.combo); const hot = m > 1 && dogChasing(); if (hot) m *= 1.5;
+  G.comboM = m; G.comboHot = hot;
+  if (G.combo > (S.comboBest || 0)) S.comboBest = G.combo;
+  if (m > 1) {
+    tone(520 + Math.min(G.combo, 16) * 45, .08, 'triangle', .05);
+    if ([3, 6, 10].includes(G.combo)) { floatText(P.x, P.y - 90, `COMBO ×${comboMul(G.combo)} !`, '#ffb21e', 1.4); sparkle(P.x, P.y - 40, '#ffd34a', 14); G.shake = Math.max(G.shake, 3); }
+  }
+  return m;
+}
+function updateCombo(dt) {
+  if (G.comboT > 0) {
+    G.comboT -= dt;
+    if (G.comboT <= 0) { if (G.combo >= 3) floatText(P.x, P.y - 80, `Combo de ${G.combo} 👏`, '#fff3c4'); G.combo = 0; G.comboM = 1; G.comboHot = false; }
+  }
+}
+function drawCombo() {
+  if (!(G.comboT > 0) || (G.comboM || 1) <= 1) return;
+  const sx = (P.x - camLeft()) * SCALE, sy = (P.y - camTop()) * SCALE - 118 * SCALE;
+  const k = G.comboT / COMBO_WIN, txt = `×${+G.comboM.toFixed(1)}${G.comboHot ? ' 🔥' : ''}`;
+  ctx.save(); ctx.translate(sx, sy); const pop = 1 + Math.max(0, G.comboT - (COMBO_WIN - .15)) * 2; ctx.scale(pop, pop);
+  ctx.fillStyle = 'rgba(26,22,14,.72)'; ctx.beginPath(); ctx.arc(0, 0, 22, 0, TAU); ctx.fill();
+  ctx.strokeStyle = G.comboHot ? '#ff6b3a' : '#ffd34a'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(0, 0, 22, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke(); ctx.lineCap = 'butt';
+  ctx.font = '900 14px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = G.comboHot ? '#ffb08a' : '#ffe27a'; ctx.fillText(txt, 0, 1);
+  ctx.font = '700 8px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(`COMBO ${G.combo}`, 0, 34);
+  ctx.restore();
+}
 function updateEvents(dt) {
   if (G.chest) {
     G.chest.t -= dt;
@@ -2896,6 +3024,7 @@ function render() {
   if (G.lure) list.push([G.lure.y, 7, G.lure]);
   if (G.chest && inV(G.chest.x, G.chest.y)) list.push([G.chest.y, 9, G.chest]);
   if (inV(MERCHANT.x, MERCHANT.y)) list.push([MERCHANT.y, 10, MERCHANT]);
+  if (G.order && inV(G.order.x, G.order.y)) list.push([G.order.y, 13, G.order]);
   for (const o of ORCHS) for (let i = 0; i < ORCH_N; i++) { const sp = treeSpot(o, i); if (orchS(o).trees[i].lv && inV(sp.x, sp.y)) list.push([sp.y, 12, [o, i]]); }
   for (const pr of props) if (inV(pr.x, pr.y) || pr.t === 'lighthouse' || pr.t === 'bunting') list.push([pr.y, 11, pr]);
   if (G.state === 'play' || G.state === 'title') list.push([P.y + .1, 8, P]);
@@ -2910,6 +3039,7 @@ function render() {
       case 10: drawMerchant(); break;
       case 11: drawProp(o); break;
       case 12: drawMagicTree(o); break;
+      case 13: drawClient(o); break;
     }
   }
   updateAmbient(1 / 60, vx0, vy0, vx1, vy1); drawAmbient();
@@ -2930,6 +3060,7 @@ function render() {
   // écran
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (G.state === 'play') {
+    if (G.order) pointer(G.order.x, G.order.y, orderNeed(G.order) >= G.order.n ? '#8fe36a' : '#ff9f43', G.order.e, Math.ceil(G.order.t) + 's');
     if (G.deal) pointer(G.deal.x, G.deal.y, '#ffd34a', '🎁', Math.ceil(G.deal.t) + 's');
     if (G.chest) pointer(G.chest.x, G.chest.y, '#c9a8ff', '🧰', Math.ceil(G.chest.t) + 's');
     if (S.tut >= 3 && S.ftut < 4) {
@@ -2939,6 +3070,7 @@ function render() {
     }
     if (S.bag.length >= bagCap() || S.tut === 2 || (S.bag.length >= bagCap() * .7)) { const dp = depots().reduce((a, b) => dist(P.x, P.y, a.x, a.y) < dist(P.x, P.y, b.x, b.y) ? a : b); pointer(dp.x, dp.y, '#8fe36a', '🏠', ''); }
   }
+  if (G.state === 'play') drawCombo();
   drawWeather();
   drawRainFx();
   // étalonnage : lumière chaude venant du haut à gauche, ombres plus froides en bas à droite
@@ -3035,6 +3167,7 @@ function drawMinimap() {
 
 /* ================= HUD ================= */
 function updateHUD() {
+  renderOrder();
   $('#h-lvl').textContent = 'Niv ' + S.lvl;
   $('#h-xp').style.width = (S.xp / xpNeed(S.lvl) * 100) + '%';
   $('#h-coins').textContent = fmt(S.coins); $('#h-wood').textContent = fmt(S.wood); $('#h-stone').textContent = fmt(S.stone); $('#h-bones').textContent = fmt(S.bones);
@@ -3224,6 +3357,8 @@ function renderPanel() {
       <p>▶ <b>Publicités facultatives</b> : elles ne sont jamais obligatoires, mais font gagner beaucoup de temps : doubler une récolte, une vente, une quête ou la récompense du jour, remplir l'arrosoir, avancer les cultures de 10 min, terminer une recette ou une construction, ouvrir un coffre en plus, recevoir une graine rare, relancer le marchand ou une quête.</p>
       <p>🧩 <b>Chaque publicité donne 1 Fragment Déco.</b> Avec 10 / 50 / 200 / 500 fragments, installe des décorations communes, rares, épiques ou légendaires dans le Jardin du Royaume : elles donnent des bonus permanents (récolte, fabrication, XP, stockage, critique, découverte de recettes, objets rares).</p>
       <p>🦡 <b>Marchand ambulant</b> : à côté du jardin, tu lui achètes des graines rares 🔆, épiques 💠 (Tanière 4) et légendaires 🌟 (Tanière 8, contre des os), et des ingrédients rares. Ses offres changent toutes les 30 minutes.</p>
+      <p>⏱️ <b>Commandes express</b> : toutes les minutes environ, un client apparaît près d'un point de dépôt (tanière ou relais) avec une commande chronométrée : voler des objets, apporter des récoltes ou des plats. Livre-la à temps pour une grosse prime en pièces et en os. Chaque commande réussie fait monter ta série (×1,5, ×2, ×2,5 puis ×3). Si tu rates, la série retombe à zéro, rien de plus.</p>
+      <p>🔥 <b>Combo de butin</b> : ramasse des objets à moins de 2 secondes d'intervalle. Dès 3 objets, leur valeur passe à ×2, puis ×3 dès 6 et ×5 dès 10. Si un chien te poursuit pendant le combo, c'est « Butin chaud » : +50 % en plus. Le bonus est payé en pièces quand tu déposes ton sac.</p>
       <p>🌳 <b>Vergers magiques</b> : chaque graine spéciale devient un arbre magnifique dans son verger. Arrose-le, attends, puis reviens réclamer sa récolte. Chaque récolte fait grandir l'arbre (5 niveaux), et chaque verger a 4 emplacements.</p>
       <p>✨ <b>Verger magique</b> (Village, à droite de ta ferme) : graine rare 🔆, 24 h, pièces.<br>💜 <b>Bosquet épique</b> (Forêt Profonde) : graine épique 💠, 48 h, environ 3 fois plus de pièces + des os.<br>👑 <b>Jardin légendaire</b> (pied du Château) : graine légendaire 🌟, 72 h, environ 8 fois plus de pièces + os, fragments 🧩 et une graine rare.</p>
       <p>📅 <b>Calendrier de 30 jours</b> : coffre rare au jour 7, coffre épique au jour 14, décoration exclusive au jour 21, skin exclusif au jour 30.</p></div>`;
