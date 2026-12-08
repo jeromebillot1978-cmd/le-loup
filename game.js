@@ -1168,8 +1168,8 @@ function fieldList(all) {
 const fieldCrops = f => f.id === 'home' ? CROPS.filter(cropAvail) : CROPS.filter(c => c.zi === f.zi);
 function setSel(f, cid) { if (f.id === 'home') S.homeSel = cid; else S.fields[f.id].sel = cid; }
 function plant(f, i, cid) { const p = f.plots[i]; p.c = cid || f.sel || 'wheat'; p.s = 0; p.w = false; p.p = 0; p.age = 0; }
-// une récolte mûre qui n'est pas ramassée finit par faner : 6 fois le temps d'un stade (30 min mini, 4 h maxi)
-const rotTime = c => Math.min(4 * 3600, Math.max(1800, growTime(c) * 6));
+// une récolte mûre qui n'est pas ramassée fane au bout de 7 minutes
+const ROT_TIME = 7 * 60, rotTime = c => ROT_TIME;
 const WILT = .7; // à 70 % du délai, la culture commence à faner (avertissement)
 function waterPlot(p, free) {
   if (p.s < 0 || p.s >= 3 || p.w) return false;
@@ -3421,7 +3421,7 @@ function renderPanel() {
     h += `<div class="box den-head"><div class="den-ico">🌾</div><div style="flex:1"><h2>Ferme & champs</h2>
       <p class="sub">💧 ${S.water}/${canCap()} · ${thirsty} parcelle${thirsty > 1 ? 's' : ''} assoiffée${thirsty > 1 ? 's' : ''} · ${ready} prête${ready > 1 ? 's' : ''} à récolter${wilt ? ` · <b style="color:#c0502e">⚠️ ${wilt} en train de faner</b>` : ''}${dead ? ` · <b style="color:#8a6a3a">🥀 ${dead} fanée${dead > 1 ? 's' : ''} à arracher</b>` : ''} · ${Object.keys(S.cropH).length}/${CROPS.length} cultures découvertes</p>
       <p class="sub">Marche sur une parcelle : elle est plantée, arrosée ou récoltée. Choisis la semence de chaque champ ci-dessous. Culture locale dans un champ régional = <b>+1 par récolte</b>.</p>
-      <p class="sub">⏳ Une récolte mûre ne t'attend pas indéfiniment : si tu ne la ramasses pas, elle fane (au bout de 30 min à 4 h selon la culture, ⚠️ quand elle commence à faner). Une culture fanée ne rapporte rien et doit être arrachée avant de replanter. Le hérisson de la ferme récolte et arrache les cultures fanées pour toi.</p></div></div>
+      <p class="sub">⏳ Une récolte mûre ne t'attend pas indéfiniment : si tu ne la ramasses pas, elle fane au bout de <b>7 minutes</b> (⚠️ dans les 2 dernières minutes). Une culture fanée ne rapporte rien et doit être arrachée avant de replanter. Le hérisson de la ferme récolte et arrache les cultures fanées pour toi.</p></div></div>
       <div class="row" style="margin-top:10px"><button class="btn purple small" data-act="rain" ${thirsty && G.time - (G.lastRainAd || -999) > 300 ? '' : 'disabled'}>🌧️ Pluie magique sur tous les champs ▶ pub</button>
       <button class="btn purple small" data-act="grow10" ${allP.some(p => p.s >= 0 && p.s < 3) && G.time - (G.lastGrowAd || -999) > 180 ? '' : 'disabled'}>⏩ Avancer toutes les cultures de 10 min ▶ pub</button>
       <button class="btn purple small" data-act="seedad" ${G.time - (G.lastSeedAd || -999) > 300 ? '' : 'disabled'}>🔆 Graine rare gratuite ▶ pub</button>
