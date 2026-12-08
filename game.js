@@ -1132,9 +1132,8 @@ function deposit(at = DEPOSIT) {
   G.depositCount++;
   if (coins >= 60 && G.time - G.lastDoubleOffer > 150) {
     G.lastDoubleOffer = G.time;
-    promptToast(L(`Butin vendu : ${parts.join(' ')}`, `Loot sold: ${parts.join(' ')}`), 'x2 ▶', () => Platform.rewarded(() => { addCoins(coins); toast(L(`💰 Butin doublé ! +${fmt(coins)} 🪙`, `💰 Loot doubled! +${fmt(coins)} 🪙`), 'gold'); sfx('deposit'); }));
+    promptToast(L(`Butin vendu : ${parts.join(' ')}`, `Loot sold: ${parts.join(' ')}`), L('x2 ▶ pub', 'x2 ▶ ad'), () => Platform.rewarded(() => { addCoins(coins); toast(L(`💰 Butin doublé ! +${fmt(coins)} 🪙`, `💰 Loot doubled! +${fmt(coins)} 🪙`), 'gold'); sfx('deposit'); }));
   } else toast(L(`🏠 Butin vendu : ${parts.join(' ')}`, `🏠 Loot sold: ${parts.join(' ')}`));
-  if (G.depositCount % 6 === 0) Platform.interstitial();
   save();
 }
 function dash() {
@@ -1171,7 +1170,7 @@ function caught(g) {
   g.state = 'gloat'; g.timer = 1.6; g.chased = false;
   track('caught'); sfx('caught');
   floatText(P.x, P.y - 60, L('Ouaf ! Attrapé !', 'Woof! Caught!'), '#ff6b5a', 1.3);
-  if (lost.length >= 3) promptToast(L(`🐕 Le chien t'a pris ${lost.length} objets !`, `🐕 The dog took ${lost.length} items!`), L('Récupérer ▶', 'Get it back ▶'), () => Platform.rewarded(() => { S.bag.push(...lost); toast(L('🎒 Butin récupéré !', '🎒 Loot recovered!'), 'gold'); }), 'bad');
+  if (lost.length >= 3) promptToast(L(`🐕 Le chien t'a pris ${lost.length} objets !`, `🐕 The dog took ${lost.length} items!`), L('Récupérer le butin ▶ pub', 'Get my loot back ▶ ad'), () => Platform.rewarded(() => { S.bag.push(...lost); toast(L('🎒 Butin récupéré !', '🎒 Loot recovered!'), 'gold'); }), 'bad');
   else if (lost.length) toast(L(`🐕 Le chien t'a pris ${lost.length} objet${lost.length > 1 ? 's' : ''} !`, `🐕 The dog took ${lost.length} item${lost.length > 1 ? 's' : ''}!`), 'bad');
   else toast(L('🐕 Attrapé ! Heureusement, ton sac était vide…', '🐕 Caught! Luckily your bag was empty…'), 'bad');
 }
@@ -1287,7 +1286,7 @@ function harvest(f, i, auto) {
   if (auto) plant(f, i, c.id);
   else if (!G.offline) {
     const r = f.pr(i); floatText(r.x + r.w / 2, r.y, `+${y} ${info(c.out).e}${crit ? L(' CRITIQUE !', ' CRITICAL!') : native ? L(' (terroir +1)', ' (local +1)') : ''}`, crit ? '#ff9f43' : '#ffd34a', crit ? 1.3 : 1); sfx('pick'); sparkle(r.x + r.w / 2, r.y + 30, '#ffd34a', 10);
-    if (y >= 3 && G.time - (G.lastHarvAd || -999) > 75) { G.lastHarvAd = G.time; const m = adMult(); promptToast(`${info(c.out).e} +${y} ${info(c.out).n}`, `x${m} ▶`, () => Platform.rewarded(() => { addInv(c.out, y * (m - 1)); toast(L(`🌾 Récolte x${m} : +${y * (m - 1)} ${info(c.out).e}`, `🌾 Harvest x${m}: +${y * (m - 1)} ${info(c.out).e}`), 'gold'); })); }
+    if (y >= 3 && G.time - (G.lastHarvAd || -999) > 75) { G.lastHarvAd = G.time; const m = adMult(); promptToast(`${info(c.out).e} +${y} ${info(c.out).n}`, L(`x${m} ▶ pub`, `x${m} ▶ ad`), () => Platform.rewarded(() => { addInv(c.out, y * (m - 1)); toast(L(`🌾 Récolte x${m} : +${y * (m - 1)} ${info(c.out).e}`, `🌾 Harvest x${m}: +${y * (m - 1)} ${info(c.out).e}`), 'gold'); })); }
   }
   if (S.ftut === 2) S.ftut = 3;
 }
@@ -1391,7 +1390,7 @@ function farmUpdate(dt) {
           if (waterPlot(p)) { tone(900, .12, 'sine', .06); floatText(r.x + r.w / 2, r.y, '💧', '#6bd4ff'); G.farmCD = .2; if (S.ftut === 1) S.ftut = 2; for (let k = 0; k < 6; k++) G.parts.push({ x: r.x + R() * r.w, y: r.y + R() * 20, vx: 0, vy: 60, t: 0, life: .4, c: '#6bd4ff', s: 3 }); }
           else if (G.time - (G.lastWaterHint || -9) > 3) {
             G.lastWaterHint = G.time; floatText(P.x, P.y - 60, L('Arrosoir vide ! Va au puits 💧', 'Watering can empty! Go to the well 💧'), '#6bd4ff'); sfx('no');
-            if (G.time - (G.lastWaterAd || -999) > 45) { G.lastWaterAd = G.time; promptToast(L('💧 Arrosoir vide !', '💧 Watering can empty!'), L('Remplir ▶', 'Fill ▶ ad'), () => Platform.rewarded(() => { S.water = canCap(); toast(L('💧 Arrosoir rempli instantanément !', '💧 Watering can filled instantly!'), 'gold'); }), ''); }
+            if (G.time - (G.lastWaterAd || -999) > 45) { G.lastWaterAd = G.time; promptToast(L('💧 Arrosoir vide !', '💧 Watering can empty!'), L('Remplir ▶ pub', 'Fill ▶ ad'), () => Platform.rewarded(() => { S.water = canCap(); toast(L('💧 Arrosoir rempli instantanément !', '💧 Watering can filled instantly!'), 'gold'); }), ''); }
           }
         }
         break outer;
@@ -1481,7 +1480,7 @@ function treeStep(o, i) {
   floatText(sp.x, sp.y - 120, `+${fmt(c)} 🪙`, '#ffe066', 1.8 + o.mult * .05);
   if (extraTxt(x)) floatText(sp.x, sp.y - 150, '+' + extraTxt(x), '#fff3c4', 1.3);
   const m = adMult();
-  promptToast(`🌳 ${pal.n} : +${fmt(c)} 🪙${extraTxt(x) ? ' + ' + extraTxt(x) : ''}${T.lv > 1 ? L(` · l'arbre grandit (niv. ${T.lv})`, ` · the tree grows (level ${T.lv})`) : ''}`, `x${m} ▶`, () => Platform.rewarded(() => { addCoins(c * (m - 1)); toast(L(`🌳 Récolte magique x${m} : +${fmt(c * (m - 1))} 🪙`, `🌳 Magic harvest x${m}: +${fmt(c * (m - 1))} 🪙`), 'gold'); }));
+  promptToast(`🌳 ${pal.n} : +${fmt(c)} 🪙${extraTxt(x) ? ' + ' + extraTxt(x) : ''}${T.lv > 1 ? L(` · l'arbre grandit (niv. ${T.lv})`, ` · the tree grows (level ${T.lv})`) : ''}`, L(`x${m} ▶ pub`, `x${m} ▶ ad`), () => Platform.rewarded(() => { addCoins(c * (m - 1)); toast(L(`🌳 Récolte magique x${m} : +${fmt(c * (m - 1))} 🪙`, `🌳 Magic harvest x${m}: +${fmt(c * (m - 1))} 🪙`), 'gold'); }));
 }
 function openWorks(id) { G.focusWork = id; openPanel('works'); }
 
@@ -1514,7 +1513,7 @@ function openChest(type, noExtra) {
   track('chest'); weekPts(5); sfx('legend');
   const list = Object.entries(r.items).map(([k, n]) => `<span class="cost">${info(k).e} ${n} ${info(k).n}</span>`).join(' ');
   const btns = [{ label: L('Génial !', 'Great!'), cls: 'orange' }];
-  if (!noExtra) btns.push({ label: L('▶ Ouvrir un coffre en plus', '▶ Open one more chest'), cls: 'purple', fn: () => Platform.rewarded(() => openChest(type, true)) });
+  if (!noExtra) btns.push({ label: L('▶ Pub : ouvrir un coffre en plus', '▶ Ad: open one more chest'), cls: 'purple', fn: () => Platform.rewarded(() => openChest(type, true)) });
   popup(`<div class="chest-anim" style="--cc:${CHESTS[type].c}"></div><h2>${CHESTS[type].n} !</h2><div class="row" style="justify-content:center;margin:10px 0">${list}</div><p><b>+${fmt(r.c)} 🪙</b>${r.b ? ` · <b>+${r.b} 🦴</b>` : ''}</p>`, btns);
 }
 function claimBookReward(p) {
@@ -3439,7 +3438,12 @@ function openPanel(p) {
   if (TAB_ALIAS[p]) { G.focusSec = TAB_ALIAS[p][1]; p = TAB_ALIAS[p][0]; }
   curPanel = p; G.paused = true; $('#modal').classList.remove('hidden'); sfx('click'); renderPanel();
 }
-function closeModal() { $('#modal').classList.add('hidden'); G.paused = !$('#popup').classList.contains('hidden'); save(); }
+function closeModal(noAd) {
+  const wasOpen = !$('#modal').classList.contains('hidden');
+  $('#modal').classList.add('hidden'); G.paused = !$('#popup').classList.contains('hidden'); save();
+  // pub entre deux moments : en sortant d'un menu (pause naturelle), jamais pendant le tuto ; Bridge décide de la fréquence
+  if (wasOpen && noAd !== true && G.state === 'play' && S.tut >= 5) Platform.interstitial();
+}
 function costChip(e, need, have) { return `<span class="cost ${have < need ? 'miss' : ''}">${e} ${fmt(need)}</span>`; }
 function renderPanel() {
   $('#tabs').innerHTML = TABS.map(([id, n]) => `<button data-tab="${id}" class="${id === curPanel ? 'on' : ''}">${n}</button>`).join('');
@@ -3486,7 +3490,7 @@ function renderPanel() {
     for (const q of S.quests.list) {
       const qt = QUEST_TYPES.find(t => t.id === q.id) || { e: '📜' };
       h += L(`<div class="quest ${q.done ? 'done' : ''} ${q.claimed ? 'claimed' : ''}"><div class="qi">${qt.e}</div><div class="qt">${q.txt}<div class="pbar"><i style="width:${q.p / q.n * 100}%"></i></div><small>${fmt(q.p)}/${fmt(q.n)} · Récompense : ${q.b * (EV.bones || 1)} 🦴 + ${fmt(q.c)} 🪙</small></div>
-        ${q.claimed ? '✅' : q.done ? `<button class="btn small" data-act="quest" data-id="${q.id}">Récupérer</button><button class="btn small purple" data-act="questx2" data-id="${q.id}">x${adMult()} ▶</button>` : `<button class="btn small purple" data-act="questre" data-id="${q.id}" title="Remplacer cette quête">🔄 ▶</button>`}</div>`, `<div class="quest ${q.done ? 'done' : ''} ${q.claimed ? 'claimed' : ''}"><div class="qi">${qt.e}</div><div class="qt">${q.txt}<div class="pbar"><i style="width:${q.p / q.n * 100}%"></i></div><small>${fmt(q.p)}/${fmt(q.n)} · Reward: ${q.b * (EV.bones || 1)} 🦴 + ${fmt(q.c)} 🪙</small></div>
+        ${q.claimed ? '✅' : q.done ? `<button class="btn small" data-act="quest" data-id="${q.id}">Récupérer</button><button class="btn small purple" data-act="questx2" data-id="${q.id}">x${adMult()} ▶ pub</button>` : `<button class="btn small purple" data-act="questre" data-id="${q.id}" title="Remplacer cette quête (pub)">🔄 ▶ pub</button>`}</div>`, `<div class="quest ${q.done ? 'done' : ''} ${q.claimed ? 'claimed' : ''}"><div class="qi">${qt.e}</div><div class="qt">${q.txt}<div class="pbar"><i style="width:${q.p / q.n * 100}%"></i></div><small>${fmt(q.p)}/${fmt(q.n)} · Reward: ${q.b * (EV.bones || 1)} 🦴 + ${fmt(q.c)} 🪙</small></div>
         ${q.claimed ? '✅' : q.done ? `<button class="btn small" data-act="quest" data-id="${q.id}">Claim</button><button class="btn small purple" data-act="questx2" data-id="${q.id}">x${adMult()} ▶ ad</button>` : `<button class="btn small purple" data-act="questre" data-id="${q.id}" title="Replace this quest (ad)">🔄 ▶ ad</button>`}</div>`);
     }
     const all = S.quests.list.length && S.quests.list.every(q => q.claimed);
@@ -3698,7 +3702,7 @@ function renderPanel() {
       const lock = f.id !== 'home' && !unlocked(f.zi), N = f.id === 'home' ? PLOT_N : FIELD_N;
       const cs = f.id === 'home' ? CROPS : CROPS.filter(c => c.zi === f.zi);
       h += `<div class="wcard ${lock ? 'locked' : ''}"><div class="top"><div class="ic">${f.id === 'home' ? '🏡' : ZONES[f.zi].ico}</div><div style="flex:1"><b>${f.name}</b> <span class="lv">${lock ? L('🔒 Tanière niv ', '🔒 Den level ') + ZONES[f.zi].lvl : f.own + '/' + N + ' parcelles'}</span></div>
-        ${!lock && f.own < N ? (() => { const c2 = f.id === 'home' ? plotCost(f.own) : fieldPlotCost(f.zi, f.own); return L(`<button class="btn small orange" data-act="buyplot" data-id="${f.id}" ${S.coins >= c2 ? '' : 'disabled'}>＋ Parcelle 🪙 ${fmt(c2)}</button>${S.coins < c2 && Date.now() > (S.adCD.plot || 0) ? `<button class="btn small purple" data-act="plotad" data-id="${f.id}">▶ Débloquer maintenant</button>` : ''}`, `<button class="btn small orange" data-act="buyplot" data-id="${f.id}" ${S.coins >= c2 ? '' : 'disabled'}>＋ Plot 🪙 ${fmt(c2)}</button>${S.coins < c2 && Date.now() > (S.adCD.plot || 0) ? `<button class="btn small purple" data-act="plotad" data-id="${f.id}">▶ Unlock now (ad)</button>` : ''}`); })() : ''}</div>
+        ${!lock && f.own < N ? (() => { const c2 = f.id === 'home' ? plotCost(f.own) : fieldPlotCost(f.zi, f.own); return L(`<button class="btn small orange" data-act="buyplot" data-id="${f.id}" ${S.coins >= c2 ? '' : 'disabled'}>＋ Parcelle 🪙 ${fmt(c2)}</button>${S.coins < c2 && Date.now() > (S.adCD.plot || 0) ? `<button class="btn small purple" data-act="plotad" data-id="${f.id}">▶ Débloquer maintenant (pub)</button>` : ''}`, `<button class="btn small orange" data-act="buyplot" data-id="${f.id}" ${S.coins >= c2 ? '' : 'disabled'}>＋ Plot 🪙 ${fmt(c2)}</button>${S.coins < c2 && Date.now() > (S.adCD.plot || 0) ? `<button class="btn small purple" data-act="plotad" data-id="${f.id}">▶ Unlock now (ad)</button>` : ''}`); })() : ''}</div>
         <div class="row">${cs.map(c => { const av = f.id === 'home' ? cropAvail(c) : !lock; return `<button class="seed ${f.sel === c.id ? 'on' : ''}" data-act="seed" data-id="${f.id}:${c.id}" ${av ? '' : 'disabled'} title="${c.n}">${c.e}<small>${av ? c.n : '🔒'}</small><i>${fmtT(growTime(c))}</i></button>`; }).join('')}</div></div>`;
     }
     h += L(`<h3>Outils de la ferme</h3><div class="grid">`, `<h3>Farm tools</h3><div class="grid">`);
@@ -3997,7 +4001,7 @@ $('#panel-content').addEventListener('click', e => {
   if (act === 'speed') { Platform.rewarded(() => { const w = S.works[id]; if (w && w.jobs[0]) { w.jobs[0].p = RMAP[w.jobs[0].r].t; tickEconomy(0); toast(L('⏩ Recette terminée !', '⏩ Recipe finished!'), 'gold'); renderPanel(); } }); }
   if ((act === 'sell' || act === 'sellall') && SEEDS_SP.includes(id)) return;
   if (act === 'sell' || act === 'sellall') { const n = act === 'sell' ? 1 : invQ(id), d = info(id); if (n > 0) { const v = Math.round(d.v * (RMAP[id] ? valMul() : 1)) * n; addInv(id, -n); addCoins(v); sfx('coin');
-    if (v >= 80 && G.time - (G.lastSaleAd || -999) > 60) { G.lastSaleAd = G.time; const m = adMult(); promptToast(L(`💰 Vendu ${n} ${d.e} : +${fmt(v)} 🪙`, `💰 Sold ${n} ${d.e}: +${fmt(v)} 🪙`), `x${m} ▶`, () => Platform.rewarded(() => { addCoins(v * (m - 1)); toast(L(`💰 Vente x${m} : +${fmt(v * (m - 1))} 🪙`, `💰 Sale x${m}: +${fmt(v * (m - 1))} 🪙`), 'gold'); })); }
+    if (v >= 80 && G.time - (G.lastSaleAd || -999) > 60) { G.lastSaleAd = G.time; const m = adMult(); promptToast(L(`💰 Vendu ${n} ${d.e} : +${fmt(v)} 🪙`, `💰 Sold ${n} ${d.e}: +${fmt(v)} 🪙`), L(`x${m} ▶ pub`, `x${m} ▶ ad`), () => Platform.rewarded(() => { addCoins(v * (m - 1)); toast(L(`💰 Vente x${m} : +${fmt(v * (m - 1))} 🪙`, `💰 Sale x${m}: +${fmt(v * (m - 1))} 🪙`), 'gold'); })); }
     else toast(L(`💰 Vendu ${n} ${d.e} : +${fmt(v)} 🪙`, `💰 Sold ${n} ${d.e}: +${fmt(v)} 🪙`)); } }
   if (act === 'keep') { S.keep[id] = !S.keep[id]; }
   if (act === 'cadd') { if (G.caul.length < 4 && !G.caul.includes(id) && invQ(id) > 0) { G.caul.push(id); sfx('click'); } }
@@ -4012,7 +4016,7 @@ $('#panel-content').addEventListener('click', e => {
   if (act === 'upg') { const u = UPGRADES.find(x => x.id === id), cst = upgCost(u, S.upg[id]); if (S.coins >= cst && S.upg[id] < upgMax()) { S.coins -= cst; S.upg[id]++; sfx('level'); toast(L(`${u.e} ${u.n} niveau ${S.upg[id]} !`, `${u.e} ${u.n} level ${S.upg[id]}!`), 'gold'); } }
   if (act === 'quest') { const q = S.quests.list.find(x => x.id === id); if (q && q.done && !q.claimed) { q.claimed = true; S.bones += q.b * (EV.bones || 1); addCoins(q.c); track('quests'); sfx('quest'); toast(`📜 +${q.b * (EV.bones || 1)} 🦴 +${fmt(q.c)} 🪙`, 'gold'); } }
   if (act === 'bonus') { if (!S.quests.bonus) { S.quests.bonus = true; S.bones += 5; S.wood += 20 * S.den; S.stone += 12 * S.den; sfx('legend'); toast(L(`🧰 Coffre bonus : +5 🦴 +${20 * S.den} 🪵 +${12 * S.den} 🪨`, `🧰 Bonus chest: +5 🦴 +${20 * S.den} 🪵 +${12 * S.den} 🪨`), 'legend'); openChest('silver'); } }
-  if (act === 'daily') { closeModal(); showDaily(); return; }
+  if (act === 'daily') { closeModal(true); showDaily(); return; }
   if (act === 'power') { const p = POWERS.find(x => x.id === id); if (S.bones >= p.cost) { S.bones -= p.cost; S.powers[id] = true; sfx('level'); toast(L(`${p.e} Pouvoir débloqué : ${p.n} !`, `${p.e} Power unlocked: ${p.n}!`), 'gold'); } }
   if (act === 'buyc') { const c2 = COSTUMES.find(x => x.id === id); if (c2.cost > 0 && S.bones >= c2.cost) { S.bones -= c2.cost; S.costumes[id] = true; S.costume = id; sfx('level'); toast(L(`${c2.e} Nouveau costume : ${c2.n} !`, `${c2.e} New costume: ${c2.n}!`), 'gold'); } }
   if (act === 'wear') { S.costume = id; sfx('click'); }

@@ -45,7 +45,7 @@ Le jeu est intégré à **Playgama Bridge** v2.5.1 (fichier `playgama-bridge.js`
 - démarrage dans l'ordre exigé : Bridge initialisé, sauvegarde chargée, monde généré avec la progression envoyée à Bridge, puis `game_ready` une fois la première image affichée ;
 - **sauvegarde uniquement via le Storage de Bridge** (clé `save`), écrite au plus toutes les 20 s et tout de suite quand on quitte la page ou que la plateforme met en pause (une ancienne sauvegarde locale est reprise une seule fois) ;
 - son et pause imposés par la plateforme (changement d'onglet, publicité) ;
-- pubs récompensées données **uniquement** dans l'état `rewarded`, et interstitielles à des moments calmes (après plusieurs dépôts, après une amélioration de la tanière), sans minuterie maison : Bridge décide de la fréquence ;
+- pubs récompensées données **uniquement** dans l'état `rewarded`, et interstitielles à des moments calmes (en fermant un menu, après une amélioration de la tanière ; jamais pendant le tuto ni en pleine course), sans minuterie maison : Bridge décide de la fréquence ;
 - messages `level_started`, `level_paused`, `level_resumed` ;
 - classement `chef_fermier` (voir `playgama-bridge-config.json`).
 
