@@ -27,7 +27,7 @@ Ouvrir `index.html` dans un navigateur, ou déployer le dossier tel quel (Vercel
 - **Combo de butin** : ramasser des objets à moins de 2,2 s d'intervalle donne ×2 (dès 3), ×3 (dès 6), ×5 (dès 10), et +50 % si un chien te poursuit (« Butin chaud 🔥 »). Le bonus est payé en pièces au dépôt.
 - **8 assistants animaux** qui travaillent aussi hors ligne.
 - **8 skins**, **9 chapeaux**, **9 décorations** à bonus, **50 succès**.
-- **Rétention** : calendrier de connexion sur 30 jours, 3 quêtes par jour + coffre bonus, événement quotidien et hebdomadaire (tickets et paliers), cadeaux de session (3 à 10 min puis toutes les 10 min), coffres rares, marchand ambulant, pluie d'or spectaculaire toutes les 5 min (annonce, 20 s d'averse, jackpots 💰, compteur).
+- **Rétention** : calendrier de connexion sur 30 jours, 3 quêtes par jour + coffre bonus, événement quotidien et hebdomadaire (tickets et paliers), cadeaux de session (3 à 10 min puis toutes les 10 min), coffres rares, marchand ambulant, pluie d'or spectaculaire 30 s après le début de la partie puis toutes les 5 min (annonce, 20 s d'averse, jackpots 💰, compteur).
 - **Onglet Tuto** avec objectif conseillé selon la partie.
 - Sauvegarde locale (localStorage).
 

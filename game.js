@@ -864,7 +864,7 @@ const G = {
   state: 'title', paused: false, adPause: false, time: 0, t: 0,
   cam: { x: 600, y: 1400 }, shake: 0,
   items: [], deal: null, dealTimer: 22, lure: null, floats: [], parts: [],
-  rainT: 0, rainNext: 300, spawnT: 0, hudT: 0, saveT: 0, incomeAcc: 0,
+  rainT: 0, rainNext: 30, spawnT: 0, hudT: 0, saveT: 0, incomeAcc: 0,
   sessT: 0, giftIdx: 0, gifts: [], adBusy: false,
   chest: null, chestNext: 70 + R() * 60, caul: [], caulMsg: '', offline: false, offSum: {}, panelDirty: false, panelT: 0, lbT: 30,
   lastDoubleOffer: -999, lastFullHint: -99, zoneNow: -1, mmT: 0, hintT: 0, depositCount: 0,
