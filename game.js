@@ -906,6 +906,23 @@ function spawnNPCs() {
   });
 }
 
+// un chien de garde en plus tous les 2 niveaux de tanière, dans les territoires débloqués (hors Village)
+const bonusDogs = () => Math.floor(S.den / 2);
+function syncBonusDogs(announce) {
+  const want = bonusDogs(), have = guards.filter(g => g.bonus).length;
+  const zs = ZONES.map((z, i) => i).filter(i => i > 0 && unlocked(i)).sort((a, b) => ZONES[b].lvl - ZONES[a].lvl);
+  if (!zs.length) return;
+  for (let k = have; k < want; k++) {
+    const zi = zs[k % zs.length], z = ZONES[zi], r = mulberry32(7300 + k * 53);
+    let x = 0, y = 0, t = 0;
+    do { x = z.x + 90 + r() * (z.w - 180); y = z.y + 90 + r() * (z.h - 180); t++; }
+    while ((blocked(x, y, 20) || dist(x, y, DEPOSIT.x, DEPOSIT.y) < 520 || RELAYS.some(q => dist(x, y, q.x, q.y) < 350) || inReserved(x, y, 80) || dist(x, y, P.x, P.y) < 400 || (z.water && x > WATER.x - 40)) && t < 150);
+    guards.push({ x, y, hx: x, hy: y, zone: zi, state: 'patrol', wx: x, wy: y, face: 1, t: r() * 10, lost: 0, timer: 0, chased: false,
+      spd: 1 + z.tier * .03, det: 1 + z.tier * .03, moving: false, bonus: true });
+    if (announce) setTimeout(() => toast(`🐕 Un chien de garde de plus patrouille : ${z.ico} ${z.n}. Méfie-toi !`, 'bad', 4000), 2200);
+  }
+}
+
 /* ================= Formules ================= */
 const cos = () => (COSTUMES.find(c => c.id === S.costume) || COSTUMES[0]).b;
 const bagCap = () => Math.floor((8 + 2 * (S.den - 1) + 3 * S.upg.bag) * (1 + deco('storage')));
@@ -3422,7 +3439,7 @@ function renderPanel() {
     h += `<h3 id="g6">🗺️ 6. Les territoires</h3><div class="box gstep"><p class="sub">Les territoires verrouillés sont couverts de brume. Agrandis la tanière pour les ouvrir.</p>
       ${ZONES.map((z, i) => `<p>${unlocked(i) ? '✅' : '🔒'} ${z.ico} <b>${z.n}</b> — tanière niv ${z.lvl}</p>`).join('')}</div>`;
     h += `<h3 id="g7">🐕 7. Les dangers</h3><div class="box gstep">
-      <p>🐕 Les <b>chiens de garde</b> patrouillent (cercle rouge en pointillé = leur zone de vision). S'ils t'attrapent, ils volent la moitié de ton sac.</p>
+      <p>🐕 Les <b>chiens de garde</b> (un de plus tous les 2 niveaux de tanière) patrouillent (cercle rouge en pointillé = leur zone de vision). S'ils t'attrapent, ils volent la moitié de ton sac.</p>
       <p>🌿 Cache-toi dans les <b>buissons</b> : les chiens ne te voient plus. La ferme, les ateliers et le dépôt sont des zones sûres.</p>
       <p>⚡ <b>Ruée</b> (Espace) pour t'échapper · 🌭 <b>Leurre</b> (E) · 👻 <b>Ombre</b> (R) · 👃 <b>Flair</b> (F). Les pouvoirs se débloquent dans 🎩 Garde-robe avec des os dorés 🦴.</p>
       <p>📢 Les <b>bonnes affaires</b> 🎁 et les <b>coffres</b> 🧰 apparaissent avec une flèche et un compte à rebours : fonce avant les habitants !</p></div>`;
@@ -3791,6 +3808,7 @@ function upgradeDen() {
   const c = denCost(S.den);
   if (S.coins < c.c || S.wood < c.w || S.stone < c.s) { sfx('no'); return; }
   S.coins -= c.c; S.wood -= c.w; S.stone -= c.s; S.den++;
+  syncBonusDogs(true);
   sfx('level'); toast(`🏠 Tanière niveau ${S.den} !`, 'gold'); confetti(DEN.x + DEN.w / 2, DEN.y, 60);
   ZONES.forEach((z, zi) => { if (z.lvl === S.den) setTimeout(() => { const cs = CROPS.filter(c => c.zi === zi); toast(`🗺️ Nouveau territoire : ${z.ico} ${z.n} !${cs.length ? ' Nouvelles cultures : ' + cs.map(c => c.e + ' ' + c.n).join(', ') : ''}`, 'legend', 5000); sfx('legend'); }, 600); });
   RELAYS.forEach(r => { if (ZONES[r.zi].lvl === S.den) setTimeout(() => toast(`🏠 Nouveau terrier relais (${r.n}) : tu peux y déposer ton butin !`, 'gold', 4500), 1400); });
@@ -3898,7 +3916,7 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('pagehide', save);
 
 async function init() {
-  resize(); load(); genWorld(); spawnNPCs();
+  resize(); load(); genWorld(); spawnNPCs(); syncBonusDogs(false);
   if (!playerBlocked(S.px, S.py, P.r) && unlocked(zoneAt(S.px, S.py))) { P.x = S.px; P.y = S.py; }
   for (let i = 0; i < 6; i++) maintainItems();
   G.cam.x = 520; G.cam.y = 1380;
