@@ -51,6 +51,8 @@ Le jeu est intégré à **Playgama Bridge** v2.5.1 (fichier `playgama-bridge.js`
 
 Commandes : tactiles ou clavier selon le type d'appareil donné par Bridge. La touche Échap n'est pas utilisée (réservée au navigateur), les indications de touches sont masquées sur mobile, et l'appui long n'ouvre aucun menu.
 
+**Langues** : anglais par défaut et en secours, français pour les joueurs francophones. La langue vient uniquement de Bridge (`platform.language`). Titre anglais affiché dans le jeu : « The Wolf of Great Deals ».
+
 Archive à envoyer sur Playgama : `index.html`, `game.js`, `style.css`, `playgama-bridge.js`, `playgama-bridge-config.json`.
 
 Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), les boutons « ▶ pub » sont masqués et aucune récompense n'est donnée gratuitement.
