@@ -21,17 +21,18 @@ Ouvrir `index.html` dans un navigateur, ou déployer le dossier tel quel (Vercel
 - **29 cultures**, **32 aliments** à collectionner, **ingrédients rares** par zone et **3 ressources légendaires**.
 - **6 ateliers** (Moulin, Boulangerie, Pâtisserie, Cuisine, Restaurant, Atelier légendaire) avec temps de construction, niveaux 1 à 5 et production hors ligne (8 h max).
 - **Livre des recettes : 45 recettes** (15 communes, 15 rares à parchemin, 9 secrètes au chaudron ou par parchemin caché, 5 légendaires multi-régions), avec récompenses à 25 / 50 / 75 / 100 %.
-- **28 chiens de garde**, buissons pour se cacher, 4 pouvoirs, 6 améliorations du loup.
+- **28 chiens de garde** plus agressifs (repérage plus large, poursuite plus longue, aboiements qui appellent les chiens voisins), buissons pour se cacher, 4 pouvoirs, 6 améliorations du loup.
+- **Verger magique** (à droite de la ferme) : une graine rare 🔆 devient un arbre magnifique. On l'arrose (3 💧), on attend 24 h, puis on réclame ses pièces. L'arbre grandit à chaque récolte (5 niveaux), 4 emplacements.
 - **8 assistants animaux** qui travaillent aussi hors ligne.
 - **8 skins**, **9 chapeaux**, **9 décorations** à bonus, **50 succès**.
-- **Rétention** : calendrier de connexion sur 30 jours, 3 quêtes par jour + coffre bonus, événement quotidien et hebdomadaire (tickets et paliers), cadeaux de session (3 à 10 min puis toutes les 10 min), coffres rares, marchand ambulant, pluie de pièces (toutes les 5 min).
+- **Rétention** : calendrier de connexion sur 30 jours, 3 quêtes par jour + coffre bonus, événement quotidien et hebdomadaire (tickets et paliers), cadeaux de session (3 à 10 min puis toutes les 10 min), coffres rares, marchand ambulant, pluie d'or spectaculaire toutes les 5 min (annonce, 20 s d'averse, jackpots 💰, compteur).
 - **Onglet Tuto** avec objectif conseillé selon la partie.
 - Sauvegarde locale (localStorage).
 
 ## Publicités récompensées (toujours facultatives)
 - Doubler (×3 pendant certains événements) : récolte, vente, butin, quête, récompense du jour, gains hors ligne.
 - Gagner du temps : remplir l'arrosoir, avancer les cultures de 10 min, finir une recette ou une construction, débloquer une parcelle, relancer une quête ou le marchand.
-- Bonus : coffre supplémentaire, graine rare (récolte ×3), 2e récompense du jour, cadeau de session boosté.
+- Bonus : coffre supplémentaire, graine rare (pour le Verger magique), −3 h sur un arbre magique, 2e récompense du jour, cadeau de session boosté.
 - Chaque pub donne 1 **Fragment Déco** 🧩 : 10 / 50 / 200 / 500 fragments pour une décoration commune / rare / épique / légendaire.
 
 ## Plateformes

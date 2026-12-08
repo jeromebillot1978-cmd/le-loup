@@ -106,8 +106,23 @@ const WORKS = { x: 30, y: 940, w: 615, h: 185 };
 const PLOT_N = 18;
 const plotRect = i => ({ x: 52 + (i % 6) * 84, y: 1560 + Math.floor(i / 6) * 72, w: 72, h: 58 });
 const WELL = { x: 586, y: 1572, w: 50, h: 38, kind: 'well' };
+// Verger magique : les graines rares deviennent des arbres qui donnent des pièces une fois par jour
+const ORCHARD = { x: 745, y: 1480, w: 480, h: 290 };
+const ORCH_N = 4, ORCH_COST = [0, 3000, 15000, 50000], TREE_DAY = 24 * 3600 * 1000, TREE_WATER = 3, TREE_MAX = 5;
+const ORCH_WELL = { x: ORCHARD.x + ORCHARD.w - 66, y: ORCHARD.y + 34, w: 50, h: 38, kind: 'well' };
+const ORCH_SIGN = { x: ORCHARD.x + 120, y: ORCHARD.y + 16 };
+const treeSpot = i => ({ x: ORCHARD.x + 70 + i * 108, y: ORCHARD.y + 230 });
+const TREE_PAL = [
+  { n: 'Chêne d\'or', leaf: ['#b88a2c', '#e2b54c', '#f6dc86'], trunk: '#6a4a30' },
+  { n: 'Cerisier de lune', leaf: ['#b56a8c', '#e39ab9', '#f7cfe0'], trunk: '#5a4038' },
+  { n: 'Saule d\'azur', leaf: ['#2f7f7a', '#4fb3aa', '#9be0d6'], trunk: '#4e4438' },
+  { n: 'Érable améthyste', leaf: ['#5e4796', '#8f72cf', '#c7b2f0'], trunk: '#4a3a40' },
+];
+const treeGain = lv => Math.round((600 + 350 * S.den) * (1 + .25 * (lv - 1)) * (1 + deco('harvest')));
+const fmtDur = sec => { sec = Math.max(0, Math.ceil(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return h ? `${h} h ${String(m).padStart(2, '0')}` : m ? `${m} min ${String(sec % 60).padStart(2, '0')}` : `${sec} s`; };
+const DOG_DET = 150;
 const inRect = (x, y, r, pad = 0) => x > r.x - pad && x < r.x + r.w + pad && y > r.y - pad && y < r.y + r.h + pad;
-const inReserved = (x, y, pad = 0) => RELAYS.some(r => inRect(x, y, r.area, pad)) || inRect(x, y, FARM, pad) || inRect(x, y, WORKS, pad) || inRect(x, y, DECO_AREA, pad) || FIELDS.some(f => inRect(x, y, f.rect, pad));
+const inReserved = (x, y, pad = 0) => RELAYS.some(r => inRect(x, y, r.area, pad)) || inRect(x, y, FARM, pad) || inRect(x, y, WORKS, pad) || inRect(x, y, DECO_AREA, pad) || inRect(x, y, ORCHARD, pad) || FIELDS.some(f => inRect(x, y, f.rect, pad));
 const WATER = { x: 3260, y: 900, w: 340, h: 900 };
 
 const UPGRADES = [
@@ -433,7 +448,7 @@ const DEFAULT = () => ({
   helpers: {}, hacc: {}, fupg: { can: 0, grow: 0, yield: 0 }, skin: 'grey', skins: { grey: true }, bookRew: {},
   week: { n: 0, pts: 0, got: [] }, ftut: 0, title: '', restoAcc: 0, lbSent: 0,
   homeSel: 'wheat', fields: {}, cropH: {}, cropSets: {}, revealed: {},
-  frag: 0, decos: {}, merchant: { t: 0, offers: [] }, adCD: {},
+  frag: 0, decos: {}, merchant: { t: 0, offers: [] }, adCD: {}, orchard: { own: 1, trees: [] },
 });
 let S = DEFAULT();
 function load() {
@@ -442,7 +457,7 @@ function load() {
     if (raw) {
       const d = JSON.parse(raw), def = DEFAULT();
       S = Object.assign(def, d);
-      for (const k of ['upg', 'powers', 'stats', 'daily', 'quests', 'fupg', 'week', 'merchant', 'adCD']) S[k] = Object.assign(def[k], d[k] || {});
+      for (const k of ['upg', 'powers', 'stats', 'daily', 'quests', 'fupg', 'week', 'merchant', 'adCD', 'orchard']) S[k] = Object.assign(def[k], d[k] || {});
     }
   } catch (e) { S = DEFAULT(); }
   while (S.plots.length < PLOT_N) S.plots.push({ s: -1, w: false, p: 0 });
@@ -454,6 +469,7 @@ function load() {
   // une recette secrète découverte autrefois et devenue légendaire reste acquise
   if (!S.stats.legendCraft) S.stats.legendCraft = 0;
   for (const k in S.works) if (!S.works[k].jobs) S.works[k].jobs = [];
+  while (S.orchard.trees.length < ORCH_N) S.orchard.trees.push({ lv: 0, w: false, t: 0 });
   if (S.week.n !== weekNum()) S.week = { n: weekNum(), pts: 0, got: [] };
 }
 function save() {
@@ -551,6 +567,10 @@ function sfx(k) {
     case 'no': tone(200, .15, 'square', .05, 0, .7); break;
     case 'quest': [659, 784, 988, 1318].forEach((f, i) => tone(f, .15, 'triangle', .07, i * .08)); break;
     case 'lose': tone(400, .3, 'triangle', .06, 0, .5); break;
+    case 'rainstart': [523, 659, 784, 1046, 1318, 1568, 2093].forEach((f, i) => { tone(f, .22, 'triangle', .07, i * .07); tone(f * 1.5, .12, 'square', .025, i * .07 + .03); }); tone(130, .8, 'sawtooth', .05, 0, 2); break;
+    case 'jackpot': [1046, 1318, 1568, 2093, 2637].forEach((f, i) => tone(f, .14, 'square', .04, i * .045)); break;
+    case 'bark': tone(260, .09, 'sawtooth', .07, 0, .6); tone(220, .12, 'sawtooth', .07, .12, .6); break;
+    case 'tree': [392, 494, 587, 784, 988].forEach((f, i) => tone(f, .3, 'sine', .07, i * .1)); break;
   }
 }
 // petite musique d'ambiance procédurale
@@ -589,7 +609,7 @@ function rectFree(x, y, w, h, pad) {
     else if (y < r.y2 && y + h > r.y1 && x < r.x1 + 42 + pad && x + w > r.x1 - 42 - pad) return false;
   }
   if (x < DEN.x + DEN.w + 140 && x + w > DEN.x - 80 && y < DEN.y + DEN.h + 200 && y + h > DEN.y - 100) return false;
-  for (const r of [FARM, WORKS, DECO_AREA, ...FIELDS.map(f => f.rect), ...RELAYS.map(x => x.area)]) if (x < r.x + r.w + pad + 40 && x + w + pad + 40 > r.x && y < r.y + r.h + pad + 50 && y + h + pad > r.y - 60) return false;
+  for (const r of [FARM, WORKS, DECO_AREA, ORCHARD, ...FIELDS.map(f => f.rect), ...RELAYS.map(x => x.area)]) if (x < r.x + r.w + pad + 40 && x + w + pad + 40 > r.x && y < r.y + r.h + pad + 50 && y + h + pad > r.y - 60) return false;
   return true;
 }
 const HOUSE_WALLS = ['#e6d8bf', '#dccab0', '#d4c4a6', '#e8d3b4', '#cfc0a8', '#e2d6c6'];
@@ -654,6 +674,7 @@ function genWorld() {
   rects.push(DEN);
   BUILDINGS.forEach((b, i) => rects.push(Object.assign({ kind: 'works', id: b.id, zone: 0 }, workRect(i))));
   rects.push(WELL);
+  rects.push(ORCH_WELL);
   FIELDS.forEach(f => rects.push(Object.assign({ field: f.zi, zone: f.zi }, f.well)));
   rects.push({ x: WATER.x, y: WATER.y, w: WATER.w, h: WATER.h, kind: 'water' });
   ZONES.forEach((z, zi) => {
@@ -939,7 +960,17 @@ function pickup(it) {
     popup(`<div class="big-e">📜</div><h2>Parchemin secret !</h2><p>En explorant ${ZONES[it.zone].n}, le loup a trouvé la recette secrète :</p><h2>${r.e} ${r.n}</h2><p class="sub">${Object.keys(r.in).map(k => info(k).e + ' ' + info(k).n).join(' + ')}</p><p class="sub">Prépare-la dans l'Atelier légendaire pour l'inscrire au Livre.</p>`, [{ label: 'Génial !', cls: 'orange' }]);
     return true;
   }
-  if (it.k === 'coin') { addCoins(it.a); floatText(it.x, it.y, `+${it.a} 🪙`, '#ffd34a'); sfx('coin'); return true; }
+  if (it.k === 'coin') {
+    addCoins(it.a);
+    if (it.rain) {
+      G.rainCnt = (G.rainCnt || 0) + 1; G.rainGot = (G.rainGot || 0) + it.a;
+      if (it.big) { floatText(it.x, it.y - 10, `💰 JACKPOT +${it.a}`, '#ffe066', 1.5); sfx('jackpot'); confetti(it.x, it.y, 26, ['#ffd34a', '#fff3b0', '#e8a52a']); G.shake = Math.max(G.shake, 6); }
+      else { floatText(it.x, it.y, `+${it.a}`, '#ffd34a', 1 + Math.min(.5, G.rainCnt / 80)); tone(900 + Math.min(G.rainCnt, 50) * 22, .07, 'square', .035); }
+      sparkle(it.x, it.y, '#ffe27a', 5);
+      return true;
+    }
+    floatText(it.x, it.y, `+${it.a} 🪙`, '#ffd34a'); sfx('coin'); return true;
+  }
   if (S.bag.length >= bagCap()) return false;
   if (it.k === 'wood' || it.k === 'stone') {
     S.bag.push({ k: it.k, a: it.a }); track(it.k, it.a);
@@ -1019,7 +1050,7 @@ function caught(g) {
   P.stunT = .8; P.invT = 2.6; G.shake = 12;
   const a = Math.atan2(P.y - g.y, P.x - g.x);
   moveEnt(P, Math.cos(a) * 40, Math.sin(a) * 40, P.r, playerBlocked);
-  g.state = 'gloat'; g.timer = 2.5; g.chased = false;
+  g.state = 'gloat'; g.timer = 1.6; g.chased = false;
   track('caught'); sfx('caught');
   floatText(P.x, P.y - 60, 'Ouaf ! Attrapé !', '#ff6b5a', 1.3);
   if (lost.length >= 3) promptToast(`🐕 Le chien t'a pris ${lost.length} objets !`, 'Récupérer ▶', () => Platform.rewarded(() => { S.bag.push(...lost); toast('🎒 Butin récupéré !', 'gold'); }), 'bad');
@@ -1048,7 +1079,7 @@ function spawnDeal() {
   }
   G.dealTimer = 10;
 }
-function endDeal() { G.deal = null; for (const r of rivals) r.target = false; G.dealTimer = (35 + R() * 25) * (EV.deal || 1); }
+function endDeal() { G.deal = null; for (const r of rivals) r.target = false; G.dealTimer = (28 + R() * 20) * (EV.deal || 1); }
 function claimDeal() {
   const d = G.deal, z = ZONES[d.zone];
   const coins = Math.round((40 + S.den * 25 + z.tier * 30) * (1 + (cos().deal || 0)));
@@ -1210,7 +1241,7 @@ function simulateOffline() {
 function farmUpdate(dt) {
   const FL = fieldList();
   // puits (un par champ)
-  if (S.water < canCap() && FL.some(f => dist(P.x, P.y, f.well.x + f.well.w / 2, f.well.y + f.well.h + 12) < 62)) {
+  if (S.water < canCap() && [...FL.map(f => f.well), ORCH_WELL].some(w => dist(P.x, P.y, w.x + w.w / 2, w.y + w.h + 12) < 62)) {
     G.wellAcc = (G.wellAcc || 0) + dt;
     if (G.wellAcc > .18) { G.wellAcc = 0; S.water++; tone(500 + S.water * 40, .07, 'sine', .05); if (S.water === canCap()) floatText(P.x, P.y - 60, '💧 Arrosoir plein !', '#6bd4ff'); }
   }
@@ -1221,7 +1252,7 @@ function farmUpdate(dt) {
       for (let i = 0; i < f.own; i++) {
         const r = f.pr(i); if (!inRect(P.x, P.y, r, 4)) continue;
         const p = f.plots[i];
-        if (p.s === -1) { plant(f, i); if (invQ('rareseed') > 0) { addInv('rareseed', -1); p.rare = true; } sfx('pick'); floatText(r.x + r.w / 2, r.y, `${cropOf(p).e} Planté !${p.rare ? ' 🔆 x3' : ''}`, p.rare ? '#ffd34a' : '#8fe36a'); G.farmCD = .2; if (S.ftut === 0) S.ftut = 1; }
+        if (p.s === -1) { plant(f, i); sfx('pick'); floatText(r.x + r.w / 2, r.y, `${cropOf(p).e} Planté !${p.rare ? ' 🔆 x3' : ''}`, p.rare ? '#ffd34a' : '#8fe36a'); G.farmCD = .2; if (S.ftut === 0) S.ftut = 1; }
         else if (p.s === 3) { harvest(f, i); G.farmCD = .2; }
         else if (!p.w) {
           if (waterPlot(p)) { tone(900, .12, 'sine', .06); floatText(r.x + r.w / 2, r.y, '💧', '#6bd4ff'); G.farmCD = .2; if (S.ftut === 1) S.ftut = 2; for (let k = 0; k < 6; k++) G.parts.push({ x: r.x + R() * r.w, y: r.y + R() * 20, vx: 0, vy: 60, t: 0, life: .4, c: '#6bd4ff', s: 3 }); }
@@ -1233,14 +1264,17 @@ function farmUpdate(dt) {
         break outer;
       }
     }
+    if (G.farmCD <= 0 && inRect(P.x, P.y, ORCHARD, 10)) for (let i = 0; i < S.orchard.own; i++) { const sp = treeSpot(i); if (dist(P.x, P.y, sp.x, sp.y + 10) < 40) { treeStep(i); break; } }
   }
   // bouton contextuel : atelier, ou choix de semence près du panneau d'un champ
   let ctxT = null, seedF = null;
   BUILDINGS.forEach((b, i) => { const r = workRect(i); if (dist(P.x, P.y, r.x + r.w / 2, r.y + r.h + 22) < 52) ctxT = b; });
-  let merch = !ctxT && dist(P.x, P.y, MERCHANT.x, MERCHANT.y) < 70, garden = !ctxT && !merch && inRect(P.x, P.y, DECO_AREA);
-  if (!ctxT && !merch && !garden) for (const f of FL) { const sx = f.id === 'home' ? f.rect.x + 300 : f.rect.x + f.rect.w / 2; if (dist(P.x, P.y, sx, f.rect.y + 14) < 70) seedF = f; }
+  let orch = !ctxT && dist(P.x, P.y, ORCH_SIGN.x, ORCH_SIGN.y + 20) < 75;
+  let merch = !ctxT && !orch && dist(P.x, P.y, MERCHANT.x, MERCHANT.y) < 70, garden = !ctxT && !merch && inRect(P.x, P.y, DECO_AREA);
+  if (!ctxT && !orch && !merch && !garden) for (const f of FL) { const sx = f.id === 'home' ? f.rect.x + 300 : f.rect.x + f.rect.w / 2; if (dist(P.x, P.y, sx, f.rect.y + 14) < 70) seedF = f; }
   const btn = $('#ctx-btn');
   if (ctxT) { const txt = S.works[ctxT.id] ? `${ctxT.e} Entrer : ${ctxT.n}` : `🔨 ${ctxT.n} : construire`; if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.id = ctxT.id; btn.dataset.kind = 'work'; btn.classList.remove('hidden'); }
+  else if (orch) { const txt = '🌳 Verger magique'; if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.kind = 'orchard'; btn.classList.remove('hidden'); }
   else if (merch) { const txt = '🛒 Voir le marchand ambulant'; if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.kind = 'merchant'; btn.classList.remove('hidden'); }
   else if (garden) { const txt = '🏛️ Décorations du royaume'; if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.kind = 'decos'; btn.classList.remove('hidden'); }
   else if (seedF) { const c = CMAP[seedF.sel] || CMAP.wheat, txt = `🌱 Semence : ${c.e} ${c.n} ▸ changer`; if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.id = seedF.id; btn.dataset.kind = 'seed'; btn.classList.remove('hidden'); }
@@ -1248,7 +1282,7 @@ function farmUpdate(dt) {
 }
 function ctxAction() {
   const btn = $('#ctx-btn'); audio();
-  if (btn.dataset.kind === 'merchant' || btn.dataset.kind === 'decos') { openPanel(btn.dataset.kind); return; }
+  if (btn.dataset.kind === 'merchant' || btn.dataset.kind === 'decos' || btn.dataset.kind === 'orchard') { openPanel(btn.dataset.kind); return; }
   if (btn.dataset.kind === 'seed') {
     const f = fieldList().find(x => String(x.id) === btn.dataset.id); if (!f) return;
     const cs = fieldCrops(f), i = cs.findIndex(c => c.id === f.sel), nx = cs[(i + 1) % cs.length];
@@ -1256,6 +1290,50 @@ function ctxAction() {
     return;
   }
   openWorks(btn.dataset.id);
+}
+function orchardHTML() {
+  const now = Date.now(), O = S.orchard, nb = invQ('rareseed');
+  let h = `<div class="box" id="s-orch" style="margin-top:14px"><h2>✨ Verger magique</h2>
+    <p class="sub">Plante une <b>graine rare 🔆</b> sur un emplacement du verger (à droite de ta ferme) : elle devient un arbre magnifique. Arrose-le avec ${TREE_WATER} 💧, puis reviens <b>24 h plus tard</b> réclamer ses pièces. À chaque récolte, l'arbre grandit et rapporte plus (jusqu'au niveau ${TREE_MAX}).</p>
+    <p class="sub">🔆 Graines rares : <b>${nb}</b> · achète-les au <b>marchand ambulant</b> 🦡 (Garde-manger), dans les coffres ou avec une pub.</p><div class="grid">`;
+  for (let i = 0; i < ORCH_N; i++) {
+    const T = O.trees[i], pal = TREE_PAL[i], own = i < O.own;
+    let st, act = '';
+    if (!own) { st = 'Emplacement à débloquer'; act = i === O.own ? `<button class="btn small orange" data-act="orchbuy" ${S.coins >= ORCH_COST[i] ? '' : 'disabled'}>🔓 ${fmt(ORCH_COST[i])} 🪙</button>` : '<button class="btn small" disabled>🔒 Débloque le précédent</button>'; }
+    else if (!T.lv) st = nb ? 'Libre : marche dessus pour planter une graine rare' : 'Libre : il te faut une graine rare 🔆';
+    else if (!T.w) st = `<b>À arroser</b> (${TREE_WATER} 💧) pour lancer la journée`;
+    else if (now < T.t) { st = `Pièces dans <b>${fmtDur((T.t - now) / 1000)}</b>`; act = `<button class="btn small purple" data-act="treead" data-id="${i}" ${G.time - ((G.treeAd || {})[i] || -999) > 300 ? '' : 'disabled'}>⏩ −3 h ▶ pub</button>`; }
+    else st = `<b style="color:#b8860b">Prêt !</b> Va le récolter au verger`;
+    h += `<div class="ucard"><div class="top"><div class="ic">${own ? (T.lv ? '🌳' : '🔆') : '🔒'}</div><div><b>${T.lv ? pal.n : 'Emplacement ' + (i + 1)}</b><div class="lv" style="color:#b8860b">${T.lv ? '★'.repeat(T.lv) + '☆'.repeat(TREE_MAX - T.lv) + ' · ' + fmt(treeGain(T.lv)) + ' 🪙 / jour' : ''}</div></div></div><div class="d">${st}</div>${act}</div>`;
+  }
+  return h + '</div></div>';
+}
+function treeHint(t) { if (G.time - (G.lastTreeHint || -9) > 2.5) { G.lastTreeHint = G.time; floatText(P.x, P.y - 64, t, '#fff3c4'); } }
+function treeStep(i) {
+  const T = S.orchard.trees[i], sp = treeSpot(i), pal = TREE_PAL[i], now = Date.now();
+  G.farmCD = .4;
+  if (!T.lv) {
+    if (invQ('rareseed') <= 0) { treeHint('🔆 Il faut une graine rare (marchand ambulant)'); return; }
+    addInv('rareseed', -1); T.lv = 1; T.w = false; T.t = 0;
+    sfx('tree'); sparkle(sp.x, sp.y - 30, pal.leaf[2], 18); confetti(sp.x, sp.y - 40, 30, [...pal.leaf, '#ffd34a']);
+    floatText(sp.x, sp.y - 80, `🌱 ${pal.n} planté !`, '#fff3c4', 1.2);
+    toast(`🌳 ${pal.n} planté ! Arrose-le (${TREE_WATER} 💧) : 24 h plus tard, il donnera des pièces.`, 'gold', 4200); return;
+  }
+  if (!T.w) {
+    if (S.water < TREE_WATER) { treeHint(`💧 Il faut ${TREE_WATER} gouttes : puits du verger`); sfx('no'); return; }
+    S.water -= TREE_WATER; T.w = true; T.t = now + TREE_DAY; track('water');
+    tone(700, .2, 'sine', .06); tone(1050, .25, 'sine', .05, .12);
+    for (let k = 0; k < 16; k++) G.parts.push({ x: sp.x + (R() - .5) * 90, y: sp.y - 150 + R() * 60, vx: 0, vy: 120, t: 0, life: .6, c: '#6bd4ff', s: 3 });
+    floatText(sp.x, sp.y - 90, '💧 Arrosé ! Pièces dans 24 h', '#9fe3ff', 1.1); return;
+  }
+  if (now < T.t) { treeHint(`⏳ ${pal.n} : pièces dans ${fmtDur((T.t - now) / 1000)}`); return; }
+  const c = treeGain(T.lv);
+  addCoins(c); T.lv = Math.min(TREE_MAX, T.lv + 1); T.w = false; T.t = 0; G.shake = 8;
+  sfx('jackpot'); sfx('tree'); confetti(sp.x, sp.y - 80, 70, ['#ffd34a', '#fff3b0', '#e8a52a', pal.leaf[2]]);
+  for (let k = 0; k < 24; k++) { const a = -Math.PI / 2 + (R() - .5) * 2.2, v = 160 + R() * 200; G.parts.push({ x: sp.x, y: sp.y - 100, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 520, t: 0, life: 1, c: R() < .5 ? '#ffd34a' : '#f2a93b', s: 5, sq: true }); }
+  floatText(sp.x, sp.y - 120, `+${fmt(c)} 🪙`, '#ffe066', 1.8);
+  const m = adMult();
+  promptToast(`🌳 ${pal.n} : +${fmt(c)} 🪙${T.lv > 1 ? ` · l'arbre grandit (niv. ${T.lv})` : ''}`, `x${m} ▶`, () => Platform.rewarded(() => { addCoins(c * (m - 1)); toast(`🌳 Récolte magique x${m} : +${fmt(c * (m - 1))} 🪙`, 'gold'); }));
 }
 function openWorks(id) { G.focusWork = id; openPanel('works'); }
 
@@ -1576,8 +1654,16 @@ function guardMove(g, tx, ty, s, dt) {
   if (Math.hypot(g.x - ox, g.y - oy) < st * .3) { g.stuck = (g.stuck || 0) + dt; if (g.stuck > .6) { g.stuck = 0; return true; } } else g.stuck = 0;
   return l < 8;
 }
+// un chien qui repère le loup aboie et appelle les chiens voisins de sa zone
+function dogAlert(g) {
+  floatText(g.x, g.y - 52, 'Ouaf !', '#ff6b5a'); sfx('bark');
+  for (const o of guards) {
+    if (o === g || o.zone !== g.zone || (o.state !== 'patrol' && o.state !== 'search')) continue;
+    if (dist(o.x, o.y, g.x, g.y) < 460) { o.state = 'chase'; o.lost = -1.6; o.chased = true; floatText(o.x, o.y - 52, '!', '#ff6b5a'); }
+  }
+}
 function updateGuards(dt) {
-  const det0 = 125 * (1 - stealth()) * (EV.sleep ? .75 : 1);
+  const det0 = DOG_DET * (1 - stealth()) * (EV.sleep ? .75 : 1);
   for (const g of guards) {
     g.t += dt;
     if (!unlocked(g.zone)) continue;
@@ -1586,23 +1672,23 @@ function updateGuards(dt) {
     const det = det0 * g.det;
     const see = guardCanSee(g, det);
     if (G.lure && g.state !== 'eat' && g.state !== 'gloat' && dist(g.x, g.y, G.lure.x, G.lure.y) < 340) g.state = 'lure';
-    const base = 155 * g.spd * (EV.sleep ? .85 : 1);
+    const base = 172 * g.spd * (EV.sleep ? .85 : 1);
     switch (g.state) {
       case 'patrol':
-        if (guardMove(g, g.wx, g.wy, 62, dt)) {
+        if (guardMove(g, g.wx, g.wy, 74, dt)) {
           for (let t = 0; t < 10; t++) { const a = R() * TAU, r = 60 + R() * 240, x = g.hx + Math.cos(a) * r, y = g.hy + Math.sin(a) * r; if (!blocked(x, y, 16) && zoneAt(x, y) === g.zone && !nearDepot(x, y, 420) && !inReserved(x, y, 60)) { g.wx = x; g.wy = y; break; } }
         }
-        if (see && P.invT <= 0) { g.state = 'chase'; g.lost = 0; g.chased = true; sfx('alert'); }
+        if (see && P.invT <= 0) { g.state = 'chase'; g.lost = 0; g.chased = true; sfx('alert'); dogAlert(g); }
         break;
       case 'chase':
         guardMove(g, P.x, P.y, base, dt);
         if (see) g.lost = 0; else g.lost += dt;
-        if (g.lost > 1.1 || dP > det * 2.3) { g.state = 'search'; g.timer = 2.5; g.wx = P.x; g.wy = P.y; }
+        if (g.lost > 1.8 || dP > det * 2.8) { g.state = 'search'; g.timer = 4; g.wx = P.x; g.wy = P.y; }
         break;
       case 'search':
         g.timer -= dt;
-        if (guardMove(g, g.wx, g.wy, 80, dt)) { g.wx = g.x + (R() - .5) * 160; g.wy = g.y + (R() - .5) * 160; }
-        if (see && P.invT <= 0) { g.state = 'chase'; g.lost = 0; sfx('alert'); }
+        if (guardMove(g, g.wx, g.wy, 110, dt)) { g.wx = g.x + (R() - .5) * 200; g.wy = g.y + (R() - .5) * 200; }
+        if (see && P.invT <= 0) { g.state = 'chase'; g.lost = 0; sfx('alert'); dogAlert(g); }
         else if (g.timer <= 0) { g.state = 'patrol'; g.wx = g.hx; g.wy = g.hy; if (g.chased) { g.chased = false; track('escape'); floatText(g.x, g.y - 50, 'Grrr… perdu !', '#fff'); } }
         break;
       case 'lure':
@@ -1643,7 +1729,7 @@ function updateItems(dt) {
   const mr = magnetR(), full = S.bag.length >= bagCap();
   for (let i = G.items.length - 1; i >= 0; i--) {
     const it = G.items[i];
-    if (it.drop > 0) { it.drop = Math.max(0, it.drop - dt * 2); continue; }
+    if (it.drop > 0) { it.drop = Math.max(0, it.drop - dt * 2); if (it.drop === 0 && it.rain) { sparkle(it.x, it.y + 6, it.big ? '#fff3b0' : '#ffd34a', it.big ? 12 : 4); if (it.big) G.shake = Math.max(G.shake, 4); } continue; }
     const d = dist(it.x, it.y, P.x, P.y);
     const canTake = it.k === 'coin' || it.k === 'scroll' || !full;
     if (canTake && d < mr && P.stunT <= 0) {
@@ -1667,22 +1753,34 @@ function updateDeal(dt) {
   }
   if (d.t <= 0) { toast('⌛ La promo est terminée…', 'bad'); endDeal(); }
 }
+const RAIN_LEN = 20;
 function updateEvents(dt) {
   if (G.chest) {
     G.chest.t -= dt;
     if (dist(G.chest.x, G.chest.y, P.x, P.y) < 38) { const t = G.chest.type; G.chest = null; openChest(t); }
     else if (G.chest.t <= 0) { G.chest = null; toast('🧰 Le coffre a disparu…', 'bad'); }
-  } else { G.chestNext -= dt * (WEV.chest || 1); if (G.chestNext <= 0 && S.tut >= 3) { G.chestNext = 130 + R() * 110; spawnChest(); } }
+  } else { G.chestNext -= dt * (WEV.chest || 1); if (G.chestNext <= 0 && S.tut >= 3) { G.chestNext = 95 + R() * 80; spawnChest(); } }
+  if (G.rainBanner > 0) G.rainBanner -= dt;
+  if (G.rainClean > 0) { G.rainClean -= dt; if (G.rainClean <= 0) G.items = G.items.filter(it => !it.rain); }
   if (G.rainT > 0) {
     G.rainT -= dt;
-    if (R() < dt * 5) {
-      const a = R() * TAU, r = 60 + R() * 380, x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r, zi = zoneAt(x, y);
-      if (unlocked(zi) && !blocked(x, y, 12)) { const it = spawnItem(zi, x, y, 'coin'); it.drop = 1; }
+    // averse dense : de plus en plus forte, avec des sacs d'or (jackpots)
+    G.rainAcc = (G.rainAcc || 0) + dt * (10 + 8 * (1 - G.rainT / RAIN_LEN));
+    while (G.rainAcc >= 1) {
+      G.rainAcc--;
+      const a = R() * TAU, r = 50 + R() * 400, x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r, zi = zoneAt(x, y);
+      if (!unlocked(zi) || blocked(x, y, 12)) continue;
+      const it = spawnItem(zi, x, y, 'coin'); it.drop = 1 + R() * .7; it.rain = true;
+      it.a = Math.round(it.a + 2 + S.den * 1.5); if (R() < .07) { it.big = true; it.a *= 8; }
     }
-    if (G.rainT <= 0) toast('🌤️ La pluie de pièces est finie');
+    if (G.rainT <= 0) { G.rainClean = 30; toast(`🌤️ Fin de la pluie d'or : ${G.rainCnt || 0} pièces ramassées, +${fmt(G.rainGot || 0)} 🪙`, 'gold', 4000); sfx('deposit'); }
   } else {
     G.rainNext -= dt;
-    if (G.rainNext <= 0 && S.tut >= 3) { G.rainT = 15; G.rainNext = 300; toast('🌧️🪙 Pluie de pièces ! Ramasse-en un max !', 'gold'); sfx('deal'); }
+    if (G.rainNext <= 12 && !G.rainWarn && S.tut >= 3) { G.rainWarn = true; toast('☁️✨ Des nuages dorés approchent… Prépare-toi !'); tone(330, .6, 'sine', .05, 0, 1.5); }
+    if (G.rainNext <= 0 && S.tut >= 3) {
+      G.rainT = RAIN_LEN; G.rainNext = 300; G.rainWarn = false; G.rainGot = 0; G.rainCnt = 0; G.rainBanner = 2.8; G.shake = 14;
+      sfx('rainstart'); confetti(P.x, P.y - 60, 60, ['#ffd34a', '#ffe9a0', '#f2a93b']);
+    }
   }
 }
 const TUTO = [
@@ -2001,6 +2099,84 @@ function drawPlant(cx, cy, s, t, c) {
   for (const [dx, dy] of [[-sz * .7, 0], [sz * .7, 0], [0, -sz * .6]]) { ctx.beginPath(); ctx.ellipse(cx + dx + sw, cy + dy - sz * .4, sz * .65, sz * .45, dx * .05, 0, TAU); ctx.fill(); ctx.stroke(); }
   if (s === 2) { ell(cx + sw, cy - sz - 2, 2.5, 2.5, '#ffe9a8'); }
   if (s === 3) drawEmo(c.e, 15, cx + sw, cy - sz - 4);
+}
+function drawOrchard(vx0, vy0, vx1, vy1) {
+  const O = ORCHARD;
+  if (O.x > vx1 || O.x + O.w < vx0 || O.y - 40 > vy1 || O.y + O.h < vy0) return;
+  // pelouse soignée bordée de pierres
+  ctx.fillStyle = 'rgba(70,110,50,.35)'; ctx.beginPath(); ctx.roundRect(O.x, O.y, O.w, O.h, 22); ctx.fill();
+  const g = ctx.createRadialGradient(O.x + O.w / 2, O.y + O.h * .7, 20, O.x + O.w / 2, O.y + O.h * .7, O.w * .6);
+  g.addColorStop(0, 'rgba(255,236,160,.16)'); g.addColorStop(1, 'rgba(255,236,160,0)'); ctx.fillStyle = g; ctx.fill();
+  ctx.fillStyle = '#9a9184';
+  for (let a = 0; a < 1; a += .018) {
+    const per = 2 * (O.w + O.h), d = a * per;
+    let x, y; if (d < O.w) { x = O.x + d; y = O.y; } else if (d < O.w + O.h) { x = O.x + O.w; y = O.y + d - O.w; } else if (d < 2 * O.w + O.h) { x = O.x + O.w - (d - O.w - O.h); y = O.y + O.h; } else { x = O.x; y = O.y + O.h - (d - 2 * O.w - O.h); }
+    ell(x, y, 5 + (a * 97 % 1) * 3, 3.5, (a * 31 % 1) < .5 ? '#a49b8c' : '#8c8476');
+  }
+  // allée dallée
+  for (let i = 0; i < 9; i++) ell(O.x + 40 + i * 50, O.y + O.h - 26, 15, 6, 'rgba(190,178,150,.7)');
+  // emplacements
+  for (let i = 0; i < ORCH_N; i++) {
+    const sp = treeSpot(i), T = S.orchard.trees[i], own = i < S.orchard.own;
+    ell(sp.x, sp.y + 4, 40, 14, own ? 'rgba(92,64,40,.55)' : 'rgba(60,50,40,.3)');
+    if (!own) { ctx.font = '700 12px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillText(`🔒 ${fmt(ORCH_COST[i])} 🪙`, sp.x, sp.y + 4); continue; }
+    if (!T.lv) {
+      ctx.globalAlpha = .35 + Math.sin(G.t * 3 + i) * .2; ell(sp.x, sp.y + 4, 30, 10, '#ffd34a'); ctx.globalAlpha = 1;
+      drawEmo('🔆', 20, sp.x, sp.y - 12 + Math.sin(G.t * 3 + i) * 3);
+    }
+  }
+  // panneau
+  const sx = ORCH_SIGN.x, sy = ORCH_SIGN.y;
+  ctx.fillStyle = '#5a4030'; ctx.fillRect(sx - 3, sy, 6, 34);
+  ctx.fillStyle = '#2c2620'; ctx.beginPath(); ctx.roundRect(sx - 82, sy - 16, 164, 30, 8); ctx.fill();
+  ctx.strokeStyle = '#e0b45a'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.font = '700 14px Georgia,"Times New Roman",serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f3d68a'; ctx.fillText('✨ Verger magique', sx, sy - 1);
+}
+function drawMagicTree(i) {
+  const T = S.orchard.trees[i]; if (!T.lv) return;
+  const sp = treeSpot(i), pal = TREE_PAL[i], now = Date.now(), ready = T.w && now >= T.t;
+  const pr = T.w ? Math.max(0, Math.min(1, 1 - (T.t - now) / TREE_DAY)) : 0;
+  const s = (.46 + T.lv * .055) * (.92 + pr * .08), x = sp.x, y = sp.y, sw = Math.sin(G.t * 1.1 + i * 1.7) * 2.5 * s;
+  if (ready) {
+    const a = .3 + Math.sin(G.t * 3) * .1, r = 125 * s, g = ctx.createRadialGradient(x, y - 110 * s, 10, x, y - 110 * s, r);
+    g.addColorStop(0, `rgba(255,224,120,${a})`); g.addColorStop(1, 'rgba(255,224,120,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - 110 * s, r, 0, TAU); ctx.fill();
+  }
+  ell(x + 18 * s, y + 4, 58 * s, 16 * s, 'rgba(20,28,16,.3)');
+  // tronc noueux et racines
+  ctx.fillStyle = pal.trunk; ctx.beginPath();
+  ctx.moveTo(x - 16 * s, y + 2); ctx.bezierCurveTo(x - 8 * s, y - 30 * s, x - 14 * s, y - 60 * s, x - 9 * s + sw * .4, y - 95 * s);
+  ctx.lineTo(x + 9 * s + sw * .4, y - 95 * s); ctx.bezierCurveTo(x + 12 * s, y - 60 * s, x + 7 * s, y - 30 * s, x + 16 * s, y + 2); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = pal.trunk; ctx.lineCap = 'round'; ctx.lineWidth = 5 * s;
+  ctx.beginPath(); ctx.moveTo(x - 10 * s, y - 2); ctx.quadraticCurveTo(x - 22 * s, y, x - 30 * s, y + 6); ctx.moveTo(x + 10 * s, y - 2); ctx.quadraticCurveTo(x + 22 * s, y, x + 28 * s, y + 7);
+  ctx.moveTo(x - 4 * s + sw * .3, y - 80 * s); ctx.lineTo(x - 26 * s + sw * .6, y - 108 * s); ctx.moveTo(x + 4 * s + sw * .3, y - 76 * s); ctx.lineTo(x + 28 * s + sw * .6, y - 104 * s); ctx.stroke(); ctx.lineCap = 'butt';
+  ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.fillRect(x - 7 * s, y - 88 * s, 4 * s, 82 * s);
+  // feuillage en grappes, trois tons, lumière venant du haut à gauche
+  const C = [[0, -138, 50], [-40, -116, 38], [40, -114, 38], [-24, -164, 34], [26, -166, 32], [0, -186, 26], [-56, -96, 24], [56, -94, 24], [-12, -110, 30], [16, -128, 32]];
+  const cx = x + sw;
+  for (const [dx, dy, r] of C) { ctx.fillStyle = pal.leaf[0]; ctx.beginPath(); ctx.arc(cx + dx * s + 4 * s, y + dy * s + 6 * s, r * s, 0, TAU); ctx.fill(); }
+  for (const [dx, dy, r] of C) { ctx.fillStyle = pal.leaf[1]; ctx.beginPath(); ctx.arc(cx + dx * s, y + dy * s, r * s * .92, 0, TAU); ctx.fill(); }
+  for (const [dx, dy, r] of C) if (dy < -120 || dx < 0) { ctx.fillStyle = pal.leaf[2]; ctx.globalAlpha = .75; ctx.beginPath(); ctx.arc(cx + dx * s - r * s * .3, y + dy * s - r * s * .32, r * s * .45, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
+  // fruits : fleurs pendant la pousse, pièces d'or quand c'est prêt
+  const F = [[-30, -120], [28, -132], [-8, -160], [44, -100], [-48, -100], [10, -112], [-22, -146], [30, -158]];
+  const nF = ready ? F.length : T.w ? Math.floor(pr * F.length) : 0;
+  for (let k = 0; k < nF; k++) {
+    const fx = cx + F[k][0] * s, fy = y + F[k][1] * s + (ready ? Math.sin(G.t * 3 + k) * 1.5 : 0);
+    if (ready) { ctx.fillStyle = '#f5c542'; ctx.strokeStyle = '#9a6a12'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(fx, fy, 6.5 * s + 1, 0, TAU); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.arc(fx - 2, fy - 2, 2, 0, TAU); ctx.fill(); }
+    else { ctx.fillStyle = '#fff8e6'; ctx.beginPath(); ctx.arc(fx, fy, 3.5 * s, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffd34a'; ctx.beginPath(); ctx.arc(fx, fy, 1.5 * s, 0, TAU); ctx.fill(); }
+  }
+  if (R() < (ready ? .25 : .07)) G.parts.push({ x: cx + (R() - .5) * 110 * s, y: y - 90 * s - R() * 100 * s, vx: (R() - .5) * 10, vy: -16 - R() * 14, t: 0, life: 1.4, c: ready ? '#ffe27a' : pal.leaf[2], s: 2.5 });
+  // état au-dessus de l'arbre
+  const top = y - 225 * s + Math.sin(G.t * 3 + i) * 3;
+  if (ready) drawEmo('🪙', 26, x, top);
+  else if (!T.w) drawEmo('💧', 22, x, top);
+  if (dist(P.x, P.y, x, y) < 230) {
+    const txt = ready ? `Réclamer ${fmt(treeGain(T.lv))} 🪙` : T.w ? `⏳ ${fmtDur((T.t - now) / 1000)}` : `Arroser (${TREE_WATER} 💧)`;
+    ctx.font = '700 12px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(txt).width + 18;
+    ctx.fillStyle = 'rgba(26,22,14,.78)'; ctx.beginPath(); ctx.roundRect(x - w / 2, y + 16, w, 20, 10); ctx.fill();
+    ctx.fillStyle = ready ? '#ffe27a' : '#fff'; ctx.fillText(txt, x, y + 26);
+    ctx.fillStyle = '#e0b45a'; ctx.font = '700 10px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.fillText('★'.repeat(T.lv) + '☆'.repeat(TREE_MAX - T.lv), x, y + 44);
+  }
 }
 function drawFields(vx0, vy0, vx1, vy1) {
   for (const f of fieldList(true)) {
@@ -2474,6 +2650,15 @@ function drawBush(b) {
 function drawItem(it) {
   const bob = Math.sin(G.t * 3 + it.ph) * 3, dy = it.drop * 220;
   if (it.k === 'scroll') { ctx.globalAlpha = .4 + Math.sin(G.t * 4) * .2; ell(it.x, it.y, 26, 10, '#b05cff'); ctx.globalAlpha = 1; drawEmo('📜', 28, it.x, it.y - 14 + bob); if (R() < .15) G.parts.push({ x: it.x + (R() - .5) * 24, y: it.y - 10, vx: 0, vy: -40, t: 0, life: .8, c: '#d9b8ff', s: 3 }); return; }
+  if (it.k === 'coin' && it.rain) {
+    const sz = it.big ? 32 : 21, sh = 1 - Math.min(1, dy / 300);
+    ell(it.x, it.y + 2, (it.big ? 15 : 10) * (.4 + sh * .6), 4, `rgba(0,0,0,${.12 + sh * .14})`);
+    if (dy > 0) { const g = ctx.createLinearGradient(0, it.y - dy - 90, 0, it.y - dy); g.addColorStop(0, 'rgba(255,215,90,0)'); g.addColorStop(1, 'rgba(255,225,120,.75)'); ctx.fillStyle = g; ctx.fillRect(it.x - (it.big ? 4 : 2), it.y - dy - 90, it.big ? 8 : 4, 80); }
+    else { ctx.globalAlpha = .3 + Math.sin(G.t * 6 + it.ph) * .2; ell(it.x, it.y, it.big ? 26 : 16, it.big ? 9 : 6, '#ffd34a'); ctx.globalAlpha = 1; }
+    if (it.big) { ctx.globalAlpha = .45 + Math.sin(G.t * 8) * .2; const g = ctx.createRadialGradient(it.x, it.y - 16 - dy, 2, it.x, it.y - 16 - dy, 34); g.addColorStop(0, 'rgba(255,240,170,.9)'); g.addColorStop(1, 'rgba(255,200,60,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(it.x, it.y - 16 - dy, 34, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.save(); ctx.translate(it.x, it.y - 12 + bob - dy); ctx.scale(Math.abs(Math.cos(G.t * 5 + it.ph)) * .7 + .3, 1); drawEmo(it.big ? '💰' : '🪙', sz, 0, 0); ctx.restore();
+    return;
+  }
   if (it.k === 'coin' || it.k === 'wood' || it.k === 'stone') {
     ell(it.x, it.y + 2, 10, 4, 'rgba(0,0,0,.22)');
     drawEmo(RES[it.k].e, it.k === 'coin' ? 20 : 24, it.x, it.y - 12 + bob - dy);
@@ -2506,7 +2691,7 @@ function drawDeal(d) {
   ctx.strokeStyle = p > .35 ? '#ffd34a' : '#ff5a4a'; ctx.beginPath(); ctx.arc(d.x, d.y - 22, 30, -Math.PI / 2, -Math.PI / 2 + TAU * p); ctx.stroke();
 }
 function drawGuard(g) {
-  const det = 125 * (1 - stealth()) * (EV.sleep ? .75 : 1) * g.det;
+  const det = DOG_DET * (1 - stealth()) * (EV.sleep ? .75 : 1) * g.det;
   const dP = dist(g.x, g.y, P.x, P.y);
   if ((g.state === 'patrol' || g.state === 'search') && dP < det * 1.7) {
     ctx.fillStyle = g.state === 'search' ? 'rgba(255,180,60,.12)' : 'rgba(255,80,60,.08)';
@@ -2605,6 +2790,7 @@ function drawGround(vx0, vy0, vx1, vy1) {
   }
   drawPools(vx0, vy0, vx1, vy1);
   drawFields(vx0, vy0, vx1, vy1);
+  drawOrchard(vx0, vy0, vx1, vy1);
   drawDecos(vx0, vy0, vx1, vy1);
   // zone de dépôt
   const pulse = Math.sin(G.t * 3) * 6;
@@ -2667,6 +2853,7 @@ function render() {
   if (G.lure) list.push([G.lure.y, 7, G.lure]);
   if (G.chest && inV(G.chest.x, G.chest.y)) list.push([G.chest.y, 9, G.chest]);
   if (inV(MERCHANT.x, MERCHANT.y)) list.push([MERCHANT.y, 10, MERCHANT]);
+  for (let i = 0; i < ORCH_N; i++) { const sp = treeSpot(i); if (S.orchard.trees[i].lv && inV(sp.x, sp.y)) list.push([sp.y, 12, i]); }
   for (const pr of props) if (inV(pr.x, pr.y) || pr.t === 'lighthouse' || pr.t === 'bunting') list.push([pr.y, 11, pr]);
   if (G.state === 'play' || G.state === 'title') list.push([P.y + .1, 8, P]);
   list.sort((a, b) => a[0] - b[0]);
@@ -2679,6 +2866,7 @@ function render() {
       case 9: drawChest(o); break;
       case 10: drawMerchant(); break;
       case 11: drawProp(o); break;
+      case 12: drawMagicTree(o); break;
     }
   }
   updateAmbient(1 / 60, vx0, vy0, vx1, vy1); drawAmbient();
@@ -2709,6 +2897,7 @@ function render() {
     if (S.bag.length >= bagCap() || S.tut === 2 || (S.bag.length >= bagCap() * .7)) { const dp = depots().reduce((a, b) => dist(P.x, P.y, a.x, a.y) < dist(P.x, P.y, b.x, b.y) ? a : b); pointer(dp.x, dp.y, '#8fe36a', '🏠', ''); }
   }
   drawWeather();
+  drawRainFx();
   // étalonnage : lumière chaude venant du haut à gauche, ombres plus froides en bas à droite
   ctx.globalCompositeOperation = 'soft-light';
   const lg = ctx.createLinearGradient(0, 0, VW, VH); lg.addColorStop(0, 'rgba(255,220,160,.22)'); lg.addColorStop(1, 'rgba(30,50,80,.22)');
@@ -2717,6 +2906,50 @@ function render() {
   const vg = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * .5, VW / 2, VH / 2, Math.max(VW, VH) * .78);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, P.shadowT > 0 ? 'rgba(50,20,90,.32)' : 'rgba(10,12,8,.2)');
   ctx.fillStyle = vg; ctx.fillRect(0, 0, VW, VH);
+}
+// effets d'écran de la pluie d'or : lumière dorée, rayons, pièces qui tombent du ciel, bannière et compteur
+const RAINFX = [];
+function drawRainFx() {
+  const on = G.rainT > 0 && G.state === 'play';
+  if (!on && !RAINFX.length && !(G.rainBanner > 0)) return;
+  const k = on ? Math.min(1, (RAIN_LEN - G.rainT) * 2, G.rainT) : 0;
+  if (k > 0) {
+    ctx.fillStyle = `rgba(255,196,70,${.1 * k + Math.sin(G.t * 3) * .02})`; ctx.fillRect(0, 0, VW, VH);
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 5; i++) {
+      const x = ((i * 0.23 + G.t * .02) % 1.2 - .1) * VW, w = 60 + i * 25;
+      const g = ctx.createLinearGradient(x, 0, x + 200, VH); g.addColorStop(0, `rgba(255,220,130,${.1 * k})`); g.addColorStop(1, 'rgba(255,220,130,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + w, 0); ctx.lineTo(x + w + 260, VH); ctx.lineTo(x + 260, VH); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    if (RAINFX.length < 70 && R() < .9) RAINFX.push({ x: R() * VW, y: -20, v: 260 + R() * 260, r: R() * TAU, s: 12 + R() * 12 });
+  }
+  for (let i = RAINFX.length - 1; i >= 0; i--) {
+    const c = RAINFX[i]; c.y += c.v / 60; c.r += .15;
+    if (c.y > VH + 20) { RAINFX.splice(i, 1); continue; }
+    ctx.save(); ctx.translate(c.x, c.y); ctx.scale(Math.abs(Math.cos(c.r)) * .8 + .2, 1); ctx.globalAlpha = .85; drawEmo('🪙', c.s, 0, 0); ctx.restore();
+  }
+  ctx.globalAlpha = 1; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (G.rainBanner > 0) {
+    const t = 2.8 - G.rainBanner, pop = t < .25 ? .4 + t / .25 * .75 : t < .4 ? 1.15 - (t - .25) / .15 * .15 : 1, a = Math.min(1, G.rainBanner / .4);
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(VW / 2, VH * .36); ctx.scale(pop, pop);
+    const fs = Math.min(76, VW / 9);
+    ctx.font = `900 ${fs}px Georgia,"Times New Roman",serif`;
+    const g = ctx.createLinearGradient(0, -fs / 2, 0, fs / 2); g.addColorStop(0, '#fff6c8'); g.addColorStop(.5, '#ffd34a'); g.addColorStop(1, '#c98a1c');
+    ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(60,34,8,.85)'; ctx.strokeText('PLUIE D\'OR !', 0, 0); ctx.fillStyle = g; ctx.fillText('PLUIE D\'OR !', 0, 0);
+    ctx.font = `800 ${Math.round(fs * .3)}px system-ui,"Segoe UI",Roboto,sans-serif`; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(40,24,6,.8)';
+    const sub = 'Ramasse un max de pièces · cherche les 💰 jackpots !'; ctx.strokeText(sub, 0, fs * .68); ctx.fillStyle = '#fff'; ctx.fillText(sub, 0, fs * .68);
+    ctx.restore();
+  }
+  if (on) {
+    const w = Math.min(320, VW - 40), x = VW / 2 - w / 2, y = document.body.classList.contains('touch') ? 252 : 52;
+    ctx.fillStyle = 'rgba(26,22,14,.78)'; ctx.beginPath(); ctx.roundRect(x, y, w, 40, 20); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.roundRect(x + 8, y + 30, w - 16, 5, 3); ctx.fill();
+    const g = ctx.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, '#f2a93b'); g.addColorStop(1, '#ffe27a');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x + 8, y + 30, (w - 16) * G.rainT / RAIN_LEN, 5, 3); ctx.fill();
+    ctx.font = '800 15px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.fillStyle = '#ffe9a0';
+    ctx.fillText(`🪙 ×${G.rainCnt || 0}   +${fmt(G.rainGot || 0)}   ⏱ ${Math.ceil(G.rainT)} s`, VW / 2, y + 16);
+  }
 }
 function pointer(wx, wy, col, icon, label) {
   const sx = (wx - camLeft()) * SCALE, sy = (wy - camTop()) * SCALE, m = 60;
@@ -2745,6 +2978,7 @@ function drawMinimap() {
   mctx.fillStyle = '#2b7fc0'; mctx.fillRect(WATER.x * k, WATER.y * k, WATER.w * k, WATER.h * k);
   mctx.strokeStyle = '#e6cf9c'; mctx.lineWidth = 1.6; mctx.beginPath(); for (const r of ROADS) { mctx.moveTo(r.x1 * k, r.y1 * k); mctx.lineTo(r.x2 * k, r.y2 * k); } mctx.stroke();
   mctx.fillStyle = '#8a5a2b'; for (const f of fieldList()) mctx.fillRect(f.rect.x * k, f.rect.y * k, f.rect.w * k, f.rect.h * k);
+  mctx.fillStyle = '#e0b45a'; mctx.fillRect(ORCHARD.x * k, ORCHARD.y * k, ORCHARD.w * k, ORCHARD.h * k);
   mctx.fillStyle = 'rgba(80,50,30,.55)'; for (const b of rects) if (b.kind !== 'water') mctx.fillRect(b.x * k, b.y * k, Math.max(2, b.w * k), Math.max(2, b.h * k));
   mctx.strokeStyle = 'rgba(0,0,0,.3)'; mctx.lineWidth = 1; ZONES.forEach(z => mctx.strokeRect(z.x * k, z.y * k, z.w * k, z.h * k));
   if (P.flairT > 0) for (const it of G.items) { const d = ITEMS[it.k] || ING[it.k]; if (d && d.r >= 2) { mctx.fillStyle = RARITY[d.r].c; mctx.beginPath(); mctx.arc(it.x * k, it.y * k, d.r === 3 ? 3.5 : 2.5, 0, TAU); mctx.fill(); } }
@@ -2802,7 +3036,7 @@ function promptToast(txt, label, fn, cls = 'gold') {
 /* ================= Panneaux ================= */
 const TABS = [['guide', '❓ Tuto'], ['den', '🏠 Tanière'], ['farm', '🌾 Ferme'], ['works', '🏭 Ateliers'], ['cauldron', '🧪 Chaudron'], ['pantry', '🧺 Garde-manger'], ['book', '📕 Livre'], ['quests', '📜 Quêtes'], ['wardrobe', '🎩 Garde-robe'], ['decos', '🏛️ Décos'], ['ach', '🏆 Succès'], ['settings', '⚙️ Options']];
 // anciens onglets fusionnés : on ouvre l'onglet parent à la bonne section
-const TAB_ALIAS = { collection: ['book', 's-coll'], rank: ['ach', 's-rank'], merchant: ['pantry', 's-merch'] };
+const TAB_ALIAS = { collection: ['book', 's-coll'], rank: ['ach', 's-rank'], merchant: ['pantry', 's-merch'], orchard: ['farm', 's-orch'] };
 let curPanel = 'den';
 function openPanel(p) {
   if (G.state !== 'play') return;
@@ -2946,7 +3180,8 @@ function renderPanel() {
       <p>🎁 <b>Cadeaux de session</b> : en jouant, un cadeau arrive à 3, 4, 5… 10 minutes (du Petit Cadeau au Coffre Mythique), puis un coffre toutes les 10 minutes. Le bouton 🎁 sous tes ressources indique le temps restant.</p>
       <p>▶ <b>Publicités facultatives</b> : elles ne sont jamais obligatoires, mais font gagner beaucoup de temps : doubler une récolte, une vente, une quête ou la récompense du jour, remplir l'arrosoir, avancer les cultures de 10 min, terminer une recette ou une construction, ouvrir un coffre en plus, recevoir une graine rare, relancer le marchand ou une quête.</p>
       <p>🧩 <b>Chaque publicité donne 1 Fragment Déco.</b> Avec 10 / 50 / 200 / 500 fragments, installe des décorations communes, rares, épiques ou légendaires dans le Jardin du Royaume : elles donnent des bonus permanents (récolte, fabrication, XP, stockage, critique, découverte de recettes, objets rares).</p>
-      <p>🦡 <b>Marchand ambulant</b> : à côté du jardin, il vend des graines rares 🔆 (récolte x3) et des ingrédients rares. Ses offres changent toutes les 30 minutes.</p>
+      <p>🦡 <b>Marchand ambulant</b> : à côté du jardin, tu lui achètes des graines rares 🔆 et des ingrédients rares. Ses offres changent toutes les 30 minutes.</p>
+      <p>✨ <b>Verger magique</b> : à droite de ta ferme. Plante-y une graine rare : elle devient un arbre magnifique. Arrose-le (3 💧), puis reviens 24 h plus tard réclamer ses pièces. Chaque récolte fait grandir l'arbre (5 niveaux). 4 emplacements.</p>
       <p>📅 <b>Calendrier de 30 jours</b> : coffre rare au jour 7, coffre épique au jour 14, décoration exclusive au jour 21, skin exclusif au jour 30.</p></div>`;
   }
   if (curPanel === 'decos') {
@@ -2973,7 +3208,8 @@ function renderPanel() {
       <div class="row" style="margin-top:10px"><button class="btn purple small" data-act="rain" ${thirsty && G.time - (G.lastRainAd || -999) > 300 ? '' : 'disabled'}>🌧️ Pluie magique sur tous les champs ▶ pub</button>
       <button class="btn purple small" data-act="grow10" ${allP.some(p => p.s >= 0 && p.s < 3) && G.time - (G.lastGrowAd || -999) > 180 ? '' : 'disabled'}>⏩ Avancer toutes les cultures de 10 min ▶ pub</button>
       <button class="btn purple small" data-act="seedad" ${G.time - (G.lastSeedAd || -999) > 300 ? '' : 'disabled'}>🔆 Graine rare gratuite ▶ pub</button>
-      <span class="cost">🔆 ${invQ('rareseed')} graine${invQ('rareseed') > 1 ? 's' : ''} rare${invQ('rareseed') > 1 ? 's' : ''} (utilisée${invQ('rareseed') > 1 ? 's' : ''} automatiquement à la plantation : récolte x3)</span></div>`;
+      <button class="btn small" data-act="jump" data-id="s-orch">✨ Verger magique</button></div>`;
+    h += orchardHTML();
     h += `<h3>Champs</h3>`;
     for (const f of FLa) {
       const lock = f.id !== 'home' && !unlocked(f.zi), N = f.id === 'home' ? PLOT_N : FIELD_N;
@@ -3058,14 +3294,14 @@ function renderPanel() {
     h += `<div class="gnav" style="margin-top:0"><button class="btn small" data-act="jump" data-id="s-merch">🦡 Marchand ambulant</button></div><h2>🧺 Garde-manger</h2><p class="sub">Tes récoltes, ingrédients et recettes.${S.works.moulin ? '' : ' Tant que le Moulin n\'est pas construit, œufs, miel, lait… sont vendus au dépôt.'}</p>`;
     const row = (k, prod) => { const d = info(k), val = Math.round(d.v * (prod ? valMul() : 1)); return `<div class="rec">${d.e}<div style="flex:1"><b>${d.n}</b> <span class="cost">×${fmt(S.inv[k])}</span><br><small style="color:${RARITY[d.r || 0].c}">${prod ? TIER_N[RMAP[k].tier] : RARITY[d.r || 0].n}</small> <small>· ${fmt(val)} 🪙 pièce</small></div>
       ${prod ? `<button class="btn small ${S.keep[k] ? 'red' : 'ghost'}" data-act="keep" data-id="${k}" title="Le restaurant ne vendra pas cette recette">${S.keep[k] ? '🔒 Gardé' : 'Garder'}</button>` : ''}
-      <button class="btn small orange" data-act="sell" data-id="${k}">Vendre 1</button><button class="btn small orange" data-act="sellall" data-id="${k}">Tout</button></div>`; };
+      ${k === 'rareseed' ? '<span class="cost">✨ À planter au Verger magique</span>' : `<button class="btn small orange" data-act="sell" data-id="${k}">Vendre 1</button><button class="btn small orange" data-act="sellall" data-id="${k}">Tout</button>`}</div>`; };
     h += `<h3>🍽️ Recettes</h3>${prods.length ? prods.map(k => row(k, true)).join('') : '<p class="sub">Aucune recette en stock.</p>'}`;
     h += `<h3>🧺 Ingrédients</h3>${ings.length ? ings.map(k => row(k, false)).join('') : '<p class="sub">Vide. Récolte du blé et explore le monde !</p>'}`;
   }
   if (curPanel === 'pantry') {
     checkMerchant();
     const left = Math.max(0, (S.merchant.t - Date.now()) / 1000);
-    h += `<div class="box den-head" id="s-merch" style="margin-top:18px"><div class="den-ico">🦡</div><div style="flex:1"><h2>Marchand ambulant</h2><p class="sub">Il vend des ingrédients rares et des <b>graines rares 🔆</b> (récolte ×3). Il se trouve à côté du Jardin du Royaume.</p>
+    h += `<div class="box den-head" id="s-merch" style="margin-top:18px"><div class="den-ico">🦡</div><div style="flex:1"><h2>Marchand ambulant</h2><p class="sub">Achète-lui des ingrédients rares et des <b>graines rares 🔆</b> à planter au <b>Verger magique</b> : chaque graine devient un arbre qui donne des pièces tous les jours. Il se trouve à côté du Jardin du Royaume.</p>
       <p class="sub">Nouvelles offres dans <b>${fmtT(left)}</b>.</p></div></div>
       <div class="row" style="margin:10px 0"><button class="btn purple small" data-act="merchreroll" ${G.time - (G.lastMerchAd || -999) > 120 ? '' : 'disabled'}>🔄 Faire revenir le marchand maintenant ▶ pub</button></div><div class="grid">`;
     S.merchant.offers.forEach((o, i) => {
@@ -3253,12 +3489,15 @@ $('#panel-content').addEventListener('click', e => {
   if (act === 'plotad') Platform.rewarded(() => { S.adCD.plot = Date.now() + 20 * 60000; if (id === 'home') { if (S.plotsOwned < PLOT_N) S.plotsOwned++; } else { const st = S.fields[id]; if (st.own < FIELD_N) st.own++; } toast('🌾 Parcelle débloquée !', 'gold'); renderPanel(); });
   if (act === 'buydeco') buyDeco(id);
   if (act === 'buyoffer') buyOffer(+id);
+  if (act === 'orchbuy') { const i = S.orchard.own; if (i < ORCH_N && S.coins >= ORCH_COST[i]) { S.coins -= ORCH_COST[i]; S.orchard.own++; sfx('level'); toast('✨ Nouvel emplacement au verger magique !', 'gold'); renderPanel(); } }
+  if (act === 'treead') { const i = +id; G.treeAd = G.treeAd || {}; G.treeAd[i] = G.time; Platform.rewarded(() => { const T = S.orchard.trees[i]; if (T.w) T.t -= 3 * 3600000; toast(`⏩ ${TREE_PAL[i].n} : 3 h de gagnées !`, 'gold'); renderPanel(); }); }
   if (act === 'merchreroll') { G.lastMerchAd = G.time; Platform.rewarded(() => { genMerchant(); toast('🦡 Le marchand revient avec de nouvelles offres !', 'gold'); renderPanel(); }); }
   if (act === 'daily2') Platform.rewarded(() => { if (S.daily.second === dayNum()) return; S.daily.second = dayNum(); const day = (S.daily.streak - 1) % 30 + 1, r = calReward(day); const rr = (r.chest || r.deco || r.skin) ? { c: Math.round((200 + day * 40) * (1 + .35 * (S.den - 1))), b: 2 } : r; giveCal(rr, 1); toast(`🎁 Récompense bonus du jour : ${rr.t || fmt(rr.c) + ' 🪙 + 2 🦴'}`, 'legend'); renderPanel(); });
   if (act === 'questx2') { const q = S.quests.list.find(x => x.id === id); if (q && q.done && !q.claimed) Platform.rewarded(() => { if (q.claimed) return; const m = adMult(); q.claimed = true; S.bones += q.b * (EV.bones || 1) * m; addCoins(q.c * m); track('quests'); sfx('quest'); toast(`📜 Quête x${m} : +${q.b * (EV.bones || 1) * m} 🦴 +${fmt(q.c * m)} 🪙`, 'legend'); renderPanel(); }); return; }
   if (act === 'questre') { Platform.rewarded(() => { const q = S.quests.list.find(x => x.id === id); if (!q || q.done) return; const tier = Math.min(2, Math.floor((S.den - 1) / 3)); const pool = QUEST_TYPES.filter(t => (!t.req || t.req()) && !S.quests.list.some(x => x.id === t.id)); const t = pick(pool); if (!t) return; Object.assign(q, { id: t.id, k: t.k, n: t.n[tier], p: 0, txt: t.t(t.n[tier]), done: false }); toast(`🔄 Nouvelle quête : ${q.txt}`, 'gold'); renderPanel(); }); return; }
   if (act === 'craft') enqueue(id);
   if (act === 'speed') { Platform.rewarded(() => { const w = S.works[id]; if (w && w.jobs[0]) { w.jobs[0].p = RMAP[w.jobs[0].r].t; tickEconomy(0); toast('⏩ Recette terminée !', 'gold'); renderPanel(); } }); }
+  if ((act === 'sell' || act === 'sellall') && id === 'rareseed') return;
   if (act === 'sell' || act === 'sellall') { const n = act === 'sell' ? 1 : invQ(id), d = info(id); if (n > 0) { const v = Math.round(d.v * (RMAP[id] ? valMul() : 1)) * n; addInv(id, -n); addCoins(v); sfx('coin');
     if (v >= 80 && G.time - (G.lastSaleAd || -999) > 60) { G.lastSaleAd = G.time; const m = adMult(); promptToast(`💰 Vendu ${n} ${d.e} : +${fmt(v)} 🪙`, `x${m} ▶`, () => Platform.rewarded(() => { addCoins(v * (m - 1)); toast(`💰 Vente x${m} : +${fmt(v * (m - 1))} 🪙`, 'gold'); })); }
     else toast(`💰 Vendu ${n} ${d.e} : +${fmt(v)} 🪙`); } }
