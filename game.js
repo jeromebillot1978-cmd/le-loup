@@ -568,8 +568,8 @@ const Platform = {
       // son et pause imposés par la plateforme (changement d'onglet, publicité…)
       G.platMute = bridge.platform.isAudioEnabled === false; applyMute();
       bridge.platform.on(bridge.EVENT_NAME.AUDIO_STATE_CHANGED, on => { G.platMute = !on; applyMute(); });
-      bridge.platform.on(bridge.EVENT_NAME.PAUSE_STATE_CHANGED, p => { G.platPause = !!p; applyMute(); if (p) save(true); });
-      const inter = st => { G.interOpen = st === 'opened'; applyMute(); };
+      bridge.platform.on(bridge.EVENT_NAME.PAUSE_STATE_CHANGED, p => { G.platPause = !!p; applyMute(); if (p) save(true); else resumeAfterAd(); });
+      const inter = st => { G.interOpen = st === 'opened'; applyMute(); if (st === 'closed' || st === 'failed') resumeAfterAd(); };
       inter(bridge.advertisement.interstitialState);
       bridge.advertisement.on(bridge.EVENT_NAME.INTERSTITIAL_STATE_CHANGED, inter);
     } catch (e) { console.warn('Bridge setup', e); }
@@ -628,7 +628,7 @@ const Platform = {
     G.adBusy = true;
     const ok = () => { G.adBusy = false; onAdReward(); ok0(); updateHUD(); save(); };
     const wasPlaying = this.playing;
-    const resume = () => { G.adPause = false; applyMute(); G.adBusy = false; if (wasPlaying) this.cgPlay(true); };
+    const resume = () => { G.adPause = false; G.adBusy = false; resumeAfterAd(); if (wasPlaying) this.cgPlay(true); };
     G.adPause = true; applyMute();
     if (this.cg) {
       // la récompense n'est donnée qu'à la fin de la pub (adFinished) ; adError = pas de pub (ou bloqueur)
@@ -664,7 +664,7 @@ const Platform = {
       if (G.adBusy || !this.cgAds) return;
       const wasPlaying = this.playing;
       let done = false, started = false;
-      const end = () => { if (done) return; done = true; clearTimeout(guard); G.interOpen = false; applyMute(); if (wasPlaying) this.cgPlay(true); };
+      const end = () => { if (done) return; done = true; clearTimeout(guard); G.interOpen = false; resumeAfterAd(); if (wasPlaying) this.cgPlay(true); };
       let guard = setTimeout(() => { if (!started) end(); }, 10000);
       try {
         CG.ad.requestAd('midgame', { adStarted: () => { started = true; this.cgPlay(false); G.interOpen = true; applyMute(); clearTimeout(guard); guard = setTimeout(end, 90000); }, adFinished: end, adError: end });
@@ -674,6 +674,16 @@ const Platform = {
     try { if (this.pg && bridge.advertisement.isInterstitialSupported) bridge.advertisement.showInterstitial(); } catch (e) { }
   },
 };
+// après une pub (ou une pause de la plateforme), le jeu repart tout seul : la page hôte garde souvent
+// le focus clavier après la pub, on le reprend sans attendre un clic du joueur, et on relâche les touches
+function resumeAfterAd() {
+  if (!document.hidden) G.platPause = false;
+  applyMute();
+  try { for (const k in keys) keys[k] = false; } catch (e) { }
+  try { window.focus(); const cv = document.getElementById('game'); if (cv) { cv.tabIndex = -1; cv.focus({ preventScroll: true }); } } catch (e) { }
+  try { if (AC && AC.state === 'suspended') AC.resume().catch(() => { }); } catch (e) { }
+  try { last = performance.now(); } catch (e) { }
+}
 // le jeu se tait quand la plateforme le demande, pendant une pub, ou quand il est en pause
 function applyMute() { setMute(!!(G.platMute || G.platPause || G.adPause || G.interOpen)); }
 const platformHold = () => !!(G.adPause || G.platPause || G.interOpen);
