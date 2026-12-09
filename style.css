@@ -273,11 +273,11 @@ button.citem:disabled{cursor:default}
 
 /* ---------- popups ---------- */
 #popup{position:fixed;inset:0;background:rgba(14,12,8,.6);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);display:grid;place-items:center;z-index:60;padding:12px}
-.popbox{width:min(520px,100%);max-height:96%;overflow:auto;background:var(--paper);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.5);padding:22px;text-align:center;animation:pin .25s ease-out}
+.popbox{width:min(520px,100%);max-height:96%;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;background:var(--paper);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.5);padding:22px;text-align:center;animation:pin .25s ease-out}
 .popbox h2{font-size:21px;font-weight:700;margin-bottom:8px}
 .popbox p{font-size:13.5px;color:var(--ink2);line-height:1.45}
 .popbox .big-e{font-size:52px;line-height:1.1;margin-bottom:4px}
-.popbox .btns{display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+.popbox .btns{display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap;position:sticky;bottom:-22px;margin-bottom:-22px;padding:10px 0 14px;background:linear-gradient(rgba(245,238,224,0),var(--paper) 30%);z-index:2}
 .days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:12px 0}
 .day{padding:5px 2px;font-size:10.5px;font-weight:600;color:var(--ink2)}
 .day .de{font-size:19px}
@@ -391,4 +391,18 @@ button.citem:disabled{cursor:default}
 @media (max-height:460px) and (orientation:landscape){
   #order{top:calc(max(6px,env(safe-area-inset-top)) + 36px);width:min(280px,26vw);padding:4px 8px 5px}
   #order b{font-size:10.5px}#order small{font-size:9.5px}#order .o-top>i{font-size:17px}#order .o-top>span{font-size:12px}
+}
+
+/* téléphone à l'horizontale : fenêtres compactes, bouton toujours visible */
+@media (max-height:460px) and (orientation:landscape){
+  #popup{padding:6px}
+  .popbox{width:min(720px,100%);max-height:100%;padding:12px 16px}
+  .popbox h2{font-size:16px;margin-bottom:4px}
+  .popbox p{font-size:12px;line-height:1.35}
+  .popbox .big-e{font-size:34px}
+  .popbox .btns{margin-top:8px;bottom:-12px;margin-bottom:-12px;padding:6px 0 10px}
+  .days{margin:6px 0;gap:3px}
+  .days.cal{grid-template-columns:repeat(10,1fr)}
+  .days.cal .day{padding:2px 1px}
+  .days.cal .day .de{font-size:13px}
 }
