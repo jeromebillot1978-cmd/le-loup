@@ -8,6 +8,12 @@ Ouvrir `index.html` dans un navigateur, ou déployer le dossier tel quel (Vercel
 - **Clavier** : ZQSD / WASD / flèches · Maj sprint · Espace ruée · E leurre · R ombre · F flair · Entrée action · Échap fermer
 - **Mobile** : joystick virtuel et boutons de pouvoirs
 
+## Premiers pas (directement en jeu)
+- **Aucune fenêtre au lancement** : ni calendrier ni « Besoin d'aide ? ». Le calendrier de connexion s'ouvre après 3 minutes de jeu pour une nouvelle partie (tout de suite pour un joueur qui revient).
+- **Tuto guidé en 3 étapes**, joué et non lu, avec une flèche : ramasser une pomme (un chien patrouille sur la route sans poursuivre pendant le tuto), la vendre au dépôt, planter du blé. Bouton « Passer le tuto ». Récompense : +40 🪙 +6 🪵, de quoi agrandir la tanière après un sac de nourriture.
+- **Interface progressive** : au début, seulement les ressources, le sac, la Ruée et les Options. La Tanière apparaît après le premier dépôt, puis Tuto, Ferme, mini-carte et cadeaux à la fin du tuto, Ateliers à la première récolte ou au niveau 2, Livre, Succès et événements au niveau 2, Garde-robe au niveau 3, Quêtes après 4 min. Chaque nouveauté est annoncée.
+- **Village bien garni** : 80 % de nourriture en plus et un 2e chien visible. Pendant le tuto, pas de bonne affaire, de commande express ni de pluie d'or.
+
 ## Boucle de jeu
 1. **Explorer** : ramasser nourriture, bois, pierre, pièces et ingrédients.
 2. **Déposer** le sac à la tanière ou à un terrier relais (un toutes les 2 zones).

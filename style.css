@@ -43,6 +43,15 @@ kbd{display:inline-block;background:rgba(255,255,255,.12);border:1px solid rgba(
 #event-banner:empty{display:none}
 #hint{border-left:3px solid var(--gold);border-radius:10px;padding:8px 14px;font-weight:600;font-size:13px;text-align:center;line-height:1.35;animation:hintIn .35s}
 @keyframes hintIn{from{transform:translateY(-6px);opacity:0}}
+/* Tuto guidé : consigne bien lisible + bouton pour le passer */
+#hint.intro{font-size:18px;padding:11px 20px;border-left-width:5px;border-radius:12px;box-shadow:0 6px 22px rgba(0,0,0,.35);animation:hintIn .35s,introPulse 2.4s ease-in-out infinite}
+@keyframes introPulse{50%{box-shadow:0 6px 26px rgba(255,211,74,.45)}}
+#intro-skip{pointer-events:auto;align-self:center;margin-top:6px;background:rgba(20,16,10,.55);color:#f3ead8;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:4px 12px;font:600 12px system-ui,"Segoe UI",Roboto,sans-serif;cursor:pointer}
+#intro-skip:hover{background:rgba(20,16,10,.75)}
+/* Interface progressive : menus pas encore utiles masqués, et petite mise en valeur quand ils apparaissent */
+.ui-off{display:none!important}
+.ui-new{animation:uiNew 1s ease-in-out 4}
+@keyframes uiNew{50%{box-shadow:0 0 0 4px rgba(255,211,74,.85),0 0 22px rgba(255,211,74,.7);transform:scale(1.08)}}
 
 #hud-right{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 .menu-btns{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:262px}
@@ -305,6 +314,7 @@ button.citem:disabled{cursor:default}
   #hud-top{top:auto;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 84px);max-width:88vw}
   #event-banner{display:none}
   #hint{font-size:12px;padding:6px 10px}
+  #hint.intro{font-size:15px;padding:8px 14px}
   .pw{width:50px;height:50px;font-size:19px}
   .pw.big{width:66px;height:66px}
   #toasts{top:auto;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 150px)}
@@ -344,6 +354,7 @@ button.citem:disabled{cursor:default}
   #gift-btn small{font-size:9.5px}
   #hud-top{top:max(6px,env(safe-area-inset-top));bottom:auto;max-width:26vw}
   #hint{font-size:10.5px;padding:4px 8px}
+  #hint.intro{font-size:13px;padding:6px 10px}
   #powers{gap:5px;bottom:max(8px,env(safe-area-inset-bottom));right:max(10px,env(safe-area-inset-right))}
   .pw{width:42px;height:42px;font-size:16px}
   .pw.big{width:54px;height:54px;font-size:22px}

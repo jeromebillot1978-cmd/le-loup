@@ -503,6 +503,7 @@ const DEFAULT = () => ({
   week: { n: 0, pts: 0, got: [] }, ftut: 0, title: '', restoAcc: 0, lbSent: 0,
   homeSel: 'wheat', fields: {}, patches: {}, cropH: {}, cropSets: {}, revealed: {},
   frag: 0, decos: {}, merchant: { t: 0, offers: [] }, adCD: {}, orchards: {},
+  intro: 0, uiSeen: {},   // tuto guidé (0 pomme · 1 dépôt · 2 plantation · 3 fini) et menus déjà dévoilés
 });
 let S = DEFAULT();
 // la sauvegarde brute est lue au démarrage (Platform.loadSave) avant d'appeler load()
@@ -514,6 +515,8 @@ function load() {
       const d = JSON.parse(raw), def = DEFAULT();
       S = Object.assign(def, d);
       for (const k of ['upg', 'powers', 'stats', 'daily', 'quests', 'fupg', 'week', 'merchant', 'adCD', 'orchards', 'ord']) S[k] = Object.assign(def[k], d[k] || {});
+      // partie commencée avant le tuto guidé : on ne le rejoue pas, et les menus déjà utiles apparaissent sans annonce
+      if (d.intro === undefined) { S.intro = 3; G.uiQuiet = true; }
     }
   } catch (e) { S = DEFAULT(); }
   while (S.plots.length < PLOT_N) S.plots.push({ s: -1, w: false, p: 0 });
@@ -1029,6 +1032,14 @@ function spawnNPCs() {
       guards.push({ x, y, hx: x, hy: y, zone: zi, state: 'patrol', wx: x, wy: y, face: 1, t: r() * 10, lost: 0, timer: 0, chased: false,
         spd: 1 + z.tier * .03, det: 1 + z.tier * .03, moving: false });
     }
+    if (zi === 0) {
+      // un 2e chien au Village, visible dès le départ : pendant le tuto il patrouille sur la route sans poursuivre,
+      // ensuite il garde le haut du Village comme les autres
+      let hx = 1010, hy = 1255;
+      for (let t = 0; t < 40 && (blocked(hx, hy, 20) || inReserved(hx, hy, 80)); t++) { hx = 960 + r() * 160; hy = 1180 + r() * 150; }
+      guards.push({ x: 760, y: 1300, hx, hy, zone: 0, state: 'patrol', wx: 760, wy: 1300, face: 1, t: r() * 10, lost: 0, timer: 0, chased: false,
+        spd: 1, det: 1, moving: false, intro: true });
+    }
     const n = zi === 0 ? 2 : 3;
     for (let k = 0; k < n; k++) {
       const s = randomSpot(zi, 18, 80) || { x: z.x + z.w / 2, y: z.y + z.h / 2 };
@@ -1103,7 +1114,7 @@ function maintainItems() {
   for (const it of G.items) counts[it.zone]++;
   ZONES.forEach((z, zi) => {
     if (!unlocked(zi)) return;
-    const target = Math.round(z.w * z.h / 42000);
+    const target = Math.round(z.w * z.h / 42000 * (zi === 0 ? 1.8 : 1));   // le Village, première zone, est bien garni
     let n = Math.min(3, target - counts[zi]);
     while (n-- > 0) spawnItem(zi);
   });
@@ -1181,6 +1192,7 @@ function pickup(it) {
   if (isNew) { toast(L(`📖 Nouveau : ${d.e} ${d.n} — ${RARITY[d.r].n}`, `📖 New: ${d.e} ${d.n} — ${RARITY[d.r].n}`), 'r' + d.r); checkZoneSets(); checkAch(); }
   floatText(it.x, it.y, d.e + ' ' + d.n + (cm > 1 ? ` ×${+cm.toFixed(1)}` : ''), RARITY[d.r].c);
   if (S.tut === 1) S.tut = 2;
+  if (S.intro === 0) introAdvance(0);
   return true;
 }
 function deposit(at = DEPOSIT) {
@@ -1201,6 +1213,7 @@ function deposit(at = DEPOSIT) {
   floatText(at.x, at.y - 60, parts.join('  '), '#ffd34a', 1.4);
   sfx('deposit'); confetti(at.x, at.y - 20, 24, ['#ffd34a', '#ffb21e', '#fff']);
   if (S.tut === 2) S.tut = 3;
+  if (S.intro === 1) introAdvance(1);
   G.depositCount++;
   if (coins >= 60 && G.time - G.lastDoubleOffer > 150) {
     G.lastDoubleOffer = G.time;
@@ -1455,7 +1468,7 @@ function farmUpdate(dt) {
       for (let i = 0; i < f.own; i++) {
         const r = f.pr(i); if (!inRect(P.x, P.y, r, 4)) continue;
         const p = f.plots[i];
-        if (p.s === -1) { plant(f, i); sfx('pick'); floatText(r.x + r.w / 2, r.y, L(`${cropOf(p).e} Planté !${p.rare ? ' 🔆 x3' : ''}`, `${cropOf(p).e} Planted!${p.rare ? ' 🔆 x3' : ''}`), p.rare ? '#ffd34a' : '#8fe36a'); G.farmCD = .2; if (S.ftut === 0) S.ftut = 1; }
+        if (p.s === -1) { plant(f, i); sfx('pick'); floatText(r.x + r.w / 2, r.y, L(`${cropOf(p).e} Planté !${p.rare ? ' 🔆 x3' : ''}`, `${cropOf(p).e} Planted!${p.rare ? ' 🔆 x3' : ''}`), p.rare ? '#ffd34a' : '#8fe36a'); G.farmCD = .2; if (S.ftut === 0) S.ftut = 1; if (S.intro === 2) introAdvance(2); }
         else if (p.s === 3) { harvest(f, i); G.farmCD = .2; }
         else if (p.s === 4) { p.s = -1; p.age = 0; p.w = false; sfx('pick'); floatText(r.x + r.w / 2, r.y, L('🥀 Culture fanée arrachée', '🥀 Wilted crop pulled up'), '#c9a27a'); for (let k = 0; k < 8; k++) G.parts.push({ x: r.x + R() * r.w, y: r.y + R() * r.h, vx: (R() - .5) * 60, vy: -40 - R() * 40, g: 200, t: 0, life: .7, c: '#8a6a3a', s: 3 }); G.farmCD = .35; }
         else if (!p.w) {
@@ -1903,6 +1916,11 @@ function updateGuards(dt) {
   for (const g of guards) {
     g.t += dt;
     if (!unlocked(g.zone)) continue;
+    if (g.intro && S.intro < 3) {     // tuto : va-et-vient sur la route, sans jamais poursuivre le loup
+      g.state = 'patrol';
+      if (guardMove(g, g.wx, g.wy, 70, dt)) { g.wx = g.wx < 800 ? 880 : 740; g.wy = 1240 + R() * 110; for (let k = 0; k < 6 && blocked(g.wx, g.wy, 16); k++) g.wy = 1220 + R() * 150; }
+      continue;
+    }
     const dP = dist(g.x, g.y, P.x, P.y);
     if (dP > 1400 && g.state === 'patrol') continue;
     const det = det0 * g.det;
@@ -1981,7 +1999,7 @@ function updateItems(dt) {
   for (let i = G.parts.length - 1; i >= 0; i--) { const p = G.parts[i]; p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.g) p.vy += p.g * dt; else { p.vx *= .92; p.vy *= .92; } if (p.t > p.life) G.parts.splice(i, 1); }
 }
 function updateDeal(dt) {
-  if (!G.deal) { G.dealTimer -= dt; if (G.dealTimer <= 0 && S.tut >= 3) spawnDeal(); return; }
+  if (!G.deal) { G.dealTimer -= dt; if (G.dealTimer <= 0 && S.tut >= 3 && S.intro >= 3) spawnDeal(); return; }
   const d = G.deal; d.t -= dt;
   if (dist(d.x, d.y, P.x, P.y) < 36) { claimDeal(); return; }
   for (const r of rivals) if (r.target && dist(r.x, r.y, d.x, d.y) < 24) {
@@ -2035,7 +2053,7 @@ function orderPick(it) {
 function updateOrder(dt) {
   if (S.tut < 3 || (S.stats.deposits || 0) < 2) return;
   const o = G.order;
-  if (!o) { G.orderNext = (G.orderNext ?? 20) - dt; if (G.orderNext <= 0) newOrder(); return; }
+  if (!o) { if (S.intro < 3) return; G.orderNext = (G.orderNext ?? 20) - dt; if (G.orderNext <= 0) newOrder(); return; }
   o.t -= dt;
   const near = dist(P.x, P.y, o.x, o.y) < 62;
   if (near) {
@@ -2146,8 +2164,8 @@ function updateEvents(dt) {
     if (G.rainT <= 0) { G.rainClean = 30; toast(L(`🌤️ Fin de la pluie d'or : ${G.rainCnt || 0} pièces ramassées, +${fmt(G.rainGot || 0)} 🪙`, `🌤️ Gold rain over: ${G.rainCnt || 0} coins collected, +${fmt(G.rainGot || 0)} 🪙`), 'gold', 4000); sfx('deposit'); }
   } else {
     G.rainNext -= dt;
-    if (G.rainNext <= 12 && !G.rainWarn && S.tut >= 3) { G.rainWarn = true; toast(L('☁️✨ Des nuages dorés approchent… Prépare-toi !', '☁️✨ Golden clouds are coming… Get ready!')); tone(330, .6, 'sine', .05, 0, 1.5); }
-    if (G.rainNext <= 0 && S.tut >= 3) {
+    if (G.rainNext <= 12 && !G.rainWarn && S.tut >= 3 && S.intro >= 3) { G.rainWarn = true; toast(L('☁️✨ Des nuages dorés approchent… Prépare-toi !', '☁️✨ Golden clouds are coming… Get ready!')); tone(330, .6, 'sine', .05, 0, 1.5); }
+    if (G.rainNext <= 0 && S.tut >= 3 && S.intro >= 3) {
       G.rainT = RAIN_LEN; G.rainNext = 300; G.rainWarn = false; G.rainGot = 0; G.rainCnt = 0; G.rainBanner = 2.8; G.shake = 14;
       sfx('rainstart'); confetti(P.x, P.y - 60, 60, ['#ffd34a', '#ffe9a0', '#f2a93b']);
     }
@@ -2166,13 +2184,60 @@ const FTUTO = [
   () => L('⏳ Toutes les 2 min 15 le blé a soif : arrose-le à chaque stade, puis récolte-le quand il est doré', '⏳ Every 2 min 15 the wheat gets thirsty: water it at each stage, then harvest it when it turns golden'),
   () => S.works.moulin ? L('🌀 Entre dans le Moulin et transforme 3 blés en farine', '🌀 Enter the Mill and turn 3 wheat into flour') : L('🌀 Construis le Moulin (en haut, au-dessus de la tanière) pour faire de la farine', '🌀 Build the Mill (at the top, above the den) to make flour'),
 ];
+// Tuto guidé (3 étapes jouées, avec une flèche) : ramasser une pomme, la vendre au dépôt, planter du blé.
+// Le joueur arrive directement dans le jeu : ni calendrier ni fenêtre d'aide avant d'avoir joué.
+const INTRO = [
+  () => L('🍎 Ramasse cette pomme : marche dessus (suis la flèche)', '🍎 Grab that apple: walk over it (follow the arrow)'),
+  () => L('🏠 Rapporte-la au dépôt, devant ta tanière, pour la vendre', '🏠 Bring it to the drop-off in front of your den to sell it'),
+  () => L('🌾 Marche sur une parcelle de ta ferme pour planter du blé', '🌾 Walk onto a plot of your farm to plant wheat'),
+];
+const INTRO_REWARD = { c: 40, w: 6 };     // de quoi agrandir la tanière (80 🪙 + 6 🪵) après un ou deux sacs de nourriture
+function introStart() {
+  if (S.intro !== 0 || G.items.some(i => i.tut)) return;
+  let x = P.x + 230, y = 1440;
+  for (let k = 0; k < 20 && (blocked(x, y, 16) || inReserved(x, y, 10)); k++) { x = P.x + 180 + k * 12; y = 1420 + (k % 3) * 20; }
+  const it = spawnItem(0, x, y, 'apple'); it.tut = true;
+}
+function introTarget() {
+  if (S.intro === 0) {
+    const it = G.items.find(i => i.tut) || G.items.filter(i => i.zone === 0 && ITEMS[i.k]).reduce((a, b) => !a || dist(P.x, P.y, b.x, b.y) < dist(P.x, P.y, a.x, a.y) ? b : a, null);
+    return it && { x: it.x, y: it.y, e: ITEMS[it.k] ? ITEMS[it.k].e : '🍎' };
+  }
+  if (S.intro === 1) return { x: DEPOSIT.x, y: DEPOSIT.y, e: '🏠' };
+  if (S.intro === 2) { const r = plotRect(0); return { x: r.x + 36, y: r.y + 30, e: '🌾' }; }
+  return null;
+}
+function introAdvance(step) {
+  if (S.intro !== step) return;
+  S.intro = step + 1; sfx('level'); confetti(P.x, P.y - 30, 18, ['#ffd34a', '#8fe36a', '#fff']);
+  if (S.intro >= 3) introDone(false); else save();
+}
+function introDone(skipped) {
+  S.intro = 3; S.tut = Math.max(S.tut, 3);
+  addCoins(INTRO_REWARD.c); S.wood += INTRO_REWARD.w;
+  toast(skipped ? L(`Tuto passé · +${INTRO_REWARD.c} 🪙 +${INTRO_REWARD.w} 🪵 pour bien démarrer`, `Tutorial skipped · +${INTRO_REWARD.c} 🪙 +${INTRO_REWARD.w} 🪵 to get started`)
+    : L(`🎉 Bien joué ! +${INTRO_REWARD.c} 🪙 +${INTRO_REWARD.w} 🪵 — agrandis ta tanière 🏠 pour ouvrir Le Marché !`, `🎉 Well done! +${INTRO_REWARD.c} 🪙 +${INTRO_REWARD.w} 🪵 — expand your den 🏠 to open The Market!`), 'legend', 5000);
+  sfx('legend'); updateHUD(); updateBadges(); save();
+}
 function updateTutorial(dt) {
   if (S.tut === 0 && P.moved > 220) S.tut = 1;
   if (S.tut === 3 && S.den >= 2) { S.tut = 4; G.hintT = 9; }
   if (S.tut === 4) { G.hintT -= dt; if (G.hintT <= 0) S.tut = 5; }
-  const h = $('#hint');
+  const h = $('#hint'), skip = $('#intro-skip');
+  if (S.intro < 3) {
+    if (S.intro === 0 && !G.items.some(i => i.tut)) introStart();
+    const tip = INTRO[S.intro]();
+    if (h.textContent !== tip) h.textContent = tip;
+    h.classList.remove('hidden'); h.classList.add('intro'); skip.classList.remove('hidden');
+    return;
+  }
+  h.classList.remove('intro'); skip.classList.add('hidden');
+  // calendrier de connexion : pour une nouvelle partie, après 3 minutes de jeu (jamais au premier lancement)
+  if (G.calPending && S.playTime >= 180 && $('#popup').classList.contains('hidden') && $('#modal').classList.contains('hidden')) { G.calPending = false; showDaily(); }
   let tip = null;
-  if (S.tut < 3) tip = TUTO[S.tut]();
+  const dc = denCost(S.den);
+  if (S.den === 1 && S.coins >= dc.c && S.wood >= dc.w && S.stone >= dc.s) tip = L('🏠 Tu peux agrandir ta tanière ! Ouvre le menu 🏠 Tanière pour débloquer Le Marché', '🏠 You can expand your den! Open the 🏠 Den menu to unlock The Market');
+  else if (S.tut < 3) tip = TUTO[S.tut]();
   else if (S.ftut < FTUTO.length) tip = FTUTO[S.ftut]();
   else if (S.tut < TUTO.length) tip = TUTO[S.tut]();
   if (tip) { if (h.textContent !== tip) h.textContent = tip; h.classList.remove('hidden'); }
@@ -3314,12 +3379,13 @@ function render() {
     if (G.order) pointer(G.order.x, G.order.y, orderNeed(G.order) >= G.order.n ? '#8fe36a' : '#ff9f43', G.order.e, Math.ceil(G.order.t) + 's');
     if (G.deal) pointer(G.deal.x, G.deal.y, '#ffd34a', '🎁', Math.ceil(G.deal.t) + 's');
     if (G.chest) pointer(G.chest.x, G.chest.y, '#c9a8ff', '🧰', Math.ceil(G.chest.t) + 's');
-    if (S.tut >= 3 && S.ftut < 4) {
+    if (S.intro < 3) { const t = introTarget(); if (t) pointer(t.x, t.y, '#ffd34a', t.e, ''); }
+    if (S.intro >= 3 && S.tut >= 3 && S.ftut < 4) {
       if (S.ftut === 0) pointer(plotRect(0).x + 36, plotRect(0).y + 30, '#8fe36a', '🌾', '');
       else if (S.ftut === 1 && S.water < 1) pointer(WELL.x + 25, WELL.y + 20, '#6bd4ff', '💧', '');
       else if (S.ftut === 3) { const r = workRect(0); pointer(r.x + 43, r.y + 40, '#ffb43a', '🌀', ''); }
     }
-    if (S.bag.length >= bagCap() || S.tut === 2 || (S.bag.length >= bagCap() * .7)) { const dp = depots().reduce((a, b) => dist(P.x, P.y, a.x, a.y) < dist(P.x, P.y, b.x, b.y) ? a : b); pointer(dp.x, dp.y, '#8fe36a', '🏠', ''); }
+    if (S.intro >= 3 && (S.bag.length >= bagCap() || S.tut === 2 || (S.bag.length >= bagCap() * .7))) { const dp = depots().reduce((a, b) => dist(P.x, P.y, a.x, a.y) < dist(P.x, P.y, b.x, b.y) ? a : b); pointer(dp.x, dp.y, '#8fe36a', '🏠', ''); }
   }
   if (G.state === 'play') drawCombo();
   drawWeather();
@@ -3456,7 +3522,39 @@ function drawMinimap() {
 }
 
 /* ================= HUD ================= */
+// Interface progressive : au début, les ressources utiles, la Ruée et les Options ; chaque menu apparaît quand il sert.
+const UI_RULES = [
+  ['[data-panel="den"]', () => S.intro >= 2, L('🏠 Tanière', '🏠 Den')],
+  ['[data-panel="guide"]', () => S.intro >= 3, L('❓ Tuto', '❓ Tutorial')],
+  ['[data-panel="farm"]', () => S.intro >= 3, L('🌾 Ferme', '🌾 Farm')],
+  ['[data-panel="works"]', () => S.intro >= 3 && (S.stats.harvest > 0 || !!S.works.moulin || S.den >= 2), L('🏭 Ateliers', '🏭 Workshops')],
+  ['[data-panel="book"]', () => S.den >= 2 || bookCount() > 0, L('📕 Livre des recettes', '📕 Recipe Book')],
+  ['[data-panel="quests"]', () => S.intro >= 3 && (S.playTime >= 240 || S.den >= 2), L('📜 Quêtes du jour', '📜 Daily quests')],
+  ['[data-panel="wardrobe"]', () => S.den >= 3 || (S.den >= 2 && S.bones > 0), L('🎩 Garde-robe', '🎩 Wardrobe')],
+  ['[data-panel="ach"]', () => S.den >= 2, L('🏆 Succès', '🏆 Achievements')],
+  ['#minimap', () => S.intro >= 3],
+  ['#gift-btn', () => S.intro >= 3],
+  ['#event-banner', () => S.den >= 2],
+  ['#pw-lure', () => !!S.powers.lure], ['#pw-shadow', () => !!S.powers.shadow], ['#pw-flair', () => !!S.powers.flair],
+  ['#h-water', () => S.intro >= 3, null, true], ['#h-wheat', () => S.intro >= 3, null, true],
+  ['#h-bones', () => S.intro >= 3 && (S.bones > 0 || S.den >= 3), null, true], ['#h-frag', () => (S.frag || 0) > 0, null, true],
+];
+const TAB_RULE = { guide: 1, den: 0, farm: 2, works: 3, book: 4, quests: 5, wardrobe: 6, ach: 7, cauldron: 4, pantry: 3, decos: 6 };
+const tabOn = id => TAB_RULE[id] === undefined || UI_RULES[TAB_RULE[id]][1]();
+function applyUI() {
+  for (const [sel, ok, name, inSpan] of UI_RULES) {
+    let el = $(sel); if (!el) continue; if (inSpan) el = el.closest('span') || el;
+    const on = !!ok(), was = !el.classList.contains('ui-off');
+    el.classList.toggle('ui-off', !on);
+    if (on && !S.uiSeen[sel]) {
+      S.uiSeen[sel] = 1;
+      if (!G.uiQuiet && G.state === 'play' && was === false) { el.classList.add('ui-new'); setTimeout(() => el.classList.remove('ui-new'), 4000); if (name) toast(L(`✨ Nouveau : ${name}`, `✨ New: ${name}`), 'gold', 3200); }
+    }
+  }
+  G.uiQuiet = false;
+}
 function updateHUD() {
+  applyUI();
   renderOrder();
   $('#h-lvl').textContent = L('Niv ', 'Lv ') + S.lvl;
   $('#h-xp').style.width = (S.xp / xpNeed(S.lvl) * 100) + '%';
@@ -3518,7 +3616,7 @@ function closeModal(noAd) {
 }
 function costChip(e, need, have) { return `<span class="cost ${have < need ? 'miss' : ''}">${e} ${fmt(need)}</span>`; }
 function renderPanel() {
-  $('#tabs').innerHTML = TABS.map(([id, n]) => `<button data-tab="${id}" class="${id === curPanel ? 'on' : ''}">${n}</button>`).join('');
+  $('#tabs').innerHTML = TABS.filter(([id]) => tabOn(id) || id === curPanel).map(([id, n]) => `<button data-tab="${id}" class="${id === curPanel ? 'on' : ''}">${n}</button>`).join('');
   const c = $('#panel-content'); let h = '';
   if (curPanel === 'den') {
     const cost = denCost(S.den), next = ZONES.find(z => z.lvl === S.den + 1);
@@ -4199,8 +4297,12 @@ function startGame() {
   $('#event-banner').textContent = `🎉 ${EV.n} · 📅 ${WEV.n}`;
   simulateOffline(); checkMerchant();
   genQuests(); updateHUD(); updateBadges(); drawMinimap();
-  checkOffline(); showDaily();
-  if (!S.guideSeen) { S.guideSeen = true; popup(L(`<div class="big-e">❓</div><h2>Besoin d'aide ?</h2><p>Le <b>Tuto</b> explique tout : la ferme, le blé, les ateliers, les recettes, où trouver les ingrédients… et te donne ton prochain objectif.</p><p class="sub">Tu le retrouves à tout moment avec le bouton ❓ en haut à droite.</p>`, `<div class="big-e">❓</div><h2>Need help?</h2><p>The <b>Tutorial</b> explains everything: the farm, wheat, workshops, recipes, where to find ingredients… and gives you your next goal.</p><p class="sub">You can open it anytime with the ❓ button at the top right.</p>`), [{ label: L('Ouvrir le tuto', 'Open the tutorial'), cls: 'orange', fn: () => openPanel('guide') }, { label: L('Plus tard', 'Later') }]); }
+  checkOffline();
+  // calendrier : tout de suite pour un joueur qui revient, après 3 min de jeu pour une nouvelle partie
+  if (S.intro >= 3 && S.playTime >= 180) showDaily(); else G.calPending = true;
+  S.guideSeen = true;      // plus de fenêtre « Besoin d'aide ? » : le tuto se fait en jouant, le bouton ❓ arrive ensuite
+  if (S.intro < 3) introStart();
+  if (false) { popup(L(`<div class="big-e">❓</div><h2>Besoin d'aide ?</h2><p>Le <b>Tuto</b> explique tout : la ferme, le blé, les ateliers, les recettes, où trouver les ingrédients… et te donne ton prochain objectif.</p><p class="sub">Tu le retrouves à tout moment avec le bouton ❓ en haut à droite.</p>`, `<div class="big-e">❓</div><h2>Need help?</h2><p>The <b>Tutorial</b> explains everything: the farm, wheat, workshops, recipes, where to find ingredients… and gives you your next goal.</p><p class="sub">You can open it anytime with the ❓ button at the top right.</p>`), [{ label: L('Ouvrir le tuto', 'Open the tutorial'), cls: 'orange', fn: () => openPanel('guide') }, { label: L('Plus tard', 'Later') }]); }
   G.zoneNow = zoneAt(P.x, P.y); showZoneTitle(ZONES[G.zoneNow]);
   Platform.start(); save();
 }
@@ -4226,6 +4328,8 @@ async function init() {
   G.cam.x = 520; G.cam.y = 1380;
   if (!Platform.adsOK()) document.body.classList.add('no-ads');
   $('#btn-play').addEventListener('click', startGame);
+  $('#intro-skip').textContent = L('Passer le tuto ⏭', 'Skip tutorial ⏭');
+  $('#intro-skip').addEventListener('click', () => { audio(); sfx('click'); if (S.intro < 3) introDone(true); });
   requestAnimationFrame(frame);
   Platform.progress(100);
   // 3. première image jouable à l'écran : on prévient la plateforme
