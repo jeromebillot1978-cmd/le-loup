@@ -1569,6 +1569,13 @@ function treeStep(o, i) {
   const m = adMult();
   promptToast(`🌳 ${pal.n} : +${fmt(c)} 🪙${extraTxt(x) ? ' + ' + extraTxt(x) : ''}${T.lv > 1 ? L(` · l'arbre grandit (niv. ${T.lv})`, ` · the tree grows (level ${T.lv})`) : ''}`, L(`x${m} ▶ pub`, `x${m} ▶ ad`), () => Platform.rewarded(() => { addCoins(c * (m - 1)); toast(L(`🌳 Récolte magique x${m} : +${fmt(c * (m - 1))} 🪙`, `🌳 Magic harvest x${m}: +${fmt(c * (m - 1))} 🪙`), 'gold'); }));
 }
+// fait défiler uniquement le panneau du jeu : scrollIntoView ferait aussi défiler la page de la plateforme autour de l'iframe
+function scrollToSec(el, smooth) {
+  if (!el) return;
+  const box = el.closest('.content') || document.getElementById('panel-content'); if (!box) return;
+  const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+  try { box.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' }); } catch (e) { box.scrollTop = top; }
+}
 function openWorks(id) { G.focusWork = id; openPanel('works'); }
 
 /* coffres rares dans le monde */
@@ -1847,6 +1854,11 @@ const sp = $('#pw-sprint');
 sp.addEventListener('pointerdown', e => { e.preventDefault(); touchSprint = true; sp.classList.add('active'); });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => sp.addEventListener(ev, () => { touchSprint = false; sp.classList.remove('active'); }));
 if (HAS_TOUCH()) document.body.classList.add('touch');
+// dans l'iframe d'une plateforme : un clic sur un bouton ne doit jamais faire défiler la page autour du jeu
+// (le navigateur donne le focus au bouton et fait défiler la page pour l'afficher en entier)
+addEventListener('mousedown', e => { const b = e.target.closest && e.target.closest('button, .btn'); if (b) e.preventDefault(); }, true);
+addEventListener('scroll', () => { if (scrollX || scrollY) scrollTo(0, 0); });
+document.body.addEventListener('scroll', () => { if (document.body.scrollTop) document.body.scrollTop = 0; });
 // sécurité : si la plateforme a mis le jeu en pause et n'a jamais envoyé la reprise, un appui du joueur sur le jeu
 // (page visible, aucune pub ouverte) le relance
 addEventListener('pointerdown', () => {
@@ -4068,8 +4080,8 @@ function renderPanel() {
   const keepScroll = G.lastPanel === curPanel ? c.scrollTop : 0;
   if (c._h !== h || G.lastPanel !== curPanel) { c._h = h; c.innerHTML = h; c.scrollTop = keepScroll; if (!Platform.adsOK()) c.querySelectorAll('.btn.purple').forEach(b => { if (b.textContent.includes('▶')) b.remove(); }); }
   G.lastPanel = curPanel; G.panelDirty = false;
-  if (G.focusSec) { const el = document.getElementById(G.focusSec); if (el) el.scrollIntoView({ block: 'start' }); G.focusSec = null; }
-  if (G.focusWork && curPanel === 'works') { const el = document.getElementById('w-' + G.focusWork); if (el) el.scrollIntoView({ block: 'start' }); G.focusWork = null; }
+  if (G.focusSec) { scrollToSec(document.getElementById(G.focusSec)); G.focusSec = null; }
+  if (G.focusWork && curPanel === 'works') { scrollToSec(document.getElementById('w-' + G.focusWork)); G.focusWork = null; }
 }
 function ingZones(k) {
   const zs = new Set();
@@ -4151,8 +4163,8 @@ $('#panel-content').addEventListener('click', e => {
   const act = b.dataset.act, id = b.dataset.id;
   if (act === 'den') upgradeDen();
   if (act === 'tab') { if (TAB_ALIAS[id]) { G.focusSec = TAB_ALIAS[id][1]; curPanel = TAB_ALIAS[id][0]; } else curPanel = id; G.lastPanel = null; }
-  if (act === 'jump') { const el = document.getElementById(id); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
-  if (act === 'gjump') { const el = document.getElementById(id); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+  if (act === 'jump') { scrollToSec(document.getElementById(id), true); return; }
+  if (act === 'gjump') { scrollToSec(document.getElementById(id), true); return; }
   if (act === 'buyplot') {
     if (!id || id === 'home') { const c2 = plotCost(S.plotsOwned); if (S.coins >= c2 && S.plotsOwned < PLOT_N) { S.coins -= c2; S.plotsOwned++; sfx('level'); toast(L('🌾 Nouvelle parcelle !', '🌾 New plot!'), 'gold'); } }
     else { const st = S.fields[id], c2 = fieldPlotCost(+id, st.own); if (S.coins >= c2 && st.own < FIELD_N) { S.coins -= c2; st.own++; sfx('level'); toast(L(`🌾 Nouvelle parcelle au ${ZONES[+id].n} !`, `🌾 New plot in ${ZONES[+id].n}!`), 'gold'); } }
