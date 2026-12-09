@@ -544,6 +544,8 @@ function save(now) {
 // Sans SDK actif (test local, Vercel), le jeu tourne en mode « web » sans publicités : les boutons « ▶ pub »
 // sont alors masqués et aucune récompense n'est donnée gratuitement.
 const SAVE_STORE_KEY = 'save';
+// écran tactile : le joystick reste affiché même si la plateforme annonce « desktop » (iframe, mode bureau du navigateur…)
+const HAS_TOUCH = () => { try { return 'ontouchstart' in window || navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches; } catch (e) { return false; } };
 const AD_KO = () => toast(L('Publicité indisponible pour le moment', 'Ad unavailable right now'), 'bad');
 const Platform = {
   name: 'web', lastWrite: 0, pending: null, timer: 0, playing: false, loading: false,
@@ -556,7 +558,7 @@ const Platform = {
     if (this.cg) {
       try {
         document.documentElement.dataset.platformLang = PLAT_LANG;
-        const dev = CG.user && CG.user.systemInfo && CG.user.systemInfo.device; if (dev && dev.type) document.body.classList.toggle('touch', dev.type !== 'desktop');
+        const dev = CG.user && CG.user.systemInfo && CG.user.systemInfo.device; if (dev && dev.type) document.body.classList.toggle('touch', dev.type !== 'desktop' || HAS_TOUCH());
         // son coupé depuis les réglages de CrazyGames
         const st = s => { G.platMute = !!(s && s.muteAudio); applyMute(); };
         st(CG.game.settings);
@@ -567,12 +569,12 @@ const Platform = {
     if (!this.pg) return;
     try {
       const lang = bridge.platform.language; if (lang) document.documentElement.dataset.platformLang = lang;
-      const dt = bridge.device && bridge.device.type; if (dt) document.body.classList.toggle('touch', dt !== 'desktop');
+      const dt = bridge.device && bridge.device.type; if (dt) document.body.classList.toggle('touch', dt !== 'desktop' || HAS_TOUCH());
       // son et pause imposés par la plateforme (changement d'onglet, publicité…)
       G.platMute = bridge.platform.isAudioEnabled === false; applyMute();
       bridge.platform.on(bridge.EVENT_NAME.AUDIO_STATE_CHANGED, on => { G.platMute = !on; applyMute(); });
       bridge.platform.on(bridge.EVENT_NAME.PAUSE_STATE_CHANGED, p => { G.platPause = !!p; applyMute(); if (p) save(true); else resumeAfterAd(); });
-      const inter = st => { G.interOpen = st === 'opened'; applyMute(); if (st === 'closed' || st === 'failed') resumeAfterAd(); };
+      const inter = st => { G.interOpen = st === 'opened'; if (G.interOpen) G.interAt = performance.now(); applyMute(); if (st === 'closed' || st === 'failed') resumeAfterAd(); };
       inter(bridge.advertisement.interstitialState);
       bridge.advertisement.on(bridge.EVENT_NAME.INTERSTITIAL_STATE_CHANGED, inter);
     } catch (e) { console.warn('Bridge setup', e); }
@@ -1844,7 +1846,13 @@ bindBtn('#pw-dash', dash); bindBtn('#pw-lure', useLure); bindBtn('#pw-shadow', u
 const sp = $('#pw-sprint');
 sp.addEventListener('pointerdown', e => { e.preventDefault(); touchSprint = true; sp.classList.add('active'); });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => sp.addEventListener(ev, () => { touchSprint = false; sp.classList.remove('active'); }));
-if ('ontouchstart' in window || matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
+if (HAS_TOUCH()) document.body.classList.add('touch');
+// sécurité : si la plateforme a mis le jeu en pause et n'a jamais envoyé la reprise, un appui du joueur sur le jeu
+// (page visible, aucune pub ouverte) le relance
+addEventListener('pointerdown', () => {
+  if (G.interOpen && performance.now() - (G.interAt || 0) > 30000) G.interOpen = false; // pub « ouverte » sans fermeture annoncée
+  if (G.platPause && !G.adPause && !G.interOpen && !document.hidden) resumeAfterAd();
+}, true);
 addEventListener('contextmenu', e => e.preventDefault());
 // indication de touche clavier, seulement sur ordinateur
 const kh = k => document.body.classList.contains('touch') ? '' : ` (${k})`;
