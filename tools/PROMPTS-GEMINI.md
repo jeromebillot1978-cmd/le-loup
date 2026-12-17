@@ -26,8 +26,14 @@ A grid of 3 rows × 4 icons. First row and the first 2 of the second row are lux
 ## Planche 6 — nature (fichiers : oak fruittree pine snowpine palm deadtree bush berrybush)
 A grid of 2 rows × 4 objects: big round leafy oak tree, apple tree with red apples, green pine tree, pine tree covered in snow, palm tree, bare dead tree, round green bush, round bush with red berries.
 
-## Planche 7 — bâtiments (fichiers : den house mill cabin)
-A grid of 2 rows × 2 buildings seen from the front, slightly from above: the wolf's burrow den from the reference (round wooden door in a grassy hill), a cozy village cottage with a red roof, a farm windmill, a small wooden log cabin in the forest.
+## Planche 7 — bâtiments du village (fichiers : den house barn cabin chalet mill)
+A grid of 2 rows × 3 buildings seen from the front, slightly from above: the wolf's burrow den from the reference (round wooden door in a grassy hill with flowers), a cozy village cottage with a red roof, a red wooden farm barn, a small wooden log cabin in the forest, a mountain chalet with a snowy roof, a farm windmill.
+
+## Planche 7b — bâtiments des régions (fichiers : castle igloo crystalcave lavahouse beachhut warehouse)
+A grid of 2 rows × 3 buildings seen from the front, slightly from above: a small stone castle tower with a blue flag, a snow igloo, a glowing blue crystal cave entrance, a dark volcanic rock house with glowing lava cracks, a straw beach hut on stilts, a wooden harbor warehouse with crates.
+
+## Planche 7c — ateliers (fichiers : bakery pastry kitchen workshop construction)
+A grid of 2 rows × 3 buildings seen from the front, slightly from above (leave the 6th spot empty): a bakery with a bread sign and a chimney, a pink pastry shop with a cake sign, a restaurant kitchen with a cooking-pot sign and smoke, a magical legendary workshop tower with purple glowing windows, a construction site with wooden scaffolding and planks.
 
 ## Planche 8 — ingrédients 1 (fichiers : prism phoenix berries peaksalt thunderberry swampherb ghostmist glowspore moonflower icefruit snowflake lavapepper ember barley rye edelweiss)
 A grid of 4 rows × 4 ingredient icons: glowing blue crystal prism shard, red and gold phoenix feather, bunch of wild blueberries, small jar of pink summit salt, purple berry crackling with lightning, green marsh herb, little glass jar of swirling ghost mist, glowing purple mushroom spore, white glowing moon flower, sweet blue icicle fruit, sparkling eternal snowflake, red hot chili pepper with small flames, glowing ember in a small iron dish, ear of barley, ear of rye, white edelweiss flower.
