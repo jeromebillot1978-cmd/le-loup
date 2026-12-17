@@ -10,7 +10,7 @@ import sys, os, re, glob
 import cv2, numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MAX = {'den': 512, 'house': 420, 'mill': 420, 'castle': 512, 'stall': 360, 'tree': 400, 'pine': 400, 'fruittree': 400}
+MAX = {**{k: 420 for k in 'barn cabin chalet igloo crystalcave lavahouse beachhut warehouse bakery pastry kitchen workshop construction'.split()}, 'den': 512, 'house': 420, 'mill': 420, 'castle': 512, 'stall': 360, 'tree': 400, 'pine': 400, 'fruittree': 400}
 
 def mask_of(img):
     b, g, r = [img[:, :, i].astype(np.int16) for i in range(3)]

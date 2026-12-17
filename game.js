@@ -2273,7 +2273,7 @@ const ECACHE = {};
 
 // ---------- Art peint : images du dossier img/ qui remplacent le dessin en code dès qu'elles sont chargées ----------
 // ART_LIST est tenue à jour par tools/slice.py : seuls les fichiers présents sont demandés (aucune erreur 404).
-const ART_LIST = ['amphora', 'apple', 'badger', 'barley', 'barrel', 'basket', 'bear', 'beehive', 'bench', 'berries', 'berrybush', 'blackberry', 'bread', 'bucket', 'bush', 'cabbage', 'cake', 'carrot', 'carrotbunch', 'cart', 'cheese', 'cherries', 'chestnut', 'chocolate', 'cocoa', 'coin', 'coinbag', 'corn', 'cow', 'crate', 'croissant', 'crystal', 'daisies', 'deadtree', 'dog', 'drumstick', 'edelweiss', 'egg', 'ember', 'epicseed', 'fence', 'firetomato', 'firewood', 'fish', 'flan', 'flowerpot', 'fox', 'frostflower', 'fruittree', 'ghostmist', 'gift', 'gigot', 'glowspore', 'grapes', 'haybale', 'hedgehog', 'hen', 'honey', 'icefruit', 'lantern', 'lavapepper', 'legseed', 'lemon', 'lobster', 'marshflower', 'milk', 'mint', 'moonflower', 'mushroom', 'nobleherb', 'oak', 'oddroot', 'owl', 'oyster', 'palm', 'peaksalt', 'phoenix', 'pie', 'pig', 'pine', 'polarberry', 'potato', 'pretzel', 'prism', 'pumpkin', 'pumpkinbig', 'rabbit', 'raccoon', 'rareseed', 'royalcake', 'royalgrape', 'rye', 'sack', 'sausage', 'seaspice', 'seaweed', 'sheaf', 'shrimp', 'signpost', 'snowflake', 'snowpine', 'stall', 'steak', 'stone', 'stool', 'strawberry', 'sugarcrystal', 'sunflower', 'sushi', 'swampherb', 'thunderberry', 'truffle', 'turkey', 'volcspice', 'wateringcan', 'well', 'wheat', 'wheelbarrow', 'wolf', 'wood'];
+const ART_LIST = ['amphora', 'apple', 'badger', 'bakery', 'barley', 'barn', 'barrel', 'basket', 'beachhut', 'bear', 'beehive', 'bench', 'berries', 'berrybush', 'blackberry', 'bread', 'bucket', 'bush', 'cabbage', 'cabin', 'cake', 'carrot', 'carrotbunch', 'cart', 'castle', 'chalet', 'cheese', 'cherries', 'chestnut', 'chocolate', 'cocoa', 'coin', 'coinbag', 'construction', 'corn', 'cow', 'crate', 'croissant', 'crystal', 'crystalcave', 'daisies', 'deadtree', 'den', 'dog', 'drumstick', 'edelweiss', 'egg', 'ember', 'epicseed', 'fence', 'firetomato', 'firewood', 'fish', 'flan', 'flowerpot', 'fox', 'frostflower', 'fruittree', 'ghostmist', 'gift', 'gigot', 'glowspore', 'grapes', 'haybale', 'hedgehog', 'hen', 'honey', 'house', 'icefruit', 'igloo', 'kitchen', 'lantern', 'lavahouse', 'lavapepper', 'legseed', 'lemon', 'lobster', 'marshflower', 'milk', 'mill', 'mint', 'moonflower', 'mushroom', 'nobleherb', 'oak', 'oddroot', 'owl', 'oyster', 'palm', 'pastry', 'peaksalt', 'phoenix', 'pie', 'pig', 'pine', 'polarberry', 'potato', 'pretzel', 'prism', 'pumpkin', 'pumpkinbig', 'rabbit', 'raccoon', 'rareseed', 'royalcake', 'royalgrape', 'rye', 'sack', 'sausage', 'seaspice', 'seaweed', 'sheaf', 'shrimp', 'signpost', 'snowflake', 'snowpine', 'stall', 'steak', 'stone', 'stool', 'strawberry', 'sugarcrystal', 'sunflower', 'sushi', 'swampherb', 'thunderberry', 'truffle', 'turkey', 'volcspice', 'warehouse', 'wateringcan', 'well', 'wheat', 'wheelbarrow', 'wolf', 'wood', 'workshop'];
 const ART = {};
 const EMOJI_ART = {};
 function artReady() { for (const k in ECACHE) delete ECACHE[k]; ART_RE = null; if (ART.wolf) { const a = document.querySelector('.avatar'); if (a && !a.querySelector('img')) a.innerHTML = '<img src="img/wolf.png?v=20261217a" alt="">'; } }
@@ -2395,6 +2395,13 @@ function drawCanine(x, y, face, t, moving, o) {
   ctx.restore();
 }
 // version peinte du loup et des chiens : petits rebonds et balancement pour donner vie à l'image fixe
+// image calée sur une largeur (bâtiments) : renvoie le haut de l'image, ou null sans image
+function drawArtW(n, cx, bottom, w, face = 1, o = {}) {
+  const im = ART[n]; if (!im) return null;
+  const h = w * im.height / im.width; drawArt(n, cx, bottom, h, face, Object.assign({ shadow: false }, o)); return bottom - h;
+}
+const BLD_ART = { house: 'house', cabin: 'cabin', chalet: 'chalet', hut: 'beachhut', barn: 'barn', warehouse: 'warehouse', mill: 'mill', igloo: 'igloo', crystal: 'crystalcave', lavarock: 'lavahouse' };
+const WORK_ART = { moulin: 'mill', boulangerie: 'bakery', patisserie: 'pastry', cuisine: 'kitchen', restaurant: 'kitchen', atelier: 'workshop' };
 function drawCanineArt(x, y, face, t, moving, o) {
   const dog = o.spr === 'dog', H = dog ? 62 : 74;
   const spd = moving ? (o.sprint ? 18 : 12) : 0;
@@ -2446,6 +2453,8 @@ function drawBuilding(b) {
   ctx.lineWidth = 1.6; ctx.strokeStyle = OUT; ctx.lineJoin = 'round';
   const SH = { den: 90, castle: 170, works: 70, well: 40, igloo: 50, lavarock: 40, stall: 50, mill: 110, barn: 80, warehouse: 70, house: 70, cabin: 60 }[b.kind];
   if (SH && b.kind !== 'castle') castShadow(x, y, w, h, SH, b.kind === 'lavarock' ? .3 : .22);
+  const ba = BLD_ART[b.kind];
+  if (ba && ART[ba] && !b.noArt) { const narrow = b.kind === 'mill'; drawArtW(ba, x + w / 2, y + h + 6, w * (narrow ? .95 : 1.18), (Math.floor(x) & 1) ? 1 : -1); return; }
   if (b.kind === 'den') return drawDen(b);
   if (b.kind === 'castle') return drawCastle(b);
   if (b.kind === 'works') return drawWorks(b);
@@ -2517,17 +2526,27 @@ function drawWorks(b) {
   const def = BMAP[b.id], own = S.works[b.id], { x, y, w, h } = b;
   ctx.lineWidth = 1.6; ctx.strokeStyle = OUT;
   if (!own || own.build > 0) {
+    if (own && ART.construction) { drawArtW('construction', x + w / 2, y + h + 6, w * 1.1); ctx.lineWidth = 1.6; ctx.strokeStyle = OUT; ctx.fillStyle = '#e9c08a'; ctx.beginPath(); ctx.roundRect(x + 4, y - 30, w - 8, 34, 8); ctx.fill(); ctx.stroke(); }
+    else {
     ctx.fillStyle = 'rgba(150,110,60,.35)'; ctx.beginPath(); ctx.roundRect(x, y + 10, w, h - 10, 6); ctx.fill();
     ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 4;
     for (const px of [x + 6, x + w - 6]) { ctx.beginPath(); ctx.moveTo(px, y + h); ctx.lineTo(px, y - 6); ctx.stroke(); }
     ctx.beginPath(); ctx.moveTo(x + 6, y + 6); ctx.lineTo(x + w - 6, y + h - 8); ctx.moveTo(x + w - 6, y + 6); ctx.lineTo(x + 6, y + h - 8); ctx.stroke();
     ctx.fillStyle = '#e9c08a'; ctx.strokeStyle = OUT; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.roundRect(x + 4, y - 30, w - 8, 34, 8); ctx.fill(); ctx.stroke();
+    }
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#5a3315';
     ctx.font = '900 11px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.fillText(def.n.split(' ')[0].toUpperCase(), x + w / 2, y - 20);
     ctx.font = '900 10px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.fillText(own ? `🔨 ${fmtT(own.build)}` : S.den >= def.den ? L('🔨 À construire', '🔨 To build') : L(`🔒 Tanière ${def.den}`, `🔒 Den ${def.den}`), x + w / 2, y - 7);
     if (own) { ctx.fillStyle = '#e6d6b5'; ctx.fillRect(x + 8, y + h - 14, w - 16, 7); ctx.fillStyle = '#f08a24'; ctx.fillRect(x + 8, y + h - 14, (w - 16) * (1 - own.build / buildTime(b.id, 0)), 7); }
     return;
   }
+  const wk = WORK_ART[b.id];
+  let signY = y - (b.id === 'moulin' ? 46 : 26);
+  if (wk && ART[wk]) {
+    const top = drawArtW(wk, x + w / 2, y + h + 6, w * (wk === 'mill' || wk === 'workshop' ? .9 : 1.2));
+    signY = Math.min(signY, top + 4);
+    if (b.id === 'atelier') { const gl = .25 + Math.sin(G.t * 3) * .15; ell(x + w / 2, top + 40, 26, 26, `rgba(185,140,255,${gl})`); }
+  } else {
   const hb = { x, y, w, h, kind: 'house', wall: def.wall, wallD: shade(def.wall, -.18), roof: def.roof, door: '#8a5a2b' };
   drawHouseBody(hb);
   if (b.id === 'moulin') {
@@ -2537,12 +2556,14 @@ function drawWorks(b) {
   }
   if (b.id === 'restaurant') { for (let i = 0; i < 5; i++) { ctx.fillStyle = i % 2 ? '#fff' : '#e8352a'; ctx.beginPath(); ctx.rect(x + i * w / 5, y + h - 50, w / 5, 10); ctx.fill(); } ctx.strokeRect(x, y + h - 50, w, 10); }
   if (b.id === 'atelier') { const gl = .5 + Math.sin(G.t * 3) * .3; ell(x + w / 2, y - 26, 16, 16, `rgba(185,140,255,${gl})`); }
+  }
+  ctx.lineWidth = 1.6; ctx.strokeStyle = OUT;
   // enseigne
-  ctx.fillStyle = '#fff8e8'; ctx.beginPath(); ctx.arc(x + w / 2, y - (b.id === 'moulin' ? 46 : 26), 14, 0, TAU); ctx.fill(); ctx.stroke();
-  drawEmo(def.e, 18, x + w / 2, y - (b.id === 'moulin' ? 46 : 26));
+  ctx.fillStyle = '#fff8e8'; ctx.beginPath(); ctx.arc(x + w / 2, signY, 14, 0, TAU); ctx.fill(); ctx.stroke();
+  drawEmo(def.e, 18, x + w / 2, signY);
   const job = own.jobs[0];
   if (job) {
-    const r = RMAP[job.r], pr = Math.min(1, job.p / r.t), bx = x + w / 2 - 30, by = y - 78;
+    const r = RMAP[job.r], pr = Math.min(1, job.p / r.t), bx = x + w / 2 - 30, by = signY - 52;
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(bx - 4, by - 4, 68, 30, 10); ctx.fill(); ctx.stroke();
     drawEmo(r.e, 16, bx + 10, by + 11);
     ctx.fillStyle = '#e6d6b5'; ctx.fillRect(bx + 22, by + 7, 36, 8); ctx.fillStyle = '#46b33a'; ctx.fillRect(bx + 22, by + 7, 36 * pr, 8); ctx.lineWidth = 1.5; ctx.strokeRect(bx + 22, by + 7, 36, 8); ctx.lineWidth = 1.6;
@@ -3121,6 +3142,7 @@ function drawCastle(b) {
 }
 function drawDen(b) {
   const { x, y, w, h } = b, cx = x + w / 2, DL = S.den;
+  if (ART.den) { drawArtW('den', cx, y + h + 10, w + 72, 1, { filter: DL >= 7 ? 'sepia(.35) saturate(1.4) brightness(1.06)' : null }); return drawDenDeco(b); }
   const g = ctx.createRadialGradient(cx - 30, y - 10, 10, cx, y + 40, 150); g.addColorStop(0, '#c9b49a'); g.addColorStop(1, '#7d6a58');
   ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 6, y + h); ctx.bezierCurveTo(x - 20, y - 20, x + 40, y - 70, cx, y - 66); ctx.bezierCurveTo(x + w - 40, y - 70, x + w + 20, y - 20, x + w + 6, y + h); ctx.closePath(); ctx.fill(); ctx.stroke();
   // mousse / herbe
@@ -3133,6 +3155,12 @@ function drawDen(b) {
   ctx.fillStyle = '#a8703c'; ctx.beginPath(); ctx.moveTo(cx - 30, y + h); ctx.lineTo(cx - 30, y + h - 38); ctx.arc(cx, y + h - 38, 30, Math.PI, 0); ctx.lineTo(cx + 30, y + h); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.strokeStyle = 'rgba(60,30,10,.5)'; ctx.lineWidth = 2; for (const dx of [-15, 0, 15]) { ctx.beginPath(); ctx.moveTo(cx + dx, y + h - 2); ctx.lineTo(cx + dx, y + h - 62 + Math.abs(dx)); ctx.stroke(); } ctx.strokeStyle = OUT; ctx.lineWidth = 1.6;
   ell(cx + 18, y + h - 30, 3.5, 3.5, '#ffd34a');
+  drawDenDeco(b);
+}
+// enseigne et décorations débloquées de la tanière (communes au dessin et à l'image peinte)
+function drawDenDeco(b) {
+  const { x, y, w, h } = b, cx = x + w / 2, DL = S.den;
+  ctx.lineWidth = 1.6; ctx.strokeStyle = OUT;
   // enseigne
   ctx.fillStyle = '#e9c08a'; ctx.beginPath(); ctx.roundRect(cx - 52, y - 30, 104, 30, 8); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#5a3315'; ctx.font = '900 15px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
