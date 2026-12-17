@@ -452,3 +452,6 @@ button.citem:disabled{cursor:default}
   #joy-knob{width:46px;height:46px}
   #joy-knob::after{font-size:19px}
 }
+img.emo{height:1.25em;width:auto;vertical-align:-.28em;display:inline-block}
+.avatar{overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover;object-position:50% 4%;transform:scale(1.5);transform-origin:50% 0}

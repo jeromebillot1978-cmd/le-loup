@@ -1751,10 +1751,13 @@ function drawMerchant() {
   const m = MERCHANT, ready = S.merchant.offers.some(o => !o.sold);
   ell(m.x, m.y + 2, 30, 9, 'rgba(0,0,0,.22)');
   ctx.strokeStyle = OUT; ctx.lineWidth = 1.6;
+  if (ART.badger && ART.cart) { drawArt('cart', m.x - 14, m.y + 2, 48, -1, { shadow: false }); drawArt('badger', m.x + 28, m.y + 2, 54 + Math.sin(G.t * 2.5) * .8, -1, { shadow: false }); }
+  else {
   ctx.fillStyle = '#a8703c'; ctx.beginPath(); ctx.roundRect(m.x - 30, m.y - 30, 44, 26, 4); ctx.fill(); ctx.stroke();
   for (const wx of [m.x - 22, m.x + 6]) { ctx.fillStyle = '#5a3315'; ctx.beginPath(); ctx.arc(wx, m.y - 3, 7, 0, TAU); ctx.fill(); ctx.stroke(); }
   ctx.fillStyle = '#7a4fd6'; ctx.beginPath(); ctx.moveTo(m.x - 34, m.y - 30); ctx.quadraticCurveTo(m.x - 8, m.y - 58, m.x + 18, m.y - 30); ctx.closePath(); ctx.fill(); ctx.stroke();
   drawEmo('🦡', 30, m.x + 26, m.y - 16, true);
+  }
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(m.x - 40, m.y - 86, 80, 22, 8); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#5a3315'; ctx.font = '900 11px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(ready ? L('🛒 Marchand !', '🛒 Merchant!') : L('🛒 Revient bientôt', '🛒 Back soon'), m.x, m.y - 75);
 }
@@ -2270,10 +2273,17 @@ const ECACHE = {};
 
 // ---------- Art peint : images du dossier img/ qui remplacent le dessin en code dès qu'elles sont chargées ----------
 // ART_LIST est tenue à jour par tools/slice.py : seuls les fichiers présents sont demandés (aucune erreur 404).
-const ART_LIST = [];
+const ART_LIST = ['apple', 'badger', 'barrel', 'bear', 'bread', 'cabbage', 'carrot', 'carrotbunch', 'cart', 'cherries', 'coin', 'coinbag', 'corn', 'cow', 'crate', 'dog', 'egg', 'fence', 'fish', 'flowerpot', 'fox', 'gift', 'grapes', 'haybale', 'hedgehog', 'hen', 'milk', 'mushroom', 'owl', 'pig', 'rabbit', 'raccoon', 'sack', 'sheaf', 'stall', 'stone', 'well', 'wheat', 'wolf', 'wood'];
 const ART = {};
 const EMOJI_ART = {};
-function artReady() { for (const k in ECACHE) delete ECACHE[k]; }
+function artReady() { for (const k in ECACHE) delete ECACHE[k]; ART_RE = null; if (ART.wolf) { const a = document.querySelector('.avatar'); if (a && !a.querySelector('img')) a.innerHTML = '<img src="img/wolf.png?v=20261217a" alt="">'; } }
+// dans les menus, les emojis qui ont une image peinte sont remplacés par l'image (jamais à l'intérieur des balises)
+let ART_RE = null;
+function artHTML(h) {
+  if (!ART_RE) { const ks = Object.keys(EMOJI_ART).filter(e => ART[EMOJI_ART[e]]); if (!ks.length) return h; ART_RE = new RegExp(ks.sort((a, b) => b.length - a.length).map(e => e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g'); }
+  return h.split(/(<[^>]*>)/).map((t, i) => i % 2 ? t : t.replace(ART_RE, e => `<img class="emo" src="img/${EMOJI_ART[e]}.png?v=20261217a" alt="${e}">`)).join('');
+}
+
 for (const n of ART_LIST) { const im = new Image(); im.onload = () => { ART[n] = im; artReady(); }; im.src = 'img/' + n + '.png?v=20261217a'; }
 // un emoji d'objet, de ressource ou d'ingrédient prend l'image du même nom (pomme → img/apple.png)
 function mapEmojiArt() {
@@ -2542,6 +2552,7 @@ function drawWorks(b) {
 }
 function drawWell(b) {
   const { x, y, w, h } = b;
+  if (ART.well) { drawArt('well', x + w / 2, y + h + 2, h + 62); if (S.water < canCap()) drawEmo('💧', 16, x + w / 2, y - 70 + Math.sin(G.t * 4) * 3); return; }
   ctx.lineWidth = 1.6; ctx.strokeStyle = OUT;
   ctx.fillStyle = '#9a9aa8'; ctx.beginPath(); ctx.roundRect(x, y + 8, w, h - 8, 8); ctx.fill(); ctx.stroke();
   ell(x + w / 2, y + 12, w / 2 - 4, 8, '#2b7fc0'); ctx.stroke();
@@ -2595,6 +2606,7 @@ function drawPools(vx0, vy0, vx1, vy1) {
 }
 function drawWheat(cx, cy, s, t, mcol = '#e8b33a') {
   ctx.lineCap = 'round';
+  if (s === 3 && mcol === '#e8b33a' && ART.sheaf) { drawArt('sheaf', cx, cy + 3, 28, 1, { shadow: false, rot: Math.sin(t * 2 + cx * .1) * .05 }); return; }
   if (s === 0) { ctx.strokeStyle = '#6fbf4a'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - 3, cy - 5); ctx.moveTo(cx, cy); ctx.lineTo(cx + 3, cy - 6); ctx.stroke(); return; }
   const hgt = s === 1 ? 11 : s === 2 ? 18 : 24, col = s === 3 ? mcol : s === 2 ? '#8bd65a' : '#6fbf4a';
   for (const dx of [-5, 0, 5]) {
@@ -2835,9 +2847,13 @@ function drawDocks() {
   }
 }
 // ---------- éléments de décor
+// décors remplacés par une image peinte : [image, hauteur]
+const PROP_ART = { hay: ['haybale', 34], cart: ['cart', 44], woodpile: ['wood', 30], barrel: ['barrel', 34], crates: ['crate', 34], boulder: ['stone', 30] };
 function drawProp(p) {
   const x = p.x, y = p.y, s = p.s; ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(46,32,20,.85)';
   const shadow = (rx, ry = rx * .32, ox = 6) => ell(x + ox, y + 1, rx, ry, 'rgba(25,30,15,.22)');
+  const pa = PROP_ART[p.t];
+  if (pa && ART[pa[0]] && !(p.t === 'boulder' && p.zone >= 9)) { drawArt(pa[0], x, y + 2, pa[1] * s, p.f || 1); return; }
   switch (p.t) {
     case 'fenceH': {
       ctx.fillStyle = '#8a6a48';
@@ -3047,6 +3063,7 @@ function drawWeather() {
 }
 function drawStall(b) {
   const { x, y, w, h } = b;
+  if (ART.stall) { drawArt('stall', x + w / 2, y + h + 4, h + 64); return; }
   ctx.fillStyle = '#b07a3f'; for (const px of [x + 4, x + w - 10]) { ctx.beginPath(); ctx.rect(px, y - 24, 6, h + 20); ctx.fill(); ctx.stroke(); }
   const cg = ctx.createLinearGradient(0, y + h - 30, 0, y + h); cg.addColorStop(0, '#d9a066'); cg.addColorStop(1, '#a8703c');
   ctx.fillStyle = cg; ctx.beginPath(); ctx.roundRect(x, y + h - 30, w, 30, 3); ctx.fill(); ctx.stroke();
@@ -4130,7 +4147,7 @@ function renderPanel() {
     }
   }
   const keepScroll = G.lastPanel === curPanel ? c.scrollTop : 0;
-  if (c._h !== h || G.lastPanel !== curPanel) { c._h = h; c.innerHTML = h; c.scrollTop = keepScroll; if (!Platform.adsOK()) c.querySelectorAll('.btn.purple').forEach(b => { if (b.textContent.includes('▶')) b.remove(); }); }
+  if (c._h !== h || G.lastPanel !== curPanel) { c._h = h; c.innerHTML = artHTML(h); c.scrollTop = keepScroll; if (!Platform.adsOK()) c.querySelectorAll('.btn.purple').forEach(b => { if (b.textContent.includes('▶')) b.remove(); }); }
   G.lastPanel = curPanel; G.panelDirty = false;
   if (G.focusSec) { scrollToSec(document.getElementById(G.focusSec)); G.focusSec = null; }
   if (G.focusWork && curPanel === 'works') { scrollToSec(document.getElementById('w-' + G.focusWork)); G.focusWork = null; }
@@ -4288,7 +4305,7 @@ function nextPopup() {
   const p = popQueue.shift(), el = $('#popup');
   if (!p) { el.classList.add('hidden'); G.paused = !$('#modal').classList.contains('hidden'); return; }
   G.paused = true; el.classList.remove('hidden');
-  const box = $('#popbox'); box.innerHTML = p.html + `<div class="btns">${p.buttons.map((b, i) => `<button class="btn ${b.cls || ''}" data-i="${i}">${b.label}</button>`).join('')}</div>`;
+  const box = $('#popbox'); box.innerHTML = artHTML(p.html) + `<div class="btns">${p.buttons.map((b, i) => `<button class="btn ${b.cls || ''}" data-i="${i}">${b.label}</button>`).join('')}</div>`;
   box.querySelectorAll('[data-i]').forEach(btn => btn.addEventListener('click', () => { audio(); sfx('click'); const b = p.buttons[+btn.dataset.i]; nextPopup(); if (b.fn) b.fn(); updateHUD(); updateBadges(); save(); }));
 }
 function showDaily() {

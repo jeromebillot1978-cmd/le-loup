@@ -78,9 +78,15 @@ def main():
         m = MAX.get(name, 300 if name in ('wolf', 'dog', 'fox', 'badger') else 192)
         f = min(1, m / max(rgba.shape[:2]))
         if f < 1: rgba = cv2.resize(rgba, (round(rgba.shape[1] * f), round(rgba.shape[0] * f)), interpolation=cv2.INTER_AREA)
-        cv2.imwrite(os.path.join(ROOT, 'img', name + '.png'), rgba)
+        save_small(rgba, os.path.join(ROOT, 'img', name + '.png'))
         print('✔', name, rgba.shape[1], 'x', rgba.shape[0])
     update_list()
+
+def save_small(bgra, path):
+    # palette de 256 couleurs : 6 fois plus léger, différence invisible à l'œil
+    from PIL import Image
+    im = Image.fromarray(cv2.cvtColor(bgra, cv2.COLOR_BGRA2RGBA))
+    im.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.FLOYDSTEINBERG).save(path, optimize=True)
 
 def update_list():
     names = sorted(os.path.splitext(os.path.basename(p))[0] for p in glob.glob(os.path.join(ROOT, 'img', '*.png')))
