@@ -847,7 +847,7 @@ function genWorld() {
     const m = 70;
     const maxX = z.water ? WATER.x - 40 : z.x + z.w;
     // texture de sol (tuile 256 px sans raccord visible)
-    z.pat = ctx.createPattern(groundTile(z, r), 'repeat');
+    z.pat = ctx.createPattern(groundArtTile(z) || groundTile(z, r), 'repeat');
     // château
     if (z.style === 'castle') rects.push({ x: 2480, y: 230, w: 460, h: 240, kind: 'castle', zone: zi });
     // petits potagers (tirage fixe : toujours au même endroit d'une partie à l'autre)
@@ -1741,7 +1741,8 @@ function drawDecos(vx0, vy0, vx1, vy1) {
     ctx.fillStyle = '#d9d2c4'; ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(p.x - 16, p.y - 12, 32, 12, 3); ctx.fill(); ctx.stroke();
     const gl = .3 + Math.sin(G.t * 3 + i) * .15;
     ell(p.x, p.y - 30, 20, 20, `rgba(255,230,140,${d.r === 'Légendaire' || d.r === 'Exclusive' ? gl : gl * .4})`);
-    if (d.id === 'statue') { ctx.save(); ctx.translate(p.x, p.y - 12); ctx.scale(.6, .6); drawCanine(0, 0, 1, 0, false, { body: '#a39e93', light: '#c8c3b8', body2: '#8a857e', belly: '#bab5aa', dark: '#4a4640', closed: true }); ctx.restore(); }
+    if (ART['d_' + d.id]) { drawArt('d_' + d.id, p.x, p.y + 2, d.id === 'lighttree' || d.id === 'royalmill' ? 70 : 50, 1, { shadow: false }); }
+    else if (d.id === 'statue') { ctx.save(); ctx.translate(p.x, p.y - 12); ctx.scale(.6, .6); drawCanine(0, 0, 1, 0, false, { body: '#a39e93', light: '#c8c3b8', body2: '#8a857e', belly: '#bab5aa', dark: '#4a4640', closed: true }); ctx.restore(); }
     else drawEmo(d.e, 30, p.x, p.y - 30 + (d.id === 'banner' ? Math.sin(G.t * 3) * 2 : 0));
     if (d.id === 'fountain' && R() < .3) G.parts.push({ x: p.x + (R() - .5) * 10, y: p.y - 44, vx: (R() - .5) * 40, vy: -40, t: 0, life: .5, c: '#9fe0ff', s: 3, g: 200 });
   });
@@ -2273,10 +2274,34 @@ const ECACHE = {};
 
 // ---------- Art peint : images du dossier img/ qui remplacent le dessin en code dès qu'elles sont chargées ----------
 // ART_LIST est tenue à jour par tools/slice.py : seuls les fichiers présents sont demandés (aucune erreur 404).
-const ART_LIST = ['amphora', 'apple', 'badger', 'bakery', 'barley', 'barn', 'barrel', 'basket', 'beachhut', 'bear', 'beehive', 'bench', 'berries', 'berrybush', 'blackberry', 'bread', 'bucket', 'bush', 'cabbage', 'cabin', 'cake', 'carrot', 'carrotbunch', 'cart', 'castle', 'chalet', 'cheese', 'cherries', 'chestnut', 'chocolate', 'cocoa', 'coin', 'coinbag', 'construction', 'corn', 'cow', 'crate', 'croissant', 'crystal', 'crystalcave', 'daisies', 'deadtree', 'den', 'dog', 'drumstick', 'edelweiss', 'egg', 'ember', 'epicseed', 'fence', 'firetomato', 'firewood', 'fish', 'flan', 'flowerpot', 'fox', 'frostflower', 'fruittree', 'ghostmist', 'gift', 'gigot', 'glowspore', 'grapes', 'haybale', 'hedgehog', 'hen', 'honey', 'house', 'icefruit', 'igloo', 'kitchen', 'lantern', 'lavahouse', 'lavapepper', 'legseed', 'lemon', 'lobster', 'marshflower', 'milk', 'mill', 'mint', 'moonflower', 'mushroom', 'nobleherb', 'oak', 'oddroot', 'owl', 'oyster', 'palm', 'pastry', 'peaksalt', 'phoenix', 'pie', 'pig', 'pine', 'polarberry', 'potato', 'pretzel', 'prism', 'pumpkin', 'pumpkinbig', 'rabbit', 'raccoon', 'rareseed', 'royalcake', 'royalgrape', 'rye', 'sack', 'sausage', 'seaspice', 'seaweed', 'sheaf', 'shrimp', 'signpost', 'snowflake', 'snowpine', 'stall', 'steak', 'stone', 'stool', 'strawberry', 'sugarcrystal', 'sunflower', 'sushi', 'swampherb', 'thunderberry', 'truffle', 'turkey', 'volcspice', 'warehouse', 'wateringcan', 'well', 'wheat', 'wheelbarrow', 'wolf', 'wood', 'workshop'];
+const ART_LIST = ['ambroisie', 'amphora', 'anchor', 'apple', 'badger', 'bag', 'bakery', 'banner', 'barley', 'barn', 'barrel', 'basket', 'bat', 'beachhut', 'bear', 'bee', 'beehive', 'bench', 'berries', 'berrybush', 'biscuitelec', 'biscuits', 'blackberry', 'bone', 'bread', 'bucket', 'bunting', 'bush', 'butterfly', 'c_barley', 'c_berrybush', 'c_blackberry', 'c_cocoa', 'c_corncrop', 'c_edelweiss', 'c_firetomato', 'c_frostflower', 'c_glowcrop', 'c_hellpepper', 'c_honeyflower', 'c_lemon', 'c_marshflower', 'c_mint', 'c_mushcrop', 'c_nobleherb', 'c_oddroot', 'c_polarberry', 'c_potato', 'c_pumpkin', 'c_royalgrape', 'c_rye', 'c_seaspice', 'c_seaweed', 'c_sugarcrystal', 'c_sunflower', 'c_truffle', 'c_volcspice', 'c_wheat', 'cabbage', 'cabin', 'cake', 'carrot', 'carrotbunch', 'cart', 'castle', 'castle_full', 'caterpillar', 'chalet', 'cheese', 'cherries', 'chest', 'chestnut', 'chestopen', 'chocoardent', 'chocobar', 'chocochaud', 'chocolate', 'cocoa', 'coin', 'coinbag', 'confiture', 'construction', 'corn', 'cow', 'crate', 'crocodile', 'croissant', 'croissantdore', 'croissantgele', 'crystal', 'crystalcave', 'd_arch', 'd_banner', 'd_fountain', 'd_garden', 'd_lighttree', 'd_royalmill', 'd_statue', 'd_trophy', 'daisies', 'deadtree', 'deer', 'den', 'dog', 'donut', 'dragon', 'drumstick', 'duck', 'eagle', 'edelweiss', 'egg', 'ember', 'epicseed', 'farine', 'fence', 'fern', 'festin12', 'firetomato', 'firewood', 'fish', 'flan', 'flowerpot', 'fondue', 'fox', 'frites', 'frog', 'frostflower', 'fruittree', 'gateau', 'ghostmist', 'gift', 'gigot', 'glowspore', 'goat', 'goldfish', 'goldwheat', 'grapes', 'ground_grass', 'hat_beret', 'hat_ninja', 'hat_pirate', 'hat_straw', 'hat_tophat', 'hat_toque', 'haybale', 'hedge', 'hedgehog', 'hedgehoghelper', 'hen', 'henhouse', 'honey', 'horse', 'house', 'huile', 'i_ach', 'i_bag', 'i_book', 'i_coins', 'i_dash', 'i_den', 'i_farm', 'i_lure', 'i_quests', 'i_settings', 'i_shadow', 'i_sniff', 'i_sprint', 'i_tuto', 'i_wardrobe', 'i_works', 'icefruit', 'igloo', 'kitchen', 'lantern', 'lavahouse', 'lavapepper', 'legseed', 'lemon', 'lighthouse', 'limonade', 'lizard', 'llama', 'lobster', 'log', 'marshflower', 'milk', 'mill', 'mint', 'moonflower', 'muffin', 'mushroom', 'net', 'nobleherb', 'oak', 'oddroot', 'owl', 'oyster', 'pain', 'painanciens', 'painarc', 'painfantome', 'painmagique', 'painseigle', 'painvolcan', 'palm', 'pastry', 'peacock', 'peaksalt', 'penguin', 'phoenix', 'pie', 'pig', 'pine', 'pizza', 'pizzacosmique', 'polarberry', 'popcorn', 'potato', 'pretzel', 'prism', 'pumpkin', 'pumpkinbig', 'rabbit', 'raccoon', 'ram', 'rareseed', 'reeds', 'risotto', 'royalcake', 'royalgrape', 'rye', 'sack', 'sandwich', 'sausage', 'scarecrow', 'scorpion', 'scroll', 'seal', 'seaspice', 'seaweed', 'sheaf', 'sheep', 'shrimp', 'shrooms', 'signpost', 'snail', 'snowflake', 'snowman', 'snowpine', 'sorbet', 'soupe', 'sprout', 'squirrel', 'stalag', 'stall', 'statue', 'steak', 'stone', 'stool', 'strawberry', 'stump', 'sucette', 'sugarcrystal', 'sunflower', 'sushi', 'sushiroll', 'swampherb', 'swan', 'tartebaies', 'tartecitrouille', 'tartelune', 'the', 'thunderberry', 'tisane', 'truffle', 'turkey', 'vent', 'volcspice', 'warehouse', 'water', 'wateringcan', 'well', 'wheat', 'wheelbarrow', 'witheredplant', 'wolf', 'wood', 'workshop', 'youngplant'];
 const ART = {};
 const EMOJI_ART = {};
-function artReady() { for (const k in ECACHE) delete ECACHE[k]; ART_RE = null; if (ART.wolf) { const a = document.querySelector('.avatar'); if (a && !a.querySelector('img')) a.innerHTML = '<img src="img/wolf.png?v=20261217a" alt="">'; } }
+// sol peint : tuile en miroir 2×2 (aucun raccord visible), légèrement teintée à la couleur de la région
+function groundArtTile(z) {
+  const im = ART['ground_' + z.ground]; if (!im) return null;
+  if (z._gt) return z._gt;
+  const n = im.width, c = document.createElement('canvas'); c.width = c.height = n * 2; const g = c.getContext('2d');
+  for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { g.save(); g.translate(sx > 0 ? 0 : n * 2, sy > 0 ? 0 : n * 2); g.scale(sx, sy); g.drawImage(im, 0, 0); g.restore(); }
+  g.globalAlpha = .16; g.fillStyle = z.g; g.fillRect(0, 0, n * 2, n * 2);
+  return z._gt = c;
+}
+// boutons du HUD : icônes peintes à la place des emojis
+const MENU_ICO = { guide: 'i_tuto', den: 'i_den', farm: 'i_farm', works: 'i_works', book: 'i_book', quests: 'i_quests', wardrobe: 'i_wardrobe', ach: 'i_ach', settings: 'i_settings' };
+const PW_ICO = { 'pw-sprint': 'i_sprint', 'pw-flair': 'i_sniff', 'pw-shadow': 'i_shadow', 'pw-lure': 'i_lure', 'pw-dash': 'i_dash' };
+function artIcon(el, n) {
+  if (!el || !ART[n] || el.querySelector('img.ico')) return;
+  const t = [...el.childNodes].find(x => x.nodeType === 3 && x.textContent.trim()); if (!t) return;
+  const img = document.createElement('img'); img.className = 'ico'; img.alt = ''; img.src = 'img/' + n + '.png?v=20261217a'; el.replaceChild(img, t);
+}
+function artStatic() {
+  try {
+    document.querySelectorAll('.menu-btns button[data-panel]').forEach(b => artIcon(b, MENU_ICO[b.dataset.panel]));
+    for (const id in PW_ICO) artIcon(document.getElementById(id), PW_ICO[id]);
+    document.querySelectorAll('.res span, #h-bagcard > span').forEach(sp => { const t = [...sp.childNodes].find(x => x.nodeType === 3 && x.textContent.trim()); if (!t) return; const e = t.textContent.trim(), n = EMOJI_ART[e]; if (n && ART[n]) artIcon(sp, n); });
+  } catch (e) { }
+}
+function artReady() { for (const k in ECACHE) delete ECACHE[k]; ART_RE = null; artStatic(); ZONES.forEach(z => { if (z.pat && !z._gt) { const t = groundArtTile(z); if (t) z.pat = ctx.createPattern(t, 'repeat'); } }); if (ART.wolf) { const a = document.querySelector('.avatar'); if (a && !a.querySelector('img')) a.innerHTML = '<img src="img/wolf.png?v=20261217a" alt="">'; } }
 // dans les menus, les emojis qui ont une image peinte sont remplacés par l'image (jamais à l'intérieur des balises)
 let ART_RE = null;
 function artHTML(h) {
@@ -2289,10 +2314,13 @@ for (const n of ART_LIST) { const im = new Image(); im.onload = () => { ART[n] =
 function mapEmojiArt() {
   const add = (e, n) => { if (e && ART_LIST.includes(n) && !EMOJI_ART[e]) EMOJI_ART[e] = n; };
   for (const D of [ITEMS, ING, RES]) for (const k in D) add(D[k].e, k);
+  for (const r of RECIPES) add(r.e, r.id);
+  for (const h of HELPERS) add(h.e, h.id);
+  for (const d of DECOS) add(d.e, 'd_' + d.id);
   for (const [e, n] of Object.entries(ART_EMOJI_EXTRA)) add(e, n);
 }
 // personnages et décors dessinés en emoji ailleurs
-const ART_EMOJI_EXTRA = { '🦊': 'fox', '🦡': 'badger', '🐰': 'rabbit', '🐇': 'rabbit', '🐑': 'sheep', '🐖': 'pig', '🐷': 'pig', '🐔': 'hen', '🐄': 'cow', '🐮': 'cow', '🐻': 'bear', '🦝': 'raccoon', '🦔': 'hedgehog', '🦉': 'owl', '🌾': 'wheat', '🌱': 'sprout', '🎁': 'gift', '💰': 'coinbag' };
+const ART_EMOJI_EXTRA = { '🦊': 'fox', '🦡': 'badger', '🐰': 'rabbit', '🐇': 'rabbit', '🐑': 'sheep', '🐖': 'pig', '🐷': 'pig', '🐔': 'hen', '🐄': 'cow', '🐮': 'cow', '🐻': 'bear', '🦝': 'raccoon', '🦔': 'hedgehog', '🦉': 'owl', '🦆': 'duck', '🐧': 'penguin', '🦭': 'seal', '🦚': 'peacock', '🐴': 'horse', '🦢': 'swan', '🐐': 'goat', '🦙': 'llama', '🦅': 'eagle', '🐏': 'ram', '🐸': 'frog', '🐊': 'crocodile', '🦇': 'bat', '🐌': 'snail', '🐛': 'caterpillar', '🦌': 'deer', '🦎': 'lizard', '🐉': 'dragon', '🦂': 'scorpion', '🐿️': 'squirrel', '🐝': 'bee', '🐠': 'goldfish', '🦋': 'butterfly', '🦴': 'bone', '💧': 'water', '🎒': 'bag', '📜': 'scroll', '🧰': 'chest', '🌾': 'wheat', '🌱': 'sprout', '🎁': 'gift', '💰': 'coinbag' };
 mapEmojiArt();
 // teintes des tenues du loup appliquées à l'image peinte
 const SKIN_FILTER = { red: 'sepia(.9) saturate(2.6) hue-rotate(-18deg) brightness(1.05)', polar: 'grayscale(.6) brightness(1.45)', night: 'brightness(.5) saturate(.8)', gold: 'sepia(1) saturate(3) hue-rotate(-8deg) brightness(1.15)', chef: 'grayscale(.8) brightness(1.5)', loyal: 'sepia(.6) saturate(2.4) hue-rotate(180deg)' };
@@ -2402,6 +2430,8 @@ function drawArtW(n, cx, bottom, w, face = 1, o = {}) {
 }
 const BLD_ART = { house: 'house', cabin: 'cabin', chalet: 'chalet', hut: 'beachhut', barn: 'barn', warehouse: 'warehouse', mill: 'mill', igloo: 'igloo', crystal: 'crystalcave', lavarock: 'lavahouse' };
 const WORK_ART = { moulin: 'mill', boulangerie: 'bakery', patisserie: 'pastry', cuisine: 'kitchen', restaurant: 'kitchen', atelier: 'workshop' };
+// chapeaux peints : [image, x, bas, hauteur, filtre] en fractions de la taille du loup
+const HAT_ART = { beret: ['hat_beret', .2, .86, .2], straw: ['hat_straw', .18, .84, .26], pirate: ['hat_pirate', .2, .8, .24], tophat: ['hat_tophat', .2, .86, .34], ninja: ['hat_ninja', .2, .78, .22], chef: ['hat_toque', .2, .86, .36], goldtoque: ['hat_toque', .2, .86, .36, 'sepia(1) saturate(3) brightness(1.05)'] };
 function drawCanineArt(x, y, face, t, moving, o) {
   const dog = o.spr === 'dog', H = dog ? 62 : 74;
   const spd = moving ? (o.sprint ? 18 : 12) : 0;
@@ -2416,7 +2446,13 @@ function drawCanineArt(x, y, face, t, moving, o) {
     ctx.fillStyle = '#8a5a2b'; ctx.fillRect(bx - 3, by - s * .85 - 3, 6, 5); ctx.restore();
     if (o.bag > .99) drawEmo('🍗', 12, bx, by - s - 4);
   }
-  if (o.hat) { ctx.save(); ctx.translate(x, y - bob); ctx.scale(face, 1); drawHat(o.hat, H * .3, -H * .78, o.dark); ctx.restore(); }
+  if (o.hat) {
+    const hk = HAT_ART[o.hat];
+    ctx.save(); ctx.translate(x, y - bob); ctx.scale(face, 1);
+    if (hk && ART[hk[0]]) drawArt(hk[0], H * hk[1], -H * hk[2], H * hk[3], 1, { shadow: false, filter: hk[4] });
+    else drawHat(o.hat, H * .3, -H * .78, o.dark);
+    ctx.restore();
+  }
 }
 function drawHat(h, hx, hy, dark) {
   ctx.strokeStyle = dark; ctx.lineWidth = 2;
@@ -2657,12 +2693,17 @@ function drawPatchFrame(f, locked) {
   ctx.globalAlpha = 1;
 }
 function drawDeadPlant(cx, cy, k) {
+  if (ART.witheredplant) { drawArt('witheredplant', cx, cy + 6, 20, k & 1 ? 1 : -1, { shadow: false }); return; }
   ctx.strokeStyle = '#7a5a34'; ctx.lineWidth = 2; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(cx, cy + 6); ctx.quadraticCurveTo(cx + 2, cy - 4, cx + 7 + (k % 2) * 2, cy - 2); ctx.moveTo(cx - 3, cy + 6); ctx.quadraticCurveTo(cx - 5, cy - 2, cx - 9, cy + 1); ctx.stroke();
   ctx.fillStyle = '#8f6b3e'; ctx.beginPath(); ctx.ellipse(cx + 8, cy - 1, 3, 1.6, .6, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(cx - 9, cy + 2, 3, 1.6, -.5, 0, TAU); ctx.fill();
   ctx.lineCap = 'butt';
 }
 function drawPlant(cx, cy, s, t, c) {
+  if (s >= 1) {
+    const k = s === 3 ? 'c_' + c.id : s === 2 ? 'youngplant' : 'sprout';
+    if (ART[k]) { drawArt(k, cx, cy + 4, s === 3 ? 34 : s === 2 ? 22 : 14, (cx | 0) & 1 ? 1 : -1, { shadow: false, rot: Math.sin(t * 2 + cx * .13) * (s === 3 ? .05 : .03) }); return; }
+  }
   if (c.g === 'grain') return drawWheat(cx, cy, s, t, c.col);
   if (s === 0) return drawWheat(cx, cy, 0, t);
   const sz = s === 1 ? 6 : s === 2 ? 9 : 11, sw = Math.sin(t * 2 + cx * .13) * 1.5;
@@ -2823,6 +2864,7 @@ function drawChest(c) {
   const g = ctx.createLinearGradient(0, c.y - 200, 0, c.y); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, c.type === 'gold' ? 'rgba(255,210,60,.5)' : 'rgba(200,230,255,.4)');
   ctx.fillStyle = g; ctx.fillRect(c.x - 16, c.y - 200, 32, 200);
   ell(c.x, c.y + 2, 22, 7, 'rgba(0,0,0,.25)');
+  if (ART.chest) { drawArt('chest', c.x, c.y - bob, 38, 1, { shadow: false, filter: c.type === 'gold' ? 'sepia(.6) saturate(2.4) brightness(1.15)' : c.type === 'wood' ? null : 'grayscale(.85) brightness(1.25)' }); if (R() < .15) G.parts.push({ x: c.x + (R() - .5) * 30, y: c.y - 20, vx: 0, vy: -50, t: 0, life: .7, c: '#fff6b0', s: 3 }); return; }
   ctx.save(); ctx.translate(c.x, c.y - 4 - bob);
   ctx.strokeStyle = OUT; ctx.lineWidth = 1.6;
   ctx.fillStyle = shade(col, -.15); ctx.beginPath(); ctx.roundRect(-20, -22, 40, 22, 4); ctx.fill(); ctx.stroke();
@@ -2869,7 +2911,7 @@ function drawDocks() {
 }
 // ---------- éléments de décor
 // décors remplacés par une image peinte : [image, hauteur]
-const PROP_ART = { hay: ['haybale', 34], cart: ['cart', 44], woodpile: ['firewood', 30], barrel: ['barrel', 34], crates: ['crate', 34], boulder: ['stone', 30], lamp: ['lantern', 58], sign: ['signpost', 50] };
+const PROP_ART = { hay: ['haybale', 34], cart: ['cart', 44], woodpile: ['firewood', 30], barrel: ['barrel', 34], crates: ['crate', 34], boulder: ['stone', 30], lamp: ['lantern', 58], sign: ['signpost', 50], scarecrow: ['scarecrow', 56], fern: ['fern', 26], stump: ['stump', 26], shrooms: ['shrooms', 24], net: ['net', 24], anchor: ['anchor', 34], lighthouse: ['lighthouse', 120], banner: ['banner', 62], hedge: ['hedge', 34], statue: ['statue', 48], reeds: ['reeds', 34], stalag: ['stalag', 46], snowman: ['snowman', 44], vent: ['vent', 34], bunting: ['bunting', 40], log: ['log', 22] };
 function drawProp(p) {
   const x = p.x, y = p.y, s = p.s; ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(46,32,20,.85)';
   const shadow = (rx, ry = rx * .32, ox = 6) => ell(x + ox, y + 1, rx, ry, 'rgba(25,30,15,.22)');
@@ -3111,6 +3153,7 @@ function drawMill(b) {
 }
 function drawCastle(b) {
   const { x, y, w, h } = b;
+  if (ART.castle_full) { castShadow(x - 10, y + 20, w + 20, h - 20, 120, .18); drawArtW('castle_full', x + w / 2, y + h + 14, w * 1.25); return; }
   castShadow(x - 10, y - 20, w + 20, h + 20, 170, .2);
   const stone = '#c9c4d6', stoneD = '#9d97b0';
   // donjon
@@ -3334,7 +3377,8 @@ function bubble(x, y, t, c) {
 function drawRival(r) {
   const bob = r.moving ? Math.abs(Math.sin(r.t * 10)) * 4 : Math.sin(r.t * 2) * 1;
   ell(r.x, r.y + 2, 16, 6, 'rgba(0,0,0,.22)');
-  drawEmo(r.e, 34, r.x, r.y - 18 - bob, r.face > 0);
+  const ra = EMOJI_ART[r.e] && ART[EMOJI_ART[r.e]];
+  drawEmo(r.e, 34, r.x, r.y - 18 - bob, ra ? r.face < 0 : r.face > 0);
   if (r.target && G.deal) {
     if (r.delay > 0) drawEmo('👀', 16, r.x + 14, r.y - 44);
     else { drawEmo('💨', 16, r.x - r.face * 22, r.y - 10); bubble(r.x, r.y - 50, '$', '#3fae35'); }
