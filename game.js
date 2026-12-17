@@ -2267,10 +2267,44 @@ function updateTutorial(dt) {
 
 /* ================= Rendu ================= */
 const ECACHE = {};
+
+// ---------- Art peint : images du dossier img/ qui remplacent le dessin en code dès qu'elles sont chargées ----------
+// ART_LIST est tenue à jour par tools/slice.py : seuls les fichiers présents sont demandés (aucune erreur 404).
+const ART_LIST = [];
+const ART = {};
+const EMOJI_ART = {};
+function artReady() { for (const k in ECACHE) delete ECACHE[k]; }
+for (const n of ART_LIST) { const im = new Image(); im.onload = () => { ART[n] = im; artReady(); }; im.src = 'img/' + n + '.png?v=20261217a'; }
+// un emoji d'objet, de ressource ou d'ingrédient prend l'image du même nom (pomme → img/apple.png)
+function mapEmojiArt() {
+  const add = (e, n) => { if (e && ART_LIST.includes(n) && !EMOJI_ART[e]) EMOJI_ART[e] = n; };
+  for (const D of [ITEMS, ING, RES]) for (const k in D) add(D[k].e, k);
+  for (const [e, n] of Object.entries(ART_EMOJI_EXTRA)) add(e, n);
+}
+// personnages et décors dessinés en emoji ailleurs
+const ART_EMOJI_EXTRA = { '🦊': 'fox', '🦡': 'badger', '🐰': 'rabbit', '🐇': 'rabbit', '🐑': 'sheep', '🐖': 'pig', '🐷': 'pig', '🐔': 'hen', '🐄': 'cow', '🐮': 'cow', '🐻': 'bear', '🦝': 'raccoon', '🦔': 'hedgehog', '🦉': 'owl', '🌾': 'wheat', '🌱': 'sprout', '🎁': 'gift', '💰': 'coinbag' };
+mapEmojiArt();
+// teintes des tenues du loup appliquées à l'image peinte
+const SKIN_FILTER = { red: 'sepia(.9) saturate(2.6) hue-rotate(-18deg) brightness(1.05)', polar: 'grayscale(.6) brightness(1.45)', night: 'brightness(.5) saturate(.8)', gold: 'sepia(1) saturate(3) hue-rotate(-8deg) brightness(1.15)', chef: 'grayscale(.8) brightness(1.5)', loyal: 'sepia(.6) saturate(2.4) hue-rotate(180deg)' };
+// dessine une image debout : pieds en (x, y), hauteur h, tournée vers la droite si face > 0
+function drawArt(n, x, y, h, face = 1, o = {}) {
+  const im = ART[n]; if (!im) return false;
+  const w = h * im.width / im.height;
+  ctx.save(); ctx.translate(x, y);
+  if (o.shadow !== false) ell(0, 1, w * .36, Math.max(4, h * .09), 'rgba(0,0,0,.25)');
+  if (o.alpha != null) ctx.globalAlpha *= o.alpha;
+  if (o.filter) ctx.filter = o.filter;
+  if (o.rot) ctx.rotate(o.rot);
+  ctx.scale(face < 0 ? -(o.sx || 1) : (o.sx || 1), o.sy || 1);
+  ctx.drawImage(im, -w / 2, -h, w, h);
+  ctx.restore(); return true;
+}
 function emo(e, s) {
   const k = e + s; let c = ECACHE[k]; if (c) return c;
   c = document.createElement('canvas'); const p = Math.ceil(s * 1.35); c.width = c.height = p * 2;
   const g = c.getContext('2d'); g.scale(2, 2); g.textAlign = 'center'; g.textBaseline = 'middle';
+  const im = EMOJI_ART[e] && ART[EMOJI_ART[e]];
+  if (im) { const f = Math.min(p / im.width, p / im.height) * 1.05, w = im.width * f, h = im.height * f; g.imageSmoothingQuality = 'high'; g.drawImage(im, (p - w) / 2, (p - h) / 2, w, h); c._s = p; return ECACHE[k] = c; }
   g.font = `${s}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; g.fillText(e, p / 2, p / 2 + s * .07);
   c._s = p; return ECACHE[k] = c;
 }
@@ -2284,6 +2318,7 @@ const OUT = 'rgba(46,32,20,.9)';
 
 const DOG = { body: '#a8703e', light: '#d4a670', body2: '#7f5430', belly: '#eadbc0', dark: '#3a2414', dog: true };
 function drawCanine(x, y, face, t, moving, o) {
+  if (o.spr && ART[o.spr]) return drawCanineArt(x, y, face, t, moving, o);
   ctx.save(); ctx.translate(x, y);
   ell(0, 1, 24, 8, 'rgba(0,0,0,.25)');
   if (o.alpha != null) ctx.globalAlpha = o.alpha;
@@ -2348,6 +2383,23 @@ function drawCanine(x, y, face, t, moving, o) {
   ctx.lineWidth = 1.6;
   if (o.hat) drawHat(o.hat, hx, hy, o.dark);
   ctx.restore();
+}
+// version peinte du loup et des chiens : petits rebonds et balancement pour donner vie à l'image fixe
+function drawCanineArt(x, y, face, t, moving, o) {
+  const dog = o.spr === 'dog', H = dog ? 62 : 74;
+  const spd = moving ? (o.sprint ? 18 : 12) : 0;
+  const bob = moving ? Math.abs(Math.sin(t * spd)) * 4 : 0;
+  const breathe = moving ? 1 : 1 + Math.sin(t * 2.5) * .02;
+  const rot = moving ? Math.sin(t * spd) * .06 : 0;
+  ell(x, y + 1, H * .42, H * .12, 'rgba(0,0,0,.25)');
+  drawArt(o.spr, x, y - bob, H, face, { shadow: false, alpha: o.alpha, rot: rot * face, sy: breathe, sx: 2 - breathe, filter: o.filter });
+  if (o.bag != null && o.bag > 0) { // sac du butin sur le dos
+    const s = 7 + o.bag * 9, bx = x - face * H * .18, by = y - H * .72 - bob;
+    ctx.save(); ctx.lineWidth = 1.6; ctx.strokeStyle = OUT; ctx.fillStyle = '#c08a4a'; ctx.beginPath(); ctx.ellipse(bx, by, s, s * .85, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#8a5a2b'; ctx.fillRect(bx - 3, by - s * .85 - 3, 6, 5); ctx.restore();
+    if (o.bag > .99) drawEmo('🍗', 12, bx, by - s - 4);
+  }
+  if (o.hat) { ctx.save(); ctx.translate(x, y - bob); ctx.scale(face, 1); drawHat(o.hat, H * .3, -H * .78, o.dark); ctx.restore(); }
 }
 function drawHat(h, hx, hy, dark) {
   ctx.strokeStyle = dark; ctx.lineWidth = 2;
@@ -3203,7 +3255,7 @@ function drawGuard(g) {
     ctx.beginPath(); ctx.arc(g.x, g.y - 8, det, 0, TAU); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
   }
   const sleepy = g.state === 'eat' || (EV.sleep && g.state === 'patrol' && Math.sin(g.t * .4) > .7);
-  drawCanine(g.x, g.y, g.face, g.t, g.moving, Object.assign({}, DOG, { closed: sleepy, tongue: g.state === 'chase' }));
+  drawCanine(g.x, g.y, g.face, g.t, g.moving, Object.assign({}, DOG, { spr: 'dog', closed: sleepy, tongue: g.state === 'chase' }));
   const ix = g.x, iy = g.y - 74 + Math.sin(G.t * 6) * 2;
   if (g.state === 'chase') bubble(ix, iy, '!', '#e8352a');
   else if (g.state === 'search') bubble(ix, iy, '?', '#f5a623');
@@ -3229,8 +3281,8 @@ function drawPlayer() {
   const a = P.shadowT > 0 ? .35 : P.hidden ? .55 : (P.invT > 0 && P.stunT <= 0 && Math.floor(G.t * 12) % 2) ? .5 : 1;
   if (P.shadowT > 0) { ell(P.x, P.y - 22, 34, 34, 'rgba(150,100,255,.18)'); }
   const WP = skinPal();
-  if (P.dashT > 0) { ctx.globalAlpha = .3; drawCanine(P.x - P.dashX * 26, P.y - P.dashY * 26, P.face, G.t, true, Object.assign({}, WP, { hat: S.costume === 'none' ? null : S.costume })); ctx.globalAlpha = 1; }
-  drawCanine(P.x, P.y, P.face, G.t, P.moving, Object.assign({}, WP, { alpha: a, sprint: P.sprint, hat: S.costume === 'none' ? null : S.costume, bag: S.bag.length / bagCap(), closed: P.stunT > 0 }));
+  if (P.dashT > 0) { ctx.globalAlpha = .3; drawCanine(P.x - P.dashX * 26, P.y - P.dashY * 26, P.face, G.t, true, Object.assign({}, WP, { spr: 'wolf', filter: SKIN_FILTER[S.skin], hat: S.costume === 'none' ? null : S.costume })); ctx.globalAlpha = 1; }
+  drawCanine(P.x, P.y, P.face, G.t, P.moving, Object.assign({}, WP, { spr: 'wolf', filter: S.skin === 'rainbow' ? `sepia(.8) saturate(3) hue-rotate(${(G.t * 70) % 360}deg)` : SKIN_FILTER[S.skin], alpha: a, sprint: P.sprint, hat: S.costume === 'none' ? null : S.costume, bag: S.bag.length / bagCap(), closed: P.stunT > 0 }));
   if (P.stunT > 0) for (let i = 0; i < 3; i++) { const an = G.t * 6 + i * TAU / 3; drawEmo('⭐', 12, P.x + Math.cos(an) * 18, P.y - 74 + Math.sin(an) * 5); }
 }
 function drawGround(vx0, vy0, vx1, vy1) {

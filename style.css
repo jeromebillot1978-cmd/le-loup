@@ -406,3 +406,49 @@ button.citem:disabled{cursor:default}
   .days.cal .day{padding:2px 1px}
   .days.cal .day .de{font-size:13px}
 }
+
+/* ============ Thème « livre d'images » : bois peint, parchemin, boutons ronds ============ */
+:root{
+  --wood:linear-gradient(180deg,#9a6a3f 0%,#7d5130 55%,#6a4226 100%);
+  --wood-b:#3d2513;--wood-hi:rgba(255,222,160,.35);--wood-t:#fff4dd;--wood-t2:#f1d9ae;
+  --parch:linear-gradient(180deg,#fbf3dc,#f0e2bd);--parch-b:#8a6538;--parch-t:#3b2a17;
+  --glass-t:#fff4dd;--glass-t2:#f1d9ae;
+}
+.card,#gift-btn,#event-banner,.menu-btns button,.pw,.toast,#stamina{
+  background:var(--wood);border:2px solid var(--wood-b);
+  box-shadow:inset 0 1px 0 var(--wood-hi),inset 0 -2px 0 rgba(0,0,0,.18),0 3px 8px rgba(30,18,8,.35);
+  -webkit-backdrop-filter:none;backdrop-filter:none;color:var(--wood-t);text-shadow:0 1px 0 rgba(40,22,8,.55)}
+.card{border-radius:14px}
+.pname{font-family:Georgia,"Times New Roman",serif;font-size:16px}
+.pname span{background:rgba(255,220,150,.2);color:#ffe3a3;border-color:rgba(255,220,150,.45)}
+.avatar{background:radial-gradient(circle at 40% 35%,#d9b98a,#9a6f45);border:3px solid #5a3519;box-shadow:0 0 0 2px #c79a5a}
+.xpbar,.bagbar{height:8px;background:rgba(40,22,8,.45);box-shadow:inset 0 1px 2px rgba(0,0,0,.4)}
+.xpbar i{background:linear-gradient(180deg,#ffd76a,#e0a32e)}
+.res b{color:#fff4dd}
+#hint,#order{background:var(--parch);border:2px solid var(--parch-b);color:var(--parch-t);text-shadow:none;
+  box-shadow:inset 0 0 0 3px rgba(255,255,255,.35),0 4px 12px rgba(30,18,8,.35);-webkit-backdrop-filter:none;backdrop-filter:none}
+#hint{border-left:2px solid var(--parch-b)}
+#order *{text-shadow:none}
+#order{color:var(--parch-t);border-left:5px solid #d9822b}
+#hint.intro{animation:hintIn .35s,introPulse 2.4s ease-in-out infinite}
+.menu-btns{gap:7px}
+.menu-btns button{border-radius:14px;border-width:2px;box-shadow:inset 0 2px 0 var(--wood-hi),0 0 0 2px #c79a5a,0 3px 8px rgba(30,18,8,.4)}
+.menu-btns button span{color:#f1d9ae}
+.menu-btns button:hover{background:linear-gradient(180deg,#ab7a4a,#8a5a35)}
+#minimap{border-radius:50%;border:5px solid #6a4226;box-shadow:0 0 0 3px #c79a5a,0 0 0 5px #3d2513,0 4px 12px rgba(30,18,8,.45)}
+.pw{border-radius:50%;box-shadow:inset 0 2px 0 var(--wood-hi),0 0 0 2px #c79a5a,0 3px 8px rgba(30,18,8,.4)}
+.pw.big{border-color:var(--wood-b)}
+#gift-btn{border-radius:12px}
+#gift-btn small{color:#ffe08a}
+#event-banner{color:var(--wood-t2)}
+.toast{border-left:4px solid #e0b45a}
+#stamina{height:9px;border-width:1.5px}
+/* joystick : socle en pierre et bouton en bois marqué d'une patte */
+#joy-base{background:radial-gradient(circle,rgba(255,244,220,.10),rgba(255,244,220,.22));border:2.5px solid rgba(255,244,220,.55);box-shadow:inset 0 0 12px rgba(0,0,0,.25)}
+#joy-knob{width:56px;height:56px;background:radial-gradient(circle at 38% 32%,#d8a26a,#9a6234 70%,#7a4a26);border:3px solid #5a3519;box-shadow:0 0 0 2px #c79a5a,0 4px 8px rgba(0,0,0,.35);position:relative}
+#joy-knob::after{content:"🐾";position:absolute;inset:0;display:grid;place-items:center;font-size:24px;filter:grayscale(1) brightness(2.6);opacity:.85}
+@media (max-width:760px),(max-height:520px){.menu-btns button{border-radius:50%}}
+@media (max-height:460px) and (orientation:landscape){
+  #joy-knob{width:46px;height:46px}
+  #joy-knob::after{font-size:19px}
+}
