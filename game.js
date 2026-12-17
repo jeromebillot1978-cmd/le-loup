@@ -2115,7 +2115,7 @@ function drawClient(o) {
   const b = Math.abs(Math.sin(G.t * 4)) * 4, ok = orderNeed(o) >= o.n;
   ell(o.x, o.y + 2, 18, 6, 'rgba(0,0,0,.25)');
   ctx.globalAlpha = .35 + Math.sin(G.t * 4) * .15; ell(o.x, o.y + 2, 30, 10, ok ? '#8fe36a' : '#ffd34a'); ctx.globalAlpha = 1;
-  drawEmo(o.e, 34, o.x, o.y - 18 - b);
+  if (!(EMOJI_ART[o.e] && drawWalkArt(EMOJI_ART[o.e], o.x, o.y + 2, 46, -1, G.t, false))) drawEmo(o.e, 34, o.x, o.y - 18 - b);
   // bulle de commande avec l'anneau du chrono
   const bx = o.x, by = o.y - 74;
   ctx.fillStyle = 'rgba(255,253,248,.96)'; ctx.strokeStyle = 'rgba(46,32,20,.6)'; ctx.lineWidth = 1.5;
@@ -2430,6 +2430,41 @@ function drawArtW(n, cx, bottom, w, face = 1, o = {}) {
 }
 const BLD_ART = { house: 'house', cabin: 'cabin', chalet: 'chalet', hut: 'beachhut', barn: 'barn', warehouse: 'warehouse', mill: 'mill', igloo: 'igloo', crystal: 'crystalcave', lavarock: 'lavahouse' };
 const WORK_ART = { moulin: 'mill', boulangerie: 'bakery', patisserie: 'pastry', cuisine: 'kitchen', restaurant: 'kitchen', atelier: 'workshop' };
+// marche des personnages peints : le bas de l'image (les pattes) est coupé en deux moitiés
+// qui pivotent en sens opposé à la hanche, le haut du corps rebondit. Valeur = hauteur de la hanche
+// (fraction de l'image depuis le haut) ; 0 = pas de pattes (rampe, nage, vole : ondulation à la place)
+const LEG_CFG = { wolf: .62, dog: .62, fox: .7, badger: .66, bear: .68, raccoon: .7, rabbit: .74, hedgehog: .76, pig: .72, cow: .7, hen: .74, owl: .8, duck: .8, penguin: .84, seal: 0, peacock: .72, horse: .6, swan: .82, sheep: .66, goat: .62, llama: .66, eagle: .8, ram: .66, frog: 0, crocodile: 0, bat: 0, snail: 0, caterpillar: 0, deer: .6, lizard: 0, dragon: .72, scorpion: 0, squirrel: .74, bee: 0, goldfish: 0, butterfly: 0 };
+function drawWalkArt(n, x, y, h, face, t, moving, o = {}) {
+  const im = ART[n]; if (!im) return false;
+  const iw = im.width, ih = im.height, w = h * iw / ih, L = LEG_CFG[n] ?? .66;
+  const spd = moving ? (o.sprint ? 17 : 11) : 0, ph = t * spd;
+  ctx.save(); ctx.translate(x, y);
+  if (o.alpha != null) ctx.globalAlpha *= o.alpha;
+  if (o.filter) ctx.filter = o.filter;
+  ctx.scale(face < 0 ? -1 : 1, 1);
+  if (!L || !moving) { // sans pattes ou à l'arrêt : respiration / ondulation
+    const sq = moving ? 1 + Math.sin(ph * 2) * .06 : 1 + Math.sin(t * 2.6) * .018;
+    const hop = moving && (n === 'frog' || n === 'bee' || n === 'butterfly' || n === 'bat') ? Math.abs(Math.sin(ph * .8)) * h * .22 : 0;
+    ctx.rotate(moving ? Math.sin(ph) * .05 : 0);
+    ctx.drawImage(im, -w / 2 * (2 - sq), -h * sq - hop, w * (2 - sq), h * sq);
+    ctx.restore(); return true;
+  }
+  const bob = Math.abs(Math.sin(ph)) * h * .045, top = -h - bob, hip = h * L, sy = ih * L;
+  const a = Math.sin(ph) * .38;
+  // pattes : moitié arrière (gauche) puis moitié avant (droite), chacune pivote à la hanche
+  for (const [f0, f1, ang] of [[0, .5, -a], [.5, 1, a]]) {
+    const sx = iw * f0, sw = iw * (f1 - f0), dx = -w / 2 + w * f0, dw = w * (f1 - f0);
+    const lift = Math.max(0, Math.sin(ang > 0 ? ph : ph + Math.PI)) * h * .03;
+    ctx.save(); ctx.translate(dx + dw / 2, top + hip - lift); ctx.rotate(ang);
+    ctx.drawImage(im, sx, sy - 1, sw, ih - sy + 1, -dw / 2, -1, dw, h - hip + 1);
+    ctx.restore();
+  }
+  // corps, légèrement penché dans le sens de la marche
+  ctx.save(); ctx.translate(0, top + hip); ctx.rotate(Math.sin(ph * 2) * .025);
+  ctx.drawImage(im, 0, 0, iw, sy + ih * .02, -w / 2, -hip, w, hip + h * .02);
+  ctx.restore();
+  ctx.restore(); return true;
+}
 // chapeaux peints : [image, x, bas, hauteur, filtre] en fractions de la taille du loup
 const HAT_ART = { beret: ['hat_beret', .2, .86, .2], straw: ['hat_straw', .18, .84, .26], pirate: ['hat_pirate', .2, .8, .24], tophat: ['hat_tophat', .2, .86, .34], ninja: ['hat_ninja', .2, .78, .22], chef: ['hat_toque', .2, .86, .36], goldtoque: ['hat_toque', .2, .86, .36, 'sepia(1) saturate(3) brightness(1.05)'] };
 function drawCanineArt(x, y, face, t, moving, o) {
@@ -2439,7 +2474,7 @@ function drawCanineArt(x, y, face, t, moving, o) {
   const breathe = moving ? 1 : 1 + Math.sin(t * 2.5) * .02;
   const rot = moving ? Math.sin(t * spd) * .06 : 0;
   ell(x, y + 1, H * .42, H * .12, 'rgba(0,0,0,.25)');
-  drawArt(o.spr, x, y - bob, H, face, { shadow: false, alpha: o.alpha, rot: rot * face, sy: breathe, sx: 2 - breathe, filter: o.filter });
+  drawWalkArt(o.spr, x, y, H, face, t, moving, { alpha: o.alpha, sprint: o.sprint, filter: o.filter });
   if (o.bag != null && o.bag > 0) { // sac du butin sur le dos
     const s = 7 + o.bag * 9, bx = x - face * H * .18, by = y - H * .72 - bob;
     ctx.save(); ctx.lineWidth = 1.6; ctx.strokeStyle = OUT; ctx.fillStyle = '#c08a4a'; ctx.beginPath(); ctx.ellipse(bx, by, s, s * .85, 0, 0, TAU); ctx.fill(); ctx.stroke();
@@ -2854,7 +2889,7 @@ function drawFields(vx0, vy0, vx1, vy1) {
     if (h.id === 'squirrel') { const r = workRect(0); x = r.x + r.w + 6; y = r.y + r.h + 8 - Math.abs(Math.sin(G.t * 5)) * 4; }
     if (h.id === 'owl') { x = DEN.x + DEN.w - 30; y = DEN.y - 70 + Math.sin(G.t) * 2; }
     ell(x, y + 3, 9, 3, 'rgba(0,0,0,.2)');
-    drawEmo(h.e, 22, x, y - 8, Math.cos(a) > 0);
+    if (!drawWalkArt(h.id, x, y + 3, h.id === 'cow' || h.id === 'goat' ? 30 : 24, h.id === 'owl' || h.id === 'squirrel' ? 1 : (Math.cos(a) > 0 ? -1 : 1), G.t + k, h.id !== 'owl')) drawEmo(h.e, 22, x, y - 8, Math.cos(a) > 0);
     if (n > 1) { ctx.fillStyle = '#fff'; ctx.font = '900 9px sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText('x' + n, x + 10, y - 18); ctx.fillText('x' + n, x + 10, y - 18); }
   });
 }
@@ -3378,7 +3413,8 @@ function drawRival(r) {
   const bob = r.moving ? Math.abs(Math.sin(r.t * 10)) * 4 : Math.sin(r.t * 2) * 1;
   ell(r.x, r.y + 2, 16, 6, 'rgba(0,0,0,.22)');
   const ra = EMOJI_ART[r.e] && ART[EMOJI_ART[r.e]];
-  drawEmo(r.e, 34, r.x, r.y - 18 - bob, ra ? r.face < 0 : r.face > 0);
+  if (ra) drawWalkArt(EMOJI_ART[r.e], r.x, r.y + 2, 40, r.face, r.t, r.moving, { sprint: r.target });
+  else drawEmo(r.e, 34, r.x, r.y - 18 - bob, r.face > 0);
   if (r.target && G.deal) {
     if (r.delay > 0) drawEmo('👀', 16, r.x + 14, r.y - 44);
     else { drawEmo('💨', 16, r.x - r.face * 22, r.y - 10); bubble(r.x, r.y - 50, '$', '#3fae35'); }
