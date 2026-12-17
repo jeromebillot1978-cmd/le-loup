@@ -2320,7 +2320,7 @@ function mapEmojiArt() {
   for (const [e, n] of Object.entries(ART_EMOJI_EXTRA)) add(e, n);
 }
 // personnages et décors dessinés en emoji ailleurs
-const ART_EMOJI_EXTRA = { '🦊': 'fox', '🦡': 'badger', '🐰': 'rabbit', '🐇': 'rabbit', '🐑': 'sheep', '🐖': 'pig', '🐷': 'pig', '🐔': 'hen', '🐄': 'cow', '🐮': 'cow', '🐻': 'bear', '🦝': 'raccoon', '🦔': 'hedgehog', '🦉': 'owl', '🦆': 'duck', '🐧': 'penguin', '🦭': 'seal', '🦚': 'peacock', '🐴': 'horse', '🦢': 'swan', '🐐': 'goat', '🦙': 'llama', '🦅': 'eagle', '🐏': 'ram', '🐸': 'frog', '🐊': 'crocodile', '🦇': 'bat', '🐌': 'snail', '🐛': 'caterpillar', '🦌': 'deer', '🦎': 'lizard', '🐉': 'dragon', '🦂': 'scorpion', '🐿️': 'squirrel', '🐝': 'bee', '🐠': 'goldfish', '🦋': 'butterfly', '🦴': 'bone', '💧': 'water', '🎒': 'bag', '📜': 'scroll', '🧰': 'chest', '🌾': 'wheat', '🌱': 'sprout', '🎁': 'gift', '💰': 'coinbag' };
+const ART_EMOJI_EXTRA = { '🦊': 'fox', '🦡': 'badger', '🐰': 'rabbit', '🐇': 'rabbit', '🐑': 'sheep', '🐖': 'pig', '🐷': 'pig', '🐔': 'hen', '🐄': 'cow', '🐮': 'cow', '🐻': 'bear', '🦝': 'raccoon', '🦔': 'hedgehog', '🦉': 'owl', '🦆': 'duck', '🐧': 'penguin', '🦭': 'seal', '🦚': 'peacock', '🐴': 'horse', '🦢': 'swan', '🐐': 'goat', '🦙': 'llama', '🦅': 'eagle', '🐏': 'ram', '🐸': 'frog', '🐊': 'crocodile', '🦇': 'bat', '🐌': 'snail', '🐛': 'caterpillar', '🦌': 'deer', '🦎': 'lizard', '🐉': 'dragon', '🦂': 'scorpion', '🐿️': 'squirrel', '🐝': 'bee', '🐠': 'goldfish', '🦋': 'butterfly', '🦴': 'bone', '💧': 'water', '🏠': 'i_den', '📕': 'i_book', '🏆': 'i_ach', '⚙️': 'i_settings', '❓': 'i_tuto', '🏭': 'i_works', '🎩': 'i_wardrobe', '🎒': 'bag', '📜': 'scroll', '🧰': 'chest', '🌾': 'wheat', '🌱': 'sprout', '🎁': 'gift', '💰': 'coinbag' };
 mapEmojiArt();
 // teintes des tenues du loup appliquées à l'image peinte
 const SKIN_FILTER = { red: 'sepia(.9) saturate(2.6) hue-rotate(-18deg) brightness(1.05)', polar: 'grayscale(.6) brightness(1.45)', night: 'brightness(.5) saturate(.8)', gold: 'sepia(1) saturate(3) hue-rotate(-8deg) brightness(1.15)', chef: 'grayscale(.8) brightness(1.5)', loyal: 'sepia(.6) saturate(2.4) hue-rotate(180deg)' };
@@ -2713,17 +2713,11 @@ function drawPatchFrame(f, locked) {
   const R0 = f.rect, c = CMAP[f.sel] || CMAP.wheat;
   ctx.globalAlpha = locked ? .5 : 1;
   ctx.fillStyle = 'rgba(120,84,44,.22)'; ctx.beginPath(); ctx.roundRect(R0.x, R0.y + 22, R0.w, R0.h - 18, 12); ctx.fill();
-  ctx.strokeStyle = '#8a6038'; ctx.lineWidth = 2;
-  const x0 = R0.x + 2, x1 = R0.x + R0.w - 2, y0 = R0.y + 24, y1 = R0.y + R0.h + 2;
-  ctx.beginPath(); ctx.moveTo(x0, y0 + 6); ctx.lineTo(x1, y0 + 6); ctx.moveTo(x0, y1 - 4); ctx.lineTo(x1, y1 - 4); ctx.stroke();
-  ctx.fillStyle = '#9a6e42';
-  for (let x = x0; x <= x1; x += 23) { ctx.fillRect(x - 2, y0, 4, 12); ctx.fillRect(x - 2, y1 - 10, 4, 12); }
+  woodFence(R0.x + 2, R0.y + 30, R0.w - 4, R0.h - 26);
   // piquet-étiquette
   const sx = R0.x + R0.w / 2;
-  ctx.fillStyle = '#6a4a30'; ctx.fillRect(sx - 2, R0.y + 4, 4, 24);
-  ctx.fillStyle = '#e9d3a8'; ctx.strokeStyle = 'rgba(70,46,24,.8)'; ctx.lineWidth = 1.2;
-  ctx.beginPath(); ctx.roundRect(sx - 40, R0.y - 8, 80, 20, 5); ctx.fill(); ctx.stroke();
-  ctx.font = '800 10px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#5a3315';
+  woodSign(sx - 44, R0.y - 10, 88, 24);
+  ctx.font = '800 10px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff4dd';
   ctx.fillText(locked ? L('🔒 Potager', '🔒 Garden') : L(`${c.e} Potager`, `${c.e} Garden`), sx, R0.y + 2);
   ctx.globalAlpha = 1;
 }
@@ -2776,9 +2770,8 @@ function drawOrchardOne(o, vx0, vy0, vx1, vy1) {
   // panneau
   const sx = o.sign.x, sy = o.sign.y;
   ctx.fillStyle = '#5a4030'; ctx.fillRect(sx - 3, sy, 6, 34);
-  ctx.fillStyle = '#2c2620'; ctx.beginPath(); ctx.roundRect(sx - 82, sy - 16, 164, 30, 8); ctx.fill();
-  ctx.strokeStyle = o.col; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.font = '700 14px Georgia,"Times New Roman",serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f3d68a'; ctx.fillText(`${o.ico} ${o.n}`, sx, sy - 1);
+  woodSign(sx - 86, sy - 18, 172, 34);
+  ctx.font = '700 14px Georgia,"Times New Roman",serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff4dd'; ctx.fillText(`${o.ico} ${o.n}`, sx, sy - 1);
 }
 function drawMagicTree([o, i]) {
   const T = orchS(o).trees[i]; if (!T.lv) return;
@@ -2827,6 +2820,43 @@ function drawMagicTree([o, i]) {
     ctx.fillStyle = '#e0b45a'; ctx.font = '700 10px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.fillText('★'.repeat(T.lv) + '☆'.repeat(TREE_MAX - T.lv), x, y + 44);
   }
 }
+// parcelle de terre labourée façon livre d'images : bord en relief, sillons bombés, terre plus sombre si arrosée
+function soilPlot(r, wet) {
+  const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+  g.addColorStop(0, wet ? '#7a4d2c' : '#b98a57'); g.addColorStop(1, wet ? '#4e2e17' : '#8d5f35');
+  ctx.fillStyle = g; ctx.strokeStyle = '#3d2513'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 9); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,235,200,.22)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(r.x + 3, r.y + 3, r.w - 6, r.h - 6, 7); ctx.stroke();
+  for (let k = 0; k < 3; k++) { // sillons
+    const yy = r.y + 10 + k * (r.h - 20) / 2.4;
+    ctx.fillStyle = wet ? 'rgba(30,15,5,.35)' : 'rgba(80,45,20,.35)'; ctx.beginPath(); ctx.ellipse(r.x + r.w / 2, yy + 5, r.w / 2 - 8, 4, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = wet ? 'rgba(140,95,60,.35)' : 'rgba(230,190,140,.35)'; ctx.beginPath(); ctx.ellipse(r.x + r.w / 2, yy, r.w / 2 - 10, 2.5, 0, 0, TAU); ctx.fill();
+  }
+  if (wet) for (let k = 0; k < 3; k++) ell(r.x + 12 + k * (r.w - 24) / 2, r.y + r.h - 8, 5, 2, 'rgba(160,200,255,.35)');
+}
+// panneau de bois à deux piquets
+function woodSign(x, y, w, h) {
+  ctx.lineWidth = 2; ctx.strokeStyle = '#3d2513';
+  for (const px of [x + 16, x + w - 22]) { ctx.fillStyle = '#6b4226'; ctx.beginPath(); ctx.roundRect(px, y + h - 6, 6, 18, 2); ctx.fill(); ctx.stroke(); }
+  const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#a8774a'); g.addColorStop(1, '#7a4e2c');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x, y, w, h, 9); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = 'rgba(60,35,15,.35)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x + 8, y + h / 2); ctx.lineTo(x + w - 8, y + h / 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,225,170,.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(x + 2.5, y + 2.5, w - 5, h - 5, 7); ctx.stroke();
+  for (const [nx, ny] of [[x + 7, y + 7], [x + w - 7, y + 7], [x + 7, y + h - 7], [x + w - 7, y + h - 7]]) ell(nx, ny, 1.8, 1.8, '#4a3020');
+  ctx.lineWidth = 1.6; ctx.strokeStyle = OUT;
+}
+// clôture de bois (piquets et deux traverses) autour d'un champ
+function woodFence(x, y, w, h) {
+  ctx.lineCap = 'round';
+  const rail = (x1, y1, x2, y2) => { for (const [col, lw] of [['#3d2513', 6], ['#a8774a', 3.4]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); } };
+  const post = (px, py) => { ctx.fillStyle = '#7a4e2c'; ctx.strokeStyle = '#3d2513'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.roundRect(px - 4, py - 18, 8, 22, 2); ctx.fill(); ctx.stroke(); ell(px, py - 17, 3, 1.5, '#a8774a'); };
+  rail(x, y - 6, x + w, y - 6); rail(x, y - 13, x + w, y - 13);
+  rail(x, y + h - 6, x + w, y + h - 6); rail(x, y + h - 13, x + w, y + h - 13);
+  rail(x, y - 6, x, y + h - 6); rail(x + w, y - 6, x + w, y + h - 6);
+  for (let px = x; px <= x + w + 1; px += Math.max(40, w / Math.round(w / 56))) { post(px, y); post(px, y + h); }
+  for (let py = y + 50; py < y + h - 20; py += 56) { post(x, py); post(x + w, py); }
+  ctx.lineCap = 'butt'; ctx.lineWidth = 1.6; ctx.strokeStyle = OUT;
+}
 function drawFields(vx0, vy0, vx1, vy1) {
   for (const f of fieldList(true)) {
     const R0 = f.rect;
@@ -2834,13 +2864,13 @@ function drawFields(vx0, vy0, vx1, vy1) {
     const home = f.id === 'home', sel = CMAP[f.sel] || CMAP.wheat;
     if (f.patch) drawPatchFrame(f, !unlocked(f.zi));
     else {
-    ctx.fillStyle = 'rgba(140,100,50,.18)'; ctx.beginPath(); ctx.roundRect(R0.x, R0.y, R0.w, R0.h, 16); ctx.fill();
-    ctx.strokeStyle = '#a8703c'; ctx.lineWidth = 5; ctx.setLineDash([4, 14]); ctx.lineCap = 'round'; ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'butt';
+    ctx.fillStyle = 'rgba(120,90,40,.16)'; ctx.beginPath(); ctx.roundRect(R0.x, R0.y, R0.w, R0.h, 16); ctx.fill();
+    woodFence(R0.x, R0.y, R0.w, R0.h);
     const sx = home ? R0.x + 300 : R0.x + R0.w / 2;
     const label = home ? L('🌾 FERME DU LOUP', '🌾 WOLF\'S FARM') : `${ZONES[f.zi].ico} ${f.name.toUpperCase()}`;
     ctx.font = '900 13px system-ui,"Segoe UI",Roboto,sans-serif'; const tw = Math.max(200, ctx.measureText(label).width + 30);
-    ctx.fillStyle = '#e9c08a'; ctx.strokeStyle = OUT; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.roundRect(sx - tw / 2, R0.y - 22, tw, 40, 8); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#5a3315'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, sx, R0.y - 10);
+    woodSign(sx - tw / 2, R0.y - 24, tw, 44);
+    ctx.fillStyle = '#fff4dd'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, sx, R0.y - 10);
     ctx.font = '800 11px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.fillText(L(`Semence : ${sel.e} ${sel.n}`, `Seeds: ${sel.e} ${sel.n}`), sx, R0.y + 6);
     }
     if (f.patch && !unlocked(f.zi)) continue;
@@ -2855,11 +2885,8 @@ function drawFields(vx0, vy0, vx1, vy1) {
         continue;
       }
       const p = f.plots[i], c = cropOf(p);
-      ctx.fillStyle = p.w ? '#6a4224' : '#a8784a'; ctx.strokeStyle = '#4a2a14'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 8); ctx.fill(); ctx.stroke();
-      if (p.rare) { ctx.strokeStyle = `rgba(255,210,60,${.6 + Math.sin(G.t * 4) * .3})`; ctx.lineWidth = 4; ctx.stroke(); }
-      ctx.strokeStyle = p.w ? 'rgba(40,20,10,.45)' : 'rgba(90,50,20,.35)'; ctx.lineWidth = 3;
-      for (let k = 1; k < 3; k++) { ctx.beginPath(); ctx.moveTo(r.x + 6, r.y + k * r.h / 3); ctx.lineTo(r.x + r.w - 6, r.y + k * r.h / 3); ctx.stroke(); }
+      soilPlot(r, p.w);
+      if (p.rare) { ctx.strokeStyle = `rgba(255,210,60,${.6 + Math.sin(G.t * 4) * .3})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 9); ctx.stroke(); }
       const rot = p.s === 3 ? (p.age || 0) / rotTime(c) : 0;
       if (p.s === 4) for (let row = 0; row < 2; row++) for (let col = 0; col < 3; col++) drawDeadPlant(r.x + 14 + col * 22, r.y + 22 + row * 24, col + row);
       else if (p.s >= 0) for (let row = 0; row < 2; row++) for (let col = 0; col < 3; col++) drawPlant(r.x + 14 + col * 22, r.y + 22 + row * 24, p.s, G.t, c);
@@ -3240,9 +3267,9 @@ function drawDenDeco(b) {
   const { x, y, w, h } = b, cx = x + w / 2, DL = S.den;
   ctx.lineWidth = 1.6; ctx.strokeStyle = OUT;
   // enseigne
-  ctx.fillStyle = '#e9c08a'; ctx.beginPath(); ctx.roundRect(cx - 52, y - 30, 104, 30, 8); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#5a3315'; ctx.font = '900 15px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(L('TANIÈRE', 'DEN'), cx, y - 19); ctx.fillStyle = '#f08a24'; ctx.font = '900 10px sans-serif'; ctx.fillText(L(`Niveau ${DL}`, `Level ${DL}`), cx, y - 7);
+  woodSign(cx - 54, y - 34, 108, 34);
+  ctx.fillStyle = '#fff4dd'; ctx.font = '900 15px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(L('TANIÈRE', 'DEN'), cx, y - 22); ctx.fillStyle = '#ffd27a'; ctx.font = '900 10px sans-serif'; ctx.fillText(L(`Niveau ${DL}`, `Level ${DL}`), cx, y - 9);
   // décorations débloquées
   if (DL >= 2) { ctx.beginPath(); ctx.moveTo(x + 20, y + h); ctx.lineTo(x + 20, y + h - 50); ctx.stroke(); const fl = .8 + Math.sin(G.t * 10) * .2; ell(x + 20, y + h - 56, 8 * fl, 9 * fl, 'rgba(255,200,80,.4)'); ell(x + 20, y + h - 56, 5, 6, '#ffd34a'); ctx.stroke(); }
   if (DL >= 3) { const fx = x + w - 30; ctx.beginPath(); ctx.moveTo(fx, y - 30); ctx.lineTo(fx, y - 90); ctx.stroke(); const wv = Math.sin(G.t * 5) * 4; ctx.fillStyle = '#a8483a'; ctx.beginPath(); ctx.moveTo(fx, y - 90); ctx.quadraticCurveTo(fx + 16, y - 86 + wv, fx + 30, y - 82); ctx.lineTo(fx, y - 72); ctx.closePath(); ctx.fill(); ctx.stroke(); }
@@ -3494,10 +3521,19 @@ function drawGround(vx0, vy0, vx1, vy1) {
   // zone de dépôt
   const pulse = Math.sin(G.t * 3) * 6;
   ctx.fillStyle = 'rgba(240,210,130,.10)'; ctx.beginPath(); ctx.arc(DEPOSIT.x, DEPOSIT.y, DEPOSIT.r + pulse * .3, 0, TAU); ctx.fill();
+  if (ART.crate) { // cercle de galets, caisse et panneau en bois
+    for (let a = 0; a < TAU; a += TAU / 26) { const k = (Math.sin(a * 7) + 1) / 2; ell(DEPOSIT.x + Math.cos(a) * DEPOSIT.r, DEPOSIT.y + Math.sin(a) * DEPOSIT.r * .92, 5 + k * 2, 3.4, k > .5 ? '#b8ad98' : '#9c917e'); }
+    ctx.strokeStyle = `rgba(255,214,110,${.35 + Math.sin(G.t * 3) * .2})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(DEPOSIT.x, DEPOSIT.y, DEPOSIT.r - 9, 0, TAU); ctx.stroke();
+    drawArt('crate', DEPOSIT.x + DEPOSIT.r * .58, DEPOSIT.y - DEPOSIT.r * .35, 34);
+    woodSign(DEPOSIT.x - 46, DEPOSIT.y + 38, 92, 24);
+    ctx.fillStyle = '#fff4dd'; ctx.font = '800 12px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(L('DÉPÔT', 'DROP-OFF'), DEPOSIT.x, DEPOSIT.y + 50);
+  } else {
   ctx.strokeStyle = 'rgba(232,190,100,.7)'; ctx.lineWidth = 2.5; ctx.setLineDash([10, 9]); ctx.lineDashOffset = -G.t * 14;
   ctx.beginPath(); ctx.arc(DEPOSIT.x, DEPOSIT.y, DEPOSIT.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
   ctx.fillStyle = 'rgba(60,40,20,.65)'; ctx.font = '700 13px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(L('DÉPÔT', 'DROP-OFF'), DEPOSIT.x, DEPOSIT.y + 50);
+  }
   for (const r of RELAYS) {
     if (r.x < vx0 - 150 || r.x > vx1 + 150 || r.y < vy0 - 150 || r.y > vy1 + 150) continue;
     ctx.fillStyle = 'rgba(240,210,130,.10)'; ctx.beginPath(); ctx.arc(r.x, r.y, r.r + pulse * .3, 0, TAU); ctx.fill();

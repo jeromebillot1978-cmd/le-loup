@@ -463,3 +463,23 @@ img.ico{display:block;width:34px;height:34px;object-fit:contain;pointer-events:n
 @media (max-width:760px),(max-height:520px){.menu-btns button img.ico{width:30px;height:30px}}
 @media (max-height:460px) and (orientation:landscape){.menu-btns button img.ico{width:26px;height:26px}}
 .menu-btns button img.ico,.pw img.ico{background:radial-gradient(circle,#f6ead0 58%,rgba(246,234,208,0) 61%);border-radius:50%}
+
+/* ============ Menus façon livre d'images : parchemin, cadre en bois, onglets en bois ============ */
+:root{--paper:#f3e5c3;--paper2:#ead7ad;--card:#fbf2da;--line:#c9a674;--ink:#3b2612;--ink2:#6e5233}
+.panel,.popbox{background:radial-gradient(ellipse at 30% 0%,#fbf0d4,#f0dfb8 70%,#e6cf9e);border:4px solid #5a3519;box-shadow:0 0 0 3px #c79a5a,0 0 0 6px #3d2513,0 20px 60px rgba(0,0,0,.55)}
+.panel-head{background:var(--wood);border-bottom:3px solid #3d2513;box-shadow:inset 0 1px 0 var(--wood-hi)}
+.tabs button{color:#f1d9ae;text-shadow:0 1px 0 rgba(40,22,8,.6);border:2px solid transparent}
+.tabs button:hover{background:rgba(255,230,180,.15);color:#fff4dd}
+.tabs button.on{background:linear-gradient(#fbf0d4,#efdcb2);color:#3b2612;border-color:#3d2513;text-shadow:none}
+.content h2,.popbox h2{font-family:Georgia,"Times New Roman",serif;color:#4a2c12}
+.content h3{color:#7a5230}
+.box,.ucard,.wcard,.quest,.ach,.citem,.bentry,.toggle,.upbox,.brew,.gift-opts div,.day,.steps div{background:linear-gradient(#fdf6e2,#f7ebcc);border:1.5px solid #c9a674;box-shadow:inset 0 0 0 2px rgba(255,255,255,.4),0 2px 4px rgba(60,35,10,.12)}
+.ucard .ic,.wcard .ic{background:radial-gradient(circle at 40% 35%,#fff7e2,#ecd7a8);border:1.5px solid #c9a674;border-radius:50%}
+.btn{border:2px solid #2e4f22;text-shadow:0 1px 0 rgba(0,0,0,.25)}
+.btn.orange{border-color:#7a5418;text-shadow:none}
+.btn.purple{border-color:#3d3680}
+.btn.red{border-color:#6a2418}
+.btn.ghost,.gnav .btn{background:linear-gradient(#fdf6e2,#efdfb8);border-color:#a8804e;color:#3b2612;text-shadow:none}
+.btn:disabled{background:#d8c9a8;border-color:#b8a47c;color:#fbf5e6;text-shadow:none}
+#modal{background:rgba(30,18,6,.55)}
+.panel-head .x,#modal-close,.panel-head button.close{background:#7a4e2c;color:#fff4dd;border:2px solid #3d2513;border-radius:50%}
