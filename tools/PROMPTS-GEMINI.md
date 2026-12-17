@@ -20,11 +20,17 @@ A grid of 4 rows × 4 icons: red apple, baguette, carrot, egg, corn cob, red-cap
 ## Planche 4 — plats (fichiers : cheese croissant drumstick sausage shrimp chestnut strawberry pretzel pie honey lobster cake steak chocolate sushi royalcake)
 A grid of 4 rows × 4 food icons: wedge of cheese, croissant, roast chicken drumstick, sausage, shrimp, chestnut, strawberry, pretzel, apple pie, honey pot, red lobster, slice of strawberry cake, juicy steak, chocolate bar, sushi, tall tiered celebration cake.
 
-## Planche 5 — plats légendaires (fichiers : gigot turkey crystal amphora oyster flan)
-A grid of 2 rows × 3 luxurious golden food icons with a soft magical glow: royal roast leg of lamb, golden roast turkey, sparkling crystal sugar candy, ancient amphora of honey, open oyster with a pearl, golden caramel flan.
+## Planche 5 — plats légendaires et graines (fichiers : gigot turkey crystal amphora oyster flan frostflower firetomato rareseed epicseed legseed volcspice)
+A grid of 3 rows × 4 icons. First row and the first 2 of the second row are luxurious golden food icons with a soft magical glow: royal roast leg of lamb, golden roast turkey, sparkling crystal sugar candy, ancient amphora of honey, open oyster with a pearl, golden caramel flan. Then: icy blue frost flower, flaming red fire tomato, glowing yellow rare magic seed, glowing blue epic magic seed, glowing golden legendary magic seed with stars, small pouch of smoking volcanic spice.
 
-## Planche 6 — nature (fichiers : oak fruittree pine bush haybale barrel rock flowers)
-A grid of 2 rows × 4 objects: big round leafy oak tree, apple tree with red apples, pine tree, round green bush, round hay bale, wooden barrel, mossy grey rock, small patch of wildflowers.
+## Planche 6 — nature (fichiers : oak fruittree pine snowpine palm deadtree bush berrybush)
+A grid of 2 rows × 4 objects: big round leafy oak tree, apple tree with red apples, green pine tree, pine tree covered in snow, palm tree, bare dead tree, round green bush, round bush with red berries.
 
-## Planche 7 — bâtiments (fichiers : den house stall well mill)
-A grid of 2 rows × 3 buildings seen from the front, slightly from above (leave the 6th spot empty): the wolf's burrow den from the reference (round wooden door in a grassy hill), a cozy village cottage, a market stall with a striped awning, a stone well with a wooden roof, a farm windmill.
+## Planche 7 — bâtiments (fichiers : den house mill cabin)
+A grid of 2 rows × 2 buildings seen from the front, slightly from above: the wolf's burrow den from the reference (round wooden door in a grassy hill), a cozy village cottage with a red roof, a farm windmill, a small wooden log cabin in the forest.
+
+## Planche 8 — ingrédients 1 (fichiers : prism phoenix berries peaksalt thunderberry swampherb ghostmist glowspore moonflower icefruit snowflake lavapepper ember barley rye edelweiss)
+A grid of 4 rows × 4 ingredient icons: glowing blue crystal prism shard, red and gold phoenix feather, bunch of wild blueberries, small jar of pink summit salt, purple berry crackling with lightning, green marsh herb, little glass jar of swirling ghost mist, glowing purple mushroom spore, white glowing moon flower, sweet blue icicle fruit, sparkling eternal snowflake, red hot chili pepper with small flames, glowing ember in a small iron dish, ear of barley, ear of rye, white edelweiss flower.
+
+## Planche 9 — ingrédients 2 (fichiers : mint potato lemon seaweed seaspice cocoa blackberry marshflower oddroot royalgrape truffle nobleherb sugarcrystal sunflower pumpkin polarberry)
+A grid of 4 rows × 4 ingredient icons: sprig of mint, potato, lemon, bundle of green seaweed, seashell filled with sea spices, open cocoa pod with beans, blackberries, pink marsh flower, strange twisted purple root, bunch of royal purple grapes with a tiny golden crown, black truffle, bundle of noble herbs tied with a ribbon, pink sugar crystal, sunflower head full of seeds, orange pumpkin, pale blue frosty polar berries.
