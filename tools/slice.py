@@ -29,6 +29,20 @@ def despill(img, alpha):
     b[edge] = np.minimum(b[edge], np.maximum(lim[edge] + 20, g[edge] + 20))
     return np.clip(out, 0, 255).astype(np.uint8)
 
+def soft_key(crop, al):
+    # halos lumineux sur fond magenta : bord extérieur rendu translucide et couleur « dé-mélangée » du magenta
+    c = crop.astype(np.float32); b, g, r = c[:, :, 0], c[:, :, 1], c[:, :, 2]
+    pink = np.clip(np.minimum(r, b) - g, 0, 255)
+    dist = cv2.distanceTransform((al > 0).astype(np.uint8), cv2.DIST_L2, 5)
+    band = np.clip(1 - dist / 30, 0, 1)                      # 1 au bord, 0 à 30 px à l'intérieur
+    a = np.clip(1 - (pink - 35) / 170, 0, 1)
+    a = 1 - band * (1 - a)
+    a = np.where(al > 0, a, 0).astype(np.float32)
+    M = np.array([255, 0, 255], np.float32)
+    aa = np.maximum(a, .05)[:, :, None]
+    col = np.clip((c - (1 - aa) * M) / aa, 0, 255)
+    return col.astype(np.uint8), (a * al.astype(np.float32)).astype(np.uint8)
+
 def objects(img):
     fg = mask_of(img)
     big = cv2.dilate(fg, np.ones((15, 15), np.uint8))
@@ -50,6 +64,7 @@ def objects(img):
 def main():
     a = sys.argv[1:]
     if not a: print(__doc__); return
+    soft = '--soft' in a; a = [x for x in a if x != '--soft']
     src = a[0]; names = a[1:]
     img = cv2.imread(src, cv2.IMREAD_COLOR)
     fg, boxes = objects(img)
@@ -73,6 +88,7 @@ def main():
             keep = 1 + int(np.argmax(st[1:, 4])); al = np.where(lab == keep, al, 0).astype(np.uint8)
         al = cv2.GaussianBlur(al, (3, 3), 0)
         ys, xs = np.where(al > 10); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+        if soft: crop, al = soft_key(crop, al)
         crop, al = despill(crop, al)[y0:y1, x0:x1], al[y0:y1, x0:x1]
         rgba = np.dstack([crop, al])
         m = MAX.get(name, 300 if name in ('wolf', 'dog', 'fox', 'badger') else 192)

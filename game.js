@@ -2273,7 +2273,7 @@ const ECACHE = {};
 
 // ---------- Art peint : images du dossier img/ qui remplacent le dessin en code dès qu'elles sont chargées ----------
 // ART_LIST est tenue à jour par tools/slice.py : seuls les fichiers présents sont demandés (aucune erreur 404).
-const ART_LIST = ['apple', 'badger', 'barrel', 'bear', 'bread', 'cabbage', 'carrot', 'carrotbunch', 'cart', 'cherries', 'coin', 'coinbag', 'corn', 'cow', 'crate', 'dog', 'egg', 'fence', 'fish', 'flowerpot', 'fox', 'gift', 'grapes', 'haybale', 'hedgehog', 'hen', 'milk', 'mushroom', 'owl', 'pig', 'rabbit', 'raccoon', 'sack', 'sheaf', 'stall', 'stone', 'well', 'wheat', 'wolf', 'wood'];
+const ART_LIST = ['amphora', 'apple', 'badger', 'barley', 'barrel', 'basket', 'bear', 'beehive', 'bench', 'berries', 'berrybush', 'blackberry', 'bread', 'bucket', 'bush', 'cabbage', 'cake', 'carrot', 'carrotbunch', 'cart', 'cheese', 'cherries', 'chestnut', 'chocolate', 'cocoa', 'coin', 'coinbag', 'corn', 'cow', 'crate', 'croissant', 'crystal', 'daisies', 'deadtree', 'dog', 'drumstick', 'edelweiss', 'egg', 'ember', 'epicseed', 'fence', 'firetomato', 'firewood', 'fish', 'flan', 'flowerpot', 'fox', 'frostflower', 'fruittree', 'ghostmist', 'gift', 'gigot', 'glowspore', 'grapes', 'haybale', 'hedgehog', 'hen', 'honey', 'icefruit', 'lantern', 'lavapepper', 'legseed', 'lemon', 'lobster', 'marshflower', 'milk', 'mint', 'moonflower', 'mushroom', 'nobleherb', 'oak', 'oddroot', 'owl', 'oyster', 'palm', 'peaksalt', 'phoenix', 'pie', 'pig', 'pine', 'polarberry', 'potato', 'pretzel', 'prism', 'pumpkin', 'pumpkinbig', 'rabbit', 'raccoon', 'rareseed', 'royalcake', 'royalgrape', 'rye', 'sack', 'sausage', 'seaspice', 'seaweed', 'sheaf', 'shrimp', 'signpost', 'snowflake', 'snowpine', 'stall', 'steak', 'stone', 'stool', 'strawberry', 'sugarcrystal', 'sunflower', 'sushi', 'swampherb', 'thunderberry', 'truffle', 'turkey', 'volcspice', 'wateringcan', 'well', 'wheat', 'wheelbarrow', 'wolf', 'wood'];
 const ART = {};
 const EMOJI_ART = {};
 function artReady() { for (const k in ECACHE) delete ECACHE[k]; ART_RE = null; if (ART.wolf) { const a = document.querySelector('.avatar'); if (a && !a.querySelector('img')) a.innerHTML = '<img src="img/wolf.png?v=20261217a" alt="">'; } }
@@ -2848,12 +2848,12 @@ function drawDocks() {
 }
 // ---------- éléments de décor
 // décors remplacés par une image peinte : [image, hauteur]
-const PROP_ART = { hay: ['haybale', 34], cart: ['cart', 44], woodpile: ['wood', 30], barrel: ['barrel', 34], crates: ['crate', 34], boulder: ['stone', 30] };
+const PROP_ART = { hay: ['haybale', 34], cart: ['cart', 44], woodpile: ['firewood', 30], barrel: ['barrel', 34], crates: ['crate', 34], boulder: ['stone', 30], lamp: ['lantern', 58], sign: ['signpost', 50] };
 function drawProp(p) {
   const x = p.x, y = p.y, s = p.s; ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(46,32,20,.85)';
   const shadow = (rx, ry = rx * .32, ox = 6) => ell(x + ox, y + 1, rx, ry, 'rgba(25,30,15,.22)');
   const pa = PROP_ART[p.t];
-  if (pa && ART[pa[0]] && !(p.t === 'boulder' && p.zone >= 9)) { drawArt(pa[0], x, y + 2, pa[1] * s, p.f || 1); return; }
+  if (pa && ART[pa[0]] && !(p.t === 'boulder' && p.zone >= 9)) { drawArt(pa[0], x, y + 2, pa[1] * s, p.f || 1); if (p.t === 'lamp') { const lx = x + 9 * (p.f || 1); ell(lx, y - 30, 12, 12, `rgba(255,220,140,${.12 + NIGHT * .5 + Math.sin(G.t * 3 + p.ph) * .03})`); light(lx, y - 30, 135, '255,205,120'); } return; }
   switch (p.t) {
     case 'fenceH': {
       ctx.fillStyle = '#8a6a48';
@@ -3147,6 +3147,17 @@ function drawDen(b) {
 }
 function drawTree(t) {
   const s = t.s, x = t.x, y = t.y, sw = Math.sin(G.t * 1.2 + t.ph) * 1.2, j = t.j || 0, v = t.v || 0;
+  { // version peinte
+    const gold = t.type === 'golden', leafy = !t.type || t.type === 'golden' || t.type === 'oak' || t.type === 'round';
+    const k = t.type === 'palm' ? 'palm' : t.type === 'dead' ? 'deadtree' : t.type === 'pine' ? 'pine' : t.type === 'snowpine' ? 'snowpine' : (leafy && t.fruit) ? 'fruittree' : leafy ? 'oak' : null;
+    const H = { palm: 112, deadtree: 88, pine: 112, snowpine: 112, fruittree: 104, oak: 112 }[k];
+    if (k && ART[k]) {
+      ell(x + 4, y + 2, 16 * s, 5 * s, 'rgba(25,30,15,.3)');
+      if (k !== 'deadtree') ell(x + 24 * s, y + 6 * s, 30 * s, 11 * s, 'rgba(25,30,15,.16)');
+      drawArt(k, x, y + 3 * s, H * s * (1 + v * .06), (Math.floor(t.x) & 1) ? 1 : -1, { shadow: false, rot: sw * .008, sx: v === 2 && leafy ? .8 : 1, filter: gold ? 'sepia(.8) saturate(2.2) hue-rotate(-12deg) brightness(1.08)' : null });
+      return;
+    }
+  }
   ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(40,30,18,.75)';
   // ombre portée (canopée projetée vers le bas-droite)
   ell(x + 4, y + 2, 12 * s, 4 * s, 'rgba(25,30,15,.3)');
@@ -3212,6 +3223,13 @@ function drawTree(t) {
 function drawBush(b) {
   const x = b.x, y = b.y, r = b.r, inside = P.hidden && dist(b.x, b.y, P.x, P.y) < b.r;
   const wob = inside ? Math.sin(G.t * 14) * 2 : 0, j = ((b.x * 13 + b.y * 7) % 20 - 10) / 100;
+  const bk = b.berry ? 'berrybush' : 'bush';
+  if (ART[bk]) {
+    ell(x + 8, y + 3, r * 1.05, r * .36, 'rgba(25,30,15,.25)');
+    drawArt(bk, x, y + 4, r * 1.75, (Math.floor(b.x) & 1) ? 1 : -1, { shadow: false, rot: wob * .02, alpha: inside ? .8 : 1 });
+    if (inside) { ell(x - 6, y - 26, 3, 3.5, '#fff'); ell(x + 6, y - 26, 3, 3.5, '#fff'); ell(x - 5, y - 26, 1.5, 1.8, '#000'); ell(x + 7, y - 26, 1.5, 1.8, '#000'); }
+    return;
+  }
   ell(x + 8, y + 3, r * 1.05, r * .36, 'rgba(25,30,15,.25)');
   for (const [dx, dy, rr] of [[-r * .5, -r * .3, r * .6], [r * .5, -r * .28, r * .58], [wob, -r * .6, r * .7]]) {
     const g = ctx.createRadialGradient(x + dx - rr * .45, y + dy - rr * .5, 2, x + dx, y + dy, rr * 1.05); g.addColorStop(0, shade('#86ad5e', j)); g.addColorStop(.7, shade('#47703a', j)); g.addColorStop(1, shade('#2f5228', j));
