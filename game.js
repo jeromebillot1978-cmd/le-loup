@@ -4640,7 +4640,8 @@ async function init() {
   if (!playerBlocked(S.px, S.py, P.r) && unlocked(zoneAt(S.px, S.py))) { P.x = S.px; P.y = S.py; }
   for (let i = 0; i < 6; i++) maintainItems();
   G.cam.x = 520; G.cam.y = 1380;
-  if (!Platform.adsOK()) document.body.classList.add('no-ads');
+  // sans pubs (CrazyGames Basic Launch, test local) : aucune mention de pub dans les événements de la semaine
+  if (!Platform.adsOK()) { document.body.classList.add('no-ads'); WEEKLY.forEach(w => { delete w.ad; }); }
   $('#btn-play').addEventListener('click', startGame);
   $('#intro-skip').textContent = L('Passer le tuto ⏭', 'Skip tutorial ⏭');
   $('#intro-skip').addEventListener('click', () => { audio(); sfx('click'); if (S.intro < 3) introDone(true); });
