@@ -921,7 +921,27 @@ function genWorld() {
       decor.push({ x, y, type: grassy ? (t < .45 ? 'flower' : t < .65 ? 'rock' : 'tuft') : (t < .55 ? 'rock' : t < .75 ? 'pebbles' : 'tuft'), c: pick(z.ground === 'forest' ? ['#e8e0f0', '#c8b8e0', '#f0d080'] : ['#e86a7a', '#f0cc5a', '#f4f0e6', '#a88ad0', '#e8904a', '#7aa8e0'], r), s: .7 + r() * .6, n: 3 + Math.floor(r() * 4) });
     }
   });
-  genScenery(); genMacro();
+  genScenery(); genMacro(); genRelief();
+}
+// ---- relief peint : collines, prairies, mares, rochers posés au sol (décor sans collision)
+const relief = [];
+const RELIEF_W = { hill_big: 250, hill_small: 150, meadow: 150, flowerhill: 230, mound: 120, rocks: 110, pond: 170, cliff: 180 };
+function genRelief() {
+  relief.length = 0;
+  const r = mulberry32(4242), kinds = ['hill_big', 'hill_small', 'hill_small', 'meadow', 'meadow', 'flowerhill', 'mound', 'rocks', 'pond', 'cliff'];
+  ZONES.forEach(z => {
+    if (!['grass', 'meadow', 'forest'].includes(z.ground)) return;
+    const maxX = z.water ? WATER.x - 60 : z.x + z.w;
+    for (let n = 0, placed = 0; n < 90 && placed < 7; n++) {
+      const k = kinds[(r() * kinds.length) | 0], w = RELIEF_W[k] * (.85 + r() * .3);
+      const x = z.x + w / 2 + 20 + r() * (maxX - z.x - w - 40), y = z.y + 80 + r() * (z.h - 140);
+      if (blocked(x, y, w * .45) || nearRoad(x, y, w * .5 + 40) || inReserved(x, y, w * .5 + 30)) continue;
+      if (dist(x, y, DEPOSIT.x, DEPOSIT.y) < 260 || RELAYS.some(q => dist(x, y, q.x, q.y) < 220)) continue;
+      if (relief.some(o => dist(x, y, o.x, o.y) < (w + o.w) * .55)) continue;
+      if (fields.some(f => x > f.x - w * .6 && x < f.x + f.w + w * .6 && y > f.y - w * .45 && y < f.y + f.h + w * .45)) continue;
+      relief.push({ k, x, y, w, f: r() < .5 ? -1 : 1 }); placed++;
+    }
+  });
 }
 // ---- relief et éléments de décor propres à chaque région
 function genScenery() {
@@ -2274,7 +2294,7 @@ const ECACHE = {};
 
 // ---------- Art peint : images du dossier img/ qui remplacent le dessin en code dès qu'elles sont chargées ----------
 // ART_LIST est tenue à jour par tools/slice.py : seuls les fichiers présents sont demandés (aucune erreur 404).
-const ART_LIST = ['ambroisie', 'amphora', 'anchor', 'apple', 'badger', 'bag', 'bakery', 'banner', 'barley', 'barn', 'barrel', 'basket', 'bat', 'beachhut', 'bear', 'bee', 'beehive', 'bench', 'berries', 'berrybush', 'biscuitelec', 'biscuits', 'blackberry', 'bone', 'bread', 'bucket', 'bunting', 'bush', 'butterfly', 'c_barley', 'c_berrybush', 'c_blackberry', 'c_cocoa', 'c_corncrop', 'c_edelweiss', 'c_firetomato', 'c_frostflower', 'c_glowcrop', 'c_hellpepper', 'c_honeyflower', 'c_lemon', 'c_marshflower', 'c_mint', 'c_mushcrop', 'c_nobleherb', 'c_oddroot', 'c_polarberry', 'c_potato', 'c_pumpkin', 'c_royalgrape', 'c_rye', 'c_seaspice', 'c_seaweed', 'c_sugarcrystal', 'c_sunflower', 'c_truffle', 'c_volcspice', 'c_wheat', 'cabbage', 'cabin', 'cake', 'carrot', 'carrotbunch', 'cart', 'castle', 'castle_full', 'caterpillar', 'chalet', 'cheese', 'cherries', 'chest', 'chestnut', 'chestopen', 'chocoardent', 'chocobar', 'chocochaud', 'chocolate', 'cocoa', 'coin', 'coinbag', 'confiture', 'construction', 'corn', 'cow', 'crate', 'crocodile', 'croissant', 'croissantdore', 'croissantgele', 'crystal', 'crystalcave', 'd_arch', 'd_banner', 'd_fountain', 'd_garden', 'd_lighttree', 'd_royalmill', 'd_statue', 'd_trophy', 'daisies', 'deadtree', 'deer', 'den', 'dog', 'donut', 'dragon', 'drumstick', 'duck', 'eagle', 'edelweiss', 'egg', 'ember', 'epicseed', 'farine', 'fence', 'fern', 'festin12', 'firetomato', 'firewood', 'fish', 'flan', 'flowerpot', 'fondue', 'fox', 'frites', 'frog', 'frostflower', 'fruittree', 'gateau', 'ghostmist', 'gift', 'gigot', 'glowspore', 'goat', 'goldfish', 'goldwheat', 'grapes', 'ground_grass', 'hat_beret', 'hat_ninja', 'hat_pirate', 'hat_straw', 'hat_tophat', 'hat_toque', 'haybale', 'hedge', 'hedgehog', 'hedgehoghelper', 'hen', 'henhouse', 'honey', 'horse', 'house', 'huile', 'i_ach', 'i_bag', 'i_book', 'i_coins', 'i_dash', 'i_den', 'i_farm', 'i_lure', 'i_quests', 'i_settings', 'i_shadow', 'i_sniff', 'i_sprint', 'i_tuto', 'i_wardrobe', 'i_works', 'icefruit', 'igloo', 'kitchen', 'lantern', 'lavahouse', 'lavapepper', 'legseed', 'lemon', 'lighthouse', 'limonade', 'lizard', 'llama', 'lobster', 'log', 'marshflower', 'milk', 'mill', 'mint', 'moonflower', 'muffin', 'mushroom', 'net', 'nobleherb', 'oak', 'oddroot', 'owl', 'oyster', 'pain', 'painanciens', 'painarc', 'painfantome', 'painmagique', 'painseigle', 'painvolcan', 'palm', 'pastry', 'peacock', 'peaksalt', 'penguin', 'phoenix', 'pie', 'pier', 'pig', 'pine', 'pizza', 'pizzacosmique', 'polarberry', 'popcorn', 'potato', 'pretzel', 'prism', 'pumpkin', 'pumpkinbig', 'rabbit', 'raccoon', 'ram', 'rareseed', 'reeds', 'risotto', 'rowboat', 'royalcake', 'royalgrape', 'rye', 'sack', 'sailboat', 'sandwich', 'sausage', 'scarecrow', 'scorpion', 'scroll', 'seal', 'seaspice', 'seaweed', 'sheaf', 'sheep', 'shrimp', 'shrooms', 'signpost', 'snail', 'snowflake', 'snowman', 'snowpine', 'sorbet', 'soupe', 'sprout', 'squirrel', 'stalag', 'stall', 'statue', 'steak', 'stone', 'stool', 'strawberry', 'stump', 'sucette', 'sugarcrystal', 'sunflower', 'sushi', 'sushiroll', 'swampherb', 'swan', 'tartebaies', 'tartecitrouille', 'tartelune', 'the', 'thunderberry', 'tisane', 'truffle', 'turkey', 'vent', 'volcspice', 'warehouse', 'water', 'water_anim', 'wateringcan', 'well', 'wheat', 'wheelbarrow', 'witheredplant', 'wolf', 'wood', 'workshop', 'youngplant'];
+const ART_LIST = ['ambroisie', 'amphora', 'anchor', 'apple', 'badger', 'bag', 'bakery', 'banner', 'barley', 'barn', 'barrel', 'basket', 'bat', 'beachhut', 'bear', 'bee', 'beehive', 'bench', 'berries', 'berrybush', 'biscuitelec', 'biscuits', 'blackberry', 'bone', 'bread', 'bridge', 'bucket', 'bunting', 'bush', 'butterfly', 'c_barley', 'c_berrybush', 'c_blackberry', 'c_cocoa', 'c_corncrop', 'c_edelweiss', 'c_firetomato', 'c_frostflower', 'c_glowcrop', 'c_hellpepper', 'c_honeyflower', 'c_lemon', 'c_marshflower', 'c_mint', 'c_mushcrop', 'c_nobleherb', 'c_oddroot', 'c_polarberry', 'c_potato', 'c_pumpkin', 'c_royalgrape', 'c_rye', 'c_seaspice', 'c_seaweed', 'c_sugarcrystal', 'c_sunflower', 'c_truffle', 'c_volcspice', 'c_wheat', 'cabbage', 'cabin', 'cake', 'carrot', 'carrotbunch', 'cart', 'castle', 'castle_full', 'caterpillar', 'chalet', 'cheese', 'cherries', 'chest', 'chestnut', 'chestopen', 'chocoardent', 'chocobar', 'chocochaud', 'chocolate', 'cliff', 'cocoa', 'coin', 'coinbag', 'confiture', 'construction', 'corn', 'cow', 'crate', 'crocodile', 'croissant', 'croissantdore', 'croissantgele', 'crystal', 'crystalcave', 'd_arch', 'd_banner', 'd_fountain', 'd_garden', 'd_lighttree', 'd_royalmill', 'd_statue', 'd_trophy', 'daisies', 'deadtree', 'deer', 'den', 'dog', 'donut', 'dragon', 'drumstick', 'duck', 'eagle', 'edelweiss', 'egg', 'ember', 'epicseed', 'farine', 'fence', 'fern', 'festin12', 'firetomato', 'firewood', 'fish', 'flan', 'flowerhill', 'flowerpot', 'fondue', 'fox', 'frites', 'frog', 'frostflower', 'fruittree', 'gate', 'gateau', 'ghostmist', 'gift', 'gigot', 'glowspore', 'goat', 'goldfish', 'goldwheat', 'grapes', 'ground_grass', 'ground_plaza', 'ground_road', 'hat_beret', 'hat_ninja', 'hat_pirate', 'hat_straw', 'hat_tophat', 'hat_toque', 'haybale', 'hedge', 'hedgehog', 'hedgehoghelper', 'hedgerow', 'hen', 'henhouse', 'hill_big', 'hill_small', 'honey', 'horse', 'house', 'huile', 'i_ach', 'i_bag', 'i_book', 'i_coins', 'i_dash', 'i_den', 'i_farm', 'i_lure', 'i_quests', 'i_settings', 'i_shadow', 'i_sniff', 'i_sprint', 'i_tuto', 'i_wardrobe', 'i_works', 'icefruit', 'igloo', 'kitchen', 'lantern', 'lavahouse', 'lavapepper', 'legseed', 'lemon', 'lighthouse', 'limonade', 'lizard', 'llama', 'lobster', 'log', 'marshflower', 'meadow', 'milk', 'mill', 'mint', 'moonflower', 'mound', 'muffin', 'mushroom', 'net', 'nobleherb', 'oak', 'oddroot', 'owl', 'oyster', 'pain', 'painanciens', 'painarc', 'painfantome', 'painmagique', 'painseigle', 'painvolcan', 'palm', 'pastry', 'peacock', 'peaksalt', 'penguin', 'phoenix', 'pie', 'pier', 'pig', 'pine', 'pizza', 'pizzacosmique', 'polarberry', 'pond', 'popcorn', 'potato', 'pretzel', 'prism', 'pumpkin', 'pumpkinbig', 'rabbit', 'raccoon', 'ram', 'rareseed', 'reeds', 'relay_cart', 'relay_post', 'relay_sign', 'relay_well', 'risotto', 'rocks', 'rowboat', 'royalcake', 'royalgrape', 'rye', 'sack', 'sailboat', 'sandwich', 'sausage', 'scarecrow', 'scorpion', 'scroll', 'seal', 'seaspice', 'seaweed', 'sheaf', 'sheep', 'shrimp', 'shrooms', 'signpost', 'snail', 'snowflake', 'snowman', 'snowpine', 'sorbet', 'soupe', 'sprout', 'squirrel', 'stalag', 'stall', 'statue', 'steak', 'stone', 'stonewall', 'stool', 'strawberry', 'stump', 'sucette', 'sugarcrystal', 'sunflower', 'sushi', 'sushiroll', 'swampherb', 'swan', 'tartebaies', 'tartecitrouille', 'tartelune', 'the', 'thunderberry', 'tisane', 'truffle', 'turkey', 'vent', 'volcspice', 'warehouse', 'water', 'water_anim', 'wateringcan', 'well', 'wheat', 'wheelbarrow', 'witheredplant', 'wolf', 'wood', 'workshop', 'youngplant'];
 const ART = {};
 const EMOJI_ART = {};
 // sol peint : tuile en miroir 2×2 (aucun raccord visible), légèrement teintée à la couleur de la région
@@ -2962,6 +2982,12 @@ function drawHills(vx0, vy0, vx1, vy1) {
   }
 }
 // ---------- quais du port
+// route de terre peinte (tuile en miroir)
+let ROAD_PAT = null;
+function roadPattern() {
+  if (ROAD_PAT || !ART.ground_road) return ROAD_PAT;
+  const t = groundArtTile({ ground: 'road', g: '#c8a878' }); return ROAD_PAT = t && ctx.createPattern(t, 'repeat');
+}
 // mer animée : planche de 15 images (5 × 3) ; chaque image devient une tuile en miroir 2×2, sans raccord
 let WATER_PATS = null;
 function waterPattern() {
@@ -3517,14 +3543,17 @@ function drawGround(vx0, vy0, vx1, vy1) {
     }
     drawDocks();
   }
+  // relief peint (sous les routes et tout le reste)
+  for (const o of relief) if (ART[o.k] && o.x > vx0 - o.w && o.x < vx1 + o.w && o.y > vy0 - o.w && o.y < vy1 + o.w) drawArtW(o.k, o.x, o.y + o.w * .25, o.w, o.f);
   // routes
   ctx.lineCap = 'round';
-  for (const [wdt, col] of [[86, 'rgba(90,70,40,.35)'], [76, '#a8916a'], [62, '#bba57c']]) {
+  const rp = roadPattern();
+  for (const [wdt, col] of rp ? [[90, 'rgba(70,50,25,.30)'], [80, '#9c835e'], [72, rp]] : [[86, 'rgba(90,70,40,.35)'], [76, '#a8916a'], [62, '#bba57c']]) {
     ctx.strokeStyle = col; ctx.lineWidth = wdt; ctx.beginPath();
     for (const r of ROADS) { ctx.moveTo(r.x1, r.y1); ctx.lineTo(r.x2, r.y2); }
     ctx.stroke();
   }
-  ctx.strokeStyle = 'rgba(80,60,35,.22)'; ctx.lineWidth = 5;
+  ctx.strokeStyle = rp ? 'rgba(0,0,0,0)' : 'rgba(80,60,35,.22)'; ctx.lineWidth = 5;
   ctx.beginPath(); for (const r of ROADS) { const hz = r.y1 === r.y2; for (const o of [-14, 14]) { ctx.moveTo(r.x1 + (hz ? 0 : o), r.y1 + (hz ? o : 0)); ctx.lineTo(r.x2 + (hz ? 0 : o), r.y2 + (hz ? o : 0)); } } ctx.stroke();
   ctx.lineCap = 'butt';
   // décor
@@ -3560,6 +3589,17 @@ function drawGround(vx0, vy0, vx1, vy1) {
   for (const r of RELAYS) {
     if (r.x < vx0 - 150 || r.x > vx1 + 150 || r.y < vy0 - 150 || r.y > vy1 + 150) continue;
     ctx.fillStyle = 'rgba(240,210,130,.10)'; ctx.beginPath(); ctx.arc(r.x, r.y, r.r + pulse * .3, 0, TAU); ctx.fill();
+    if (ART.relay_post && ART.relay_well) {
+      drawArtW('relay_well', r.x, r.y + r.r * .62, r.r * 1.75, 1);
+      ctx.strokeStyle = `rgba(255,214,110,${.35 + Math.sin(G.t * 3) * .2})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(r.x, r.y, r.r * .8, r.r * .62, 0, 0, TAU); ctx.stroke();
+      drawArtW('relay_post', r.x - r.r * .95, r.y - r.r * .1, 96, 1);
+      if (ART.relay_cart) drawArtW('relay_cart', r.x + r.r * 1.05, r.y - r.r * .05, 92, -1);
+      if (ART.relay_sign) drawArtW('relay_sign', r.x + r.r * .95, r.y + r.r * .9, 34, 1);
+      woodSign(r.x - 60, r.y + r.r * .7 + 4, 120, 36);
+      ctx.fillStyle = '#fff4dd'; ctx.font = '800 13px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(L('RELAIS', 'RELAY'), r.x, r.y + r.r * .7 + 15); ctx.font = '600 10px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.fillStyle = '#ffe3a3'; ctx.fillText(r.n, r.x, r.y + r.r * .7 + 29);
+      continue;
+    }
     ctx.strokeStyle = 'rgba(232,190,100,.7)'; ctx.lineWidth = 2.5; ctx.setLineDash([10, 9]); ctx.lineDashOffset = -G.t * 14; ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
     // petit terrier
     const g2 = ctx.createRadialGradient(r.x - 12, r.y - 70, 4, r.x, r.y - 50, 50); g2.addColorStop(0, '#c9b49a'); g2.addColorStop(1, '#7d6a58');
