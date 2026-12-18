@@ -59,3 +59,13 @@ Pour chaque texture, un prompt séparé, en remplaçant le dernier morceau :
 - ground_ash : dark volcanic ash ground with a few glowing embers
 - ground_cave : dark blue-grey cave floor with small crystals
 - ground_path : light brown dirt path
+
+## N — relais (relay_post relay_well relay_cart relay_sign)
+1 row × 4 objects: a small wooden waystation hut with a straw roof, a bell and a hanging lantern; a round stone platform with a small water trough; a parked wooden supply cart with sacks; a wooden direction signpost with three arrows.
+
+## O — routes (textures sans fond magenta, une par image)
+- ground_road : light brown packed dirt road with small pebbles and faint wheel ruts
+- ground_cobble : warm grey and beige cobblestone road
+
+## P — relief (hill_big hill_small cliff rocks meadow pond bridge stonewall hedgerow gate mound flowerhill)
+4 rows × 3 objects: a large rounded grassy hill, a small grassy hillock, a rocky cliff edge with grass on top, a cluster of mossy boulders, a patch of tall meadow grass with wildflowers, a small pond with lily pads and reeds, a small wooden arched footbridge, a low dry-stone wall segment, a row of green hedge, a wooden farm gate between two posts, a low earthen mound with a few rocks, a flowery hill with a lone small tree.
