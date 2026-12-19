@@ -6,7 +6,10 @@
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 const PLAT_LANG = (() => { try { if (CG) return (CG.user && CG.user.systemInfo && CG.user.systemInfo.locale) || 'en'; if (BRIDGE_READY) return bridge.platform.language || 'en'; } catch (e) { } return 'en'; })();
-const LANG = String(PLAT_LANG).toLowerCase().startsWith('fr') ? 'fr' : 'en';
+// langue choisie par le joueur dans les Réglages (prioritaire), sinon celle de la plateforme
+const LANG_KEY = 'loup-lang';
+const LANG_PICK = (() => { try { const v = localStorage.getItem(LANG_KEY); return v === 'fr' || v === 'en' ? v : null; } catch (e) { return null; } })();
+const LANG = LANG_PICK || (String(PLAT_LANG).toLowerCase().startsWith('fr') ? 'fr' : 'en');
 const L = (fr, en) => LANG === 'fr' ? fr : en;
 document.documentElement.lang = LANG;
 // textes fixes de index.html (écrits en français) : version anglaise
@@ -1020,6 +1023,32 @@ function moveEnt(e, dx, dy, r, test) {
   if (dx && !test(e.x + dx, e.y, r)) e.x += dx;
   if (dy && !test(e.x, e.y + dy, r)) e.y += dy;
 }
+// déplacement du loup : s'il bute sur un obstacle (arbre, maison, rocher…), il glisse le long au lieu de s'arrêter net
+function nearestTree(x, y) { let best = null, bd = 1e9; for (const t of trees) { const d = (t.x - x) ** 2 + (t.y - y) ** 2; if (d < bd) { bd = d; best = t; } } return best; }
+function slideMove(e, dx, dy, r, test) {
+  if (!dx && !dy) return;
+  // déjà pris dans un obstacle (arbre qui apparaît sous lui, retour de sauvegarde…) : on le laisse en sortir
+  if (test(e.x, e.y, r)) { if (!test(e.x + dx, e.y + dy, r * .5)) { e.x += dx; e.y += dy; } return; }
+  if (!test(e.x + dx, e.y + dy, r)) { e.x += dx; e.y += dy; e.slideT = Math.max(0, (e.slideT || 0) - 1); return; }
+  const l = Math.hypot(dx, dy), a0 = Math.atan2(dy, dx);
+  for (const deg of [15, 30, 45, 60, 75, 88]) {
+    const c = [];
+    for (const sg of [1, -1]) {
+      const a = a0 + sg * deg * Math.PI / 180, nx = Math.cos(a) * l, ny = Math.sin(a) * l;
+      if (!test(e.x + nx, e.y + ny, r)) c.push({ sg, nx, ny });
+    }
+    if (!c.length) continue;
+    let pick = c[0];
+    if (c.length > 1) {
+      // on garde le même côté que la frame d'avant (pas d'hésitation), sinon on contourne par le côté le plus dégagé
+      if (e.slideT > 0 && e.slideSg) pick = c.find(o => o.sg === e.slideSg) || c[0];
+      else { const t = nearestTree(e.x, e.y); if (t) pick = c.reduce((A, B) => ((e.x + B.nx - t.x) ** 2 + (e.y + B.ny - t.y) ** 2 > (e.x + A.nx - t.x) ** 2 + (e.y + A.ny - t.y) ** 2 ? B : A)); }
+    }
+    e.x += pick.nx; e.y += pick.ny; e.slideSg = pick.sg; e.slideT = 12; return;
+  }
+  // coin vraiment fermé : on garde au moins le glissement sur un axe
+  if (dx && !test(e.x + dx, e.y, r)) e.x += dx; else if (dy && !test(e.x, e.y + dy, r)) e.y += dy;
+}
 function randomSpot(zi, r = 16, tries = 30) {
   const z = ZONES[zi], maxX = z.water ? WATER.x - 30 : z.x + z.w;
   for (let i = 0; i < tries; i++) {
@@ -1925,7 +1954,7 @@ function updatePlayer(dt) {
   if (P.dashT > 0) { P.dashT -= dt; mx = P.dashX * speed() * 3 * dt; my = P.dashY * speed() * 3 * dt; P.moving = true; }
   if (P.stunT > 0) { P.stunT -= dt; mx = my = 0; P.moving = false; }
   const ox = P.x, oy = P.y;
-  moveEnt(P, mx, my, P.r, playerBlocked);
+  slideMove(P, mx, my, P.r, playerBlocked);
   P.moved += Math.hypot(P.x - ox, P.y - oy);
   for (const k of ['dashCD', 'lureCD', 'shadowCD', 'flairCD', 'shadowT', 'flairT', 'invT']) if (P[k] > 0) P[k] = Math.max(0, P[k] - dt);
   P.hidden = bushes.some(b => dist(b.x, b.y, P.x, P.y) < b.r - 4);
@@ -4008,6 +4037,7 @@ function renderPanel() {
     h += L(`<h2>Options</h2>
       <div class="toggle">🔊 Effets sonores <button class="btn small ${S.sound ? '' : 'red'}" data-act="sound">${S.sound ? 'Activés' : 'Coupés'}</button></div>
       <div class="toggle">🎵 Musique <button class="btn small ${S.music ? '' : 'red'}" data-act="music">${S.music ? 'Activée' : 'Coupée'}</button></div>
+      <div class="toggle">🌐 Langue <span class="lang-pick"><button class="btn small ${LANG === 'fr' ? '' : 'gray'}" data-act="lang" data-id="fr">Français</button><button class="btn small ${LANG === 'en' ? '' : 'gray'}" data-act="lang" data-id="en">English</button></span></div>
       <div class="toggle">❓ Besoin d'aide ? <button class="btn small orange" data-act="tab" data-id="guide">Ouvrir le tuto</button></div>
       <p class="sub desktop-only" style="margin:6px 0 10px">⌨️ ZQSD/WASD/flèches · Maj sprint · Espace ruée · E leurre · R ombre · F flair · Entrée action</p>
       <h3>Statistiques</h3><div class="box" style="font-size:13px;line-height:1.7">Aliments ramassés : <b>${fmt(S.stats.pick)}</b> · Légendaires : <b>${S.stats.legend}</b> · Promos raflées : <b>${S.stats.deal}</b><br>
@@ -4015,6 +4045,7 @@ function renderPanel() {
       <h3>Zone dangereuse</h3><button class="btn small red" data-act="reset">🗑️ Effacer la sauvegarde</button>`, `<h2>Settings</h2>
       <div class="toggle">🔊 Sound effects <button class="btn small ${S.sound ? '' : 'red'}" data-act="sound">${S.sound ? 'On' : 'Off'}</button></div>
       <div class="toggle">🎵 Music <button class="btn small ${S.music ? '' : 'red'}" data-act="music">${S.music ? 'On' : 'Off'}</button></div>
+      <div class="toggle">🌐 Language <span class="lang-pick"><button class="btn small ${LANG === 'fr' ? '' : 'gray'}" data-act="lang" data-id="fr">Français</button><button class="btn small ${LANG === 'en' ? '' : 'gray'}" data-act="lang" data-id="en">English</button></span></div>
       <div class="toggle">❓ Need help? <button class="btn small orange" data-act="tab" data-id="guide">Open the tutorial</button></div>
       <p class="sub desktop-only" style="margin:6px 0 10px">⌨️ WASD/arrows · Shift sprint · Space dash · E lure · R shadow · F sniff · Enter action</p>
       <h3>Statistics</h3><div class="box" style="font-size:13px;line-height:1.7">Food picked up: <b>${fmt(S.stats.pick)}</b> · Legendaries: <b>${S.stats.legend}</b> · Deals grabbed: <b>${S.stats.deal}</b><br>
@@ -4506,6 +4537,15 @@ $('#panel-content').addEventListener('click', e => {
   if (act === 'wear') { S.costume = id; sfx('click'); }
   if (act === 'sound') { S.sound = !S.sound; }
   if (act === 'music') { S.music = !S.music; }
+  if (act === 'lang') {
+    const lg = b.dataset.id === 'fr' ? 'fr' : 'en'; if (lg === LANG) return;
+    S.lang = lg; let ok = false;
+    try { localStorage.setItem(LANG_KEY, lg); ok = localStorage.getItem(LANG_KEY) === lg; } catch (e) { }
+    save(true);
+    if (ok) { document.querySelectorAll('[data-act=lang]').forEach(x => x.disabled = true); setTimeout(() => location.reload(), 500); }
+    else toast(L('Impossible de changer de langue dans ce navigateur', 'Could not change the language in this browser'), 'bad');
+    return;
+  }
   if (act === 'reset') { if (b.dataset.confirm) { Platform.pending = null; clearTimeout(Platform.timer); G.wiping = true; Platform.wipe().then(() => location.reload()); return; } b.dataset.confirm = '1'; b.textContent = L('⚠️ Cliquer encore pour confirmer', '⚠️ Click again to confirm'); return; }
   updateBadges(); updateHUD(); renderPanel(); save();
 });
