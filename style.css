@@ -492,3 +492,31 @@ img.ico{display:block;width:34px;height:34px;object-fit:contain;pointer-events:n
 .pw img.emo{width:62%;height:auto}
 .res img.emo,#h-bagcard img.emo{width:18px;height:18px;vertical-align:-4px}
 .avatar img.emo{width:100%;height:100%}
+
+/* fins de cycle : bilan de la journée et victoire */
+#endcard{position:fixed;z-index:60;font-family:inherit;transition:opacity .35s,transform .35s}
+#endcard.out{opacity:0;transform:translate(-50%,20px)}
+#endcard.eod{left:50%;bottom:90px;transform:translateX(-50%);width:min(420px,92vw);padding:14px 16px;border-radius:18px;background:linear-gradient(#5a3a1e,#3e2712);border:3px solid #c9964a;color:#fff4dd;box-shadow:0 10px 30px rgba(0,0,0,.45);cursor:pointer;animation:eodIn .45s ease-out}
+@keyframes eodIn{from{opacity:0;transform:translate(-50%,30px)}to{opacity:1;transform:translate(-50%,0)}}
+.eod-h{font:800 20px Georgia,serif;text-align:center;color:#ffe2a0}
+.eod-s{text-align:center;font-size:24px;color:#ffd34a;letter-spacing:4px;margin:2px 0 8px}
+.eod-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.eod-r{background:rgba(255,240,210,.1);border-radius:10px;padding:6px 4px;text-align:center;display:flex;flex-direction:column;align-items:center}
+.eod-r span img.emo{width:26px;height:26px;vertical-align:0}
+.eod-r b{font-size:17px}
+.eod-r small{font-size:11px;opacity:.85}
+.eod-f{text-align:center;font-size:12px;opacity:.85;margin-top:8px}
+#endcard.big{inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(70,40,10,.55),rgba(10,6,2,.82));animation:fadeIn .5s}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.vic-box{position:relative;width:min(520px,94vw);padding:20px;border-radius:24px;background:linear-gradient(#fff3d6,#f0d9a6);border:4px solid #c9964a;color:#4a2a10;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5);animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.vic-img{width:120px;height:120px;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.3));animation:bob 2s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-8px) rotate(-3deg)}}
+.vic-box h1{font:800 30px Georgia,serif;margin:6px 0;color:#8a4a06}
+.vic-box p{margin:0 0 12px;font-size:15px;line-height:1.4}
+.vic-box .eod-r{background:rgba(120,70,20,.1)}
+.vic-box .btn{margin-top:14px}
+.vic-conf{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.vic-conf i{position:absolute;top:-20px;width:10px;height:14px;border-radius:2px;animation:confetti 3.2s linear infinite}
+@keyframes confetti{to{transform:translateY(110vh) rotate(720deg)}}
+@media (prefers-reduced-motion:reduce){.vic-conf,.vic-img{animation:none!important}.vic-conf{display:none}}

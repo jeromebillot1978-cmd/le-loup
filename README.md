@@ -50,6 +50,12 @@ Ouvrir `index.html` dans un navigateur, ou déployer le dossier tel quel (Vercel
 - **Son composé pour le jeu** : cordes pincées (synthèse Karplus-Strong), clochettes FM, bruits filtrés (eau, aboiements, ruée) et réverbération. La musique est une petite mélodie folk écrite note par note (accords, basse, couplet et variation) qui s'anime pendant les poursuites. Plus aucun bip.
 - **Aucun emoji à l'écran** : chaque emoji du code est affiché comme l'image peinte du même objet (`img/`) ou comme une icône dessinée dans `game.js` (cadenas, goutte, horloge, carte…), dans l'interface comme sur le canevas. Les rares emoji purement décoratifs sont retirés du texte.
 
+## Identité visuelle et fins de cycle
+- **Sprites retravaillés** (`tools/stylize.py`) : toutes les images de `img/` passent par la même retouche, avec nettoyage du grain, palette du jeu, aplats façon dessin animé, une lumière unique venant du haut à gauche (reflet et ombre propre calculés sur la silhouette) et un contour brun foncé d'épaisseur régulière. Les tuiles de sol gardent leurs bords pour rester raccordables.
+- **États de croissance** (`tools/growth.py`, à lancer avant `stylize.py`) : chaque culture a sa jeune pousse teintée de son feuillage (`c_<id>_1`), sa plante en croissance aux fruits encore verts (`c_<id>_2`), puis la plante mûre (`c_<id>`) et la plante fanée.
+- **Calque des nuages** : des ombres de nuages glissent au-dessus du monde, sur une couche séparée du sol et des objets.
+- **Bilan de la journée** à chaque tombée de la nuit (pièces gagnées, objets chapardés, récoltes, plats, fois attrapé, quêtes, de 0 à 3 étoiles), et **écran de victoire** « Grand Chef du Royaume » quand le Livre des recettes atteint 100 %.
+
 ## Plateformes
 Le jeu est intégré à **Playgama Bridge** v2.5.1 (fichier `playgama-bridge.js` fourni dans le dépôt, chargé en premier dans `index.html` : le jeu ne charge rien d'extérieur) :
 - démarrage dans l'ordre exigé : Bridge initialisé, sauvegarde chargée, monde généré avec la progression envoyée à Bridge, puis `game_ready` une fois la première image affichée ;

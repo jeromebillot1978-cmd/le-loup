@@ -818,6 +818,71 @@ function scheduleMusic() {
   while (musicNext < AC.currentTime + .3) { musicStepAt(musicStep, musicNext, chase); musicNext += step; musicStep++; }
 }
 
+/* ================= Calque des nuages : ombres qui glissent au-dessus du monde (couche séparée du sol et des objets) ================= */
+const CLOUD = document.createElement('canvas'); CLOUD.width = CLOUD.height = 640;
+(function () {
+  const g = CLOUD.getContext('2d'), r = mulberry(42);
+  for (let i = 0; i < 7; i++) {
+    const cx = r() * 640, cy = r() * 640, n = 4 + (r() * 4 | 0);
+    for (let k = 0; k < n; k++) {
+      for (const [ox, oy] of [[0, 0], [-640, 0], [640, 0], [0, -640], [0, 640]]) {
+        const x = cx + (r() - .5) * 140 + ox, y = cy + (r() - .5) * 70 + oy, rad = 50 + r() * 60;
+        const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, 'rgba(20,40,60,.16)'); gr.addColorStop(1, 'rgba(20,40,60,0)');
+        g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+      }
+    }
+  }
+  function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+})();
+function drawCloudLayer(vx0, vy0, vx1, vy1) {
+  const S2 = 1280, ox = (G.t * 14) % S2, oy = (G.t * 6) % S2;
+  ctx.globalAlpha = 1 - NIGHT * .8;
+  for (let x = Math.floor((vx0 - ox) / S2) * S2 + ox; x < vx1; x += S2)
+    for (let y = Math.floor((vy0 - oy) / S2) * S2 + oy; y < vy1; y += S2) ctx.drawImage(CLOUD, x, y, S2, S2);
+  ctx.globalAlpha = 1;
+}
+
+/* ================= Fins de cycle : bilan de chaque journée et grande victoire ================= */
+function statSnap() { const s = S.stats; return { coins: s.coinsEarned || 0, pick: s.pick || 0, craft: s.craft || 0, harvest: s.harvest || 0, caught: s.caught || 0, escape: s.escape || 0, quests: s.quests || 0 }; }
+function endCard(html, cls, ms) {
+  let el = document.getElementById('endcard'); if (el) el.remove();
+  el = document.createElement('div'); el.id = 'endcard'; el.className = cls || ''; el.innerHTML = html; document.body.appendChild(el);
+  const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 350); };
+  el.addEventListener('click', e => { if (e.target.closest('[data-close]') || !el.classList.contains('big')) close(); });
+  if (ms) setTimeout(close, ms);
+  return el;
+}
+function showDaySummary() {
+  if (G.state !== 'play') return;
+  const a = G.daySnap || statSnap(), b = statSnap(), d = k => Math.max(0, b[k] - a[k]);
+  const day = S.dayN || 1, coins = d('coins');
+  const stars = coins >= 2000 ? 3 : coins >= 400 ? 2 : coins > 0 ? 1 : 0;
+  const row = (e, v, l) => `<div class="eod-r"><span>${e}</span><b>${v}</b><small>${l}</small></div>`;
+  endCard(`<div class="eod-h">${L(`Fin de la journée ${day}`, `End of day ${day}`)}</div>
+    <div class="eod-s">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
+    <div class="eod-g">${row('🪙', '+' + fmt(coins), L('pièces gagnées', 'coins earned'))}${row('🧺', d('pick'), L('objets chapardés', 'items snatched'))}
+    ${row('🌾', d('harvest'), L('récoltes', 'harvests'))}${row('🍽️', d('craft'), L('plats cuisinés', 'dishes cooked'))}
+    ${row('🐕', d('caught'), L('fois attrapé', 'times caught'))}${row('📜', d('quests'), L('quêtes', 'quests'))}</div>
+    <div class="eod-f">${L('La nuit tombe : les chiens voient moins loin. Bonne chasse !', 'Night falls: the dogs see less far. Happy hunting!')}</div>`, 'eod', 9000);
+  sfx('quest');
+}
+function newDay() { S.dayN = (S.dayN || 1) + 1; G.daySnap = statSnap(); }
+function checkVictory() {
+  if (S.wonBook || bookPct() < 100) return;
+  S.wonBook = true; setTimeout(showVictory, 900);
+}
+function showVictory() {
+  const s = S.stats, mins = Math.round((S.playTime || 0) / 60);
+  const conf = Array.from({ length: 40 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:${(i % 10) * .18}s;background:${['#ffd34a', '#e0453a', '#3f86cf', '#4aa86a', '#b28cff'][i % 5]}"></i>`).join('');
+  endCard(`<div class="vic-conf">${conf}</div><div class="vic-box">
+    <img class="vic-img" src="img/i_ach.png?v=${ART_V}" alt="">
+    <h1>${L('Grand Chef du Royaume !', 'Grand Chef of the Realm!')}</h1>
+    <p>${L('Le Livre des recettes est complet à 100 %. Du simple chapardage au festin légendaire, le loup est devenu le plus grand chef fermier du royaume.', 'The Recipe Book is 100% complete. From petty snatching to legendary feasts, the wolf has become the greatest farmer chef in the realm.')}</p>
+    <div class="eod-g">${[['🪙', fmt(s.coinsEarned || 0), L('pièces gagnées', 'coins earned')], ['🧺', fmt(s.pick || 0), L('objets chapardés', 'items snatched')], ['🍽️', fmt(s.craft || 0), L('plats cuisinés', 'dishes cooked')], ['🏠', S.den, L('niveau de tanière', 'den level')], ['🐕', s.caught || 0, L('fois attrapé', 'times caught')], ['⏱️', mins + ' min', L('de jeu', 'played')]].map(([e, v, l]) => `<div class="eod-r"><span>${e}</span><b>${v}</b><small>${l}</small></div>`).join('')}</div>
+    <button class="btn" data-close>${L('Continuer à jouer', 'Keep playing')}</button></div>`, 'big vic');
+  sfx('legend'); setTimeout(() => sfx('level'), 700); setTimeout(() => sfx('jackpot'), 1400);
+}
+
 /* ================= Monde ================= */
 const rects = [], trees = [], bushes = [], fields = [], decor = [];
 function nearRoad(x, y, pad) {
@@ -1240,6 +1305,7 @@ function track(k, a = 1) {
   checkAch(); updateBadges();
 }
 function checkAch() {
+  checkVictory();
   for (const a of ACH) {
     if (S.ach[a.id]) continue;
     if (statVal(a.k) >= a.g) { S.ach[a.id] = true; S.bones += a.b; toast(L(`🏆 Succès : ${a.n} (+${a.b} 🦴)`, `🏆 Achievement: ${a.n} (+${a.b} 🦴)`), 'gold'); sfx('quest'); }
@@ -2269,6 +2335,8 @@ function drawCombo() {
 }
 function updateEvents(dt) {
   { const t0 = (G.dayT || 0) % DAY_CYCLE; G.dayT = (G.dayT || 0) + dt; const t1 = G.dayT % DAY_CYCLE;
+    if (t0 < DUSK && t1 >= DUSK) showDaySummary();
+    if (t1 < t0) newDay();
     if (t0 < DUSK && t1 >= DUSK) toast(L('🌙 La nuit tombe… Les maisons s\'allument, et les chiens voient moins loin dans le noir.', '🌙 Night falls… The houses light up, and the dogs see less far in the dark.'), '', 4000);
     if (t0 < DAWN && t1 >= DAWN) toast(L('🌅 Le jour se lève.', '🌅 The day is breaking.'), '', 2500); }
   if (!G.offline && G.time - (G.rotToastT || -9) > 2) {
@@ -2382,7 +2450,8 @@ const ECACHE = {};
 
 // ---------- Art peint : images du dossier img/ qui remplacent le dessin en code dès qu'elles sont chargées ----------
 // ART_LIST est tenue à jour par tools/slice.py : seuls les fichiers présents sont demandés (aucune erreur 404).
-const ART_LIST = ['ambroisie', 'amphora', 'anchor', 'apple', 'badger', 'bag', 'bakery', 'banner', 'barley', 'barn', 'barrel', 'basket', 'bat', 'beachhut', 'bear', 'bee', 'beehive', 'bench', 'berries', 'berrybush', 'biscuitelec', 'biscuits', 'blackberry', 'bone', 'bread', 'bridge', 'bucket', 'bunting', 'bush', 'butterfly', 'c_barley', 'c_berrybush', 'c_blackberry', 'c_cocoa', 'c_corncrop', 'c_edelweiss', 'c_firetomato', 'c_frostflower', 'c_glowcrop', 'c_hellpepper', 'c_honeyflower', 'c_lemon', 'c_marshflower', 'c_mint', 'c_mushcrop', 'c_nobleherb', 'c_oddroot', 'c_polarberry', 'c_potato', 'c_pumpkin', 'c_royalgrape', 'c_rye', 'c_seaspice', 'c_seaweed', 'c_sugarcrystal', 'c_sunflower', 'c_truffle', 'c_volcspice', 'c_wheat', 'cabbage', 'cabin', 'cake', 'carrot', 'carrotbunch', 'cart', 'castle', 'castle_full', 'caterpillar', 'chalet', 'cheese', 'cherries', 'chest', 'chestnut', 'chestopen', 'chocoardent', 'chocobar', 'chocochaud', 'chocolate', 'cliff', 'cocoa', 'coin', 'coinbag', 'confiture', 'construction', 'corn', 'cow', 'crate', 'crocodile', 'croissant', 'croissantdore', 'croissantgele', 'crystal', 'crystalcave', 'd_arch', 'd_banner', 'd_fountain', 'd_garden', 'd_lighttree', 'd_royalmill', 'd_statue', 'd_trophy', 'daisies', 'deadtree', 'deer', 'den', 'dog', 'donut', 'dragon', 'drumstick', 'duck', 'eagle', 'edelweiss', 'egg', 'ember', 'epicseed', 'farine', 'fence', 'fern', 'festin12', 'firetomato', 'firewood', 'fish', 'flan', 'flowerhill', 'flowerpot', 'fondue', 'fox', 'frites', 'frog', 'frostflower', 'fruittree', 'gate', 'gateau', 'ghostmist', 'gift', 'gigot', 'glowspore', 'goat', 'goldfish', 'goldwheat', 'grapes', 'ground_grass', 'ground_plaza', 'ground_road', 'hat_beret', 'hat_ninja', 'hat_pirate', 'hat_straw', 'hat_tophat', 'hat_toque', 'haybale', 'hedge', 'hedgehog', 'hedgehoghelper', 'hedgerow', 'hen', 'henhouse', 'hill_big', 'hill_small', 'honey', 'horse', 'house', 'huile', 'i_ach', 'i_bag', 'i_book', 'i_coins', 'i_dash', 'i_den', 'i_farm', 'i_lure', 'i_quests', 'i_settings', 'i_shadow', 'i_sniff', 'i_sprint', 'i_tuto', 'i_wardrobe', 'i_works', 'icefruit', 'igloo', 'kitchen', 'lantern', 'lavahouse', 'lavapepper', 'legseed', 'lemon', 'lighthouse', 'limonade', 'lizard', 'llama', 'lobster', 'log', 'marshflower', 'meadow', 'milk', 'mill', 'mint', 'moonflower', 'mound', 'muffin', 'mushroom', 'net', 'nobleherb', 'oak', 'oddroot', 'owl', 'oyster', 'pain', 'painanciens', 'painarc', 'painfantome', 'painmagique', 'painseigle', 'painvolcan', 'palm', 'pastry', 'peacock', 'peaksalt', 'penguin', 'phoenix', 'pie', 'pier', 'pig', 'pine', 'pizza', 'pizzacosmique', 'polarberry', 'pond', 'popcorn', 'potato', 'pretzel', 'prism', 'pumpkin', 'pumpkinbig', 'rabbit', 'raccoon', 'ram', 'rareseed', 'reeds', 'relay_cart', 'relay_post', 'relay_sign', 'relay_well', 'risotto', 'rocks', 'rowboat', 'royalcake', 'royalgrape', 'rye', 'sack', 'sailboat', 'sandwich', 'sausage', 'scarecrow', 'scorpion', 'scroll', 'seal', 'seaspice', 'seaweed', 'sheaf', 'sheep', 'shrimp', 'shrooms', 'signpost', 'snail', 'snowflake', 'snowman', 'snowpine', 'sorbet', 'soupe', 'sprout', 'squirrel', 'stalag', 'stall', 'statue', 'steak', 'stone', 'stonewall', 'stool', 'strawberry', 'stump', 'sucette', 'sugarcrystal', 'sunflower', 'sushi', 'sushiroll', 'swampherb', 'swan', 'tartebaies', 'tartecitrouille', 'tartelune', 'the', 'thunderberry', 'tisane', 'truffle', 'turkey', 'vent', 'volcspice', 'warehouse', 'water', 'water_anim', 'wateringcan', 'well', 'wheat', 'wheelbarrow', 'witheredplant', 'wolf', 'wood', 'workshop', 'youngplant'];
+const ART_V = '20261221b';
+const ART_LIST = ['ambroisie', 'amphora', 'anchor', 'apple', 'badger', 'bag', 'bakery', 'banner', 'barley', 'barn', 'barrel', 'basket', 'bat', 'beachhut', 'bear', 'bee', 'beehive', 'bench', 'berries', 'berrybush', 'biscuitelec', 'biscuits', 'blackberry', 'bone', 'bread', 'bridge', 'bucket', 'bunting', 'bush', 'butterfly', 'c_barley', 'c_barley_1', 'c_barley_2', 'c_berrybush', 'c_berrybush_1', 'c_berrybush_2', 'c_blackberry', 'c_blackberry_1', 'c_blackberry_2', 'c_cocoa', 'c_cocoa_1', 'c_cocoa_2', 'c_corncrop', 'c_corncrop_1', 'c_corncrop_2', 'c_edelweiss', 'c_edelweiss_1', 'c_edelweiss_2', 'c_firetomato', 'c_firetomato_1', 'c_firetomato_2', 'c_frostflower', 'c_frostflower_1', 'c_frostflower_2', 'c_glowcrop', 'c_glowcrop_1', 'c_glowcrop_2', 'c_hellpepper', 'c_hellpepper_1', 'c_hellpepper_2', 'c_honeyflower', 'c_honeyflower_1', 'c_honeyflower_2', 'c_lemon', 'c_lemon_1', 'c_lemon_2', 'c_marshflower', 'c_marshflower_1', 'c_marshflower_2', 'c_mint', 'c_mint_1', 'c_mint_2', 'c_mushcrop', 'c_mushcrop_1', 'c_mushcrop_2', 'c_nobleherb', 'c_nobleherb_1', 'c_nobleherb_2', 'c_oddroot', 'c_oddroot_1', 'c_oddroot_2', 'c_polarberry', 'c_polarberry_1', 'c_polarberry_2', 'c_potato', 'c_potato_1', 'c_potato_2', 'c_pumpkin', 'c_pumpkin_1', 'c_pumpkin_2', 'c_royalgrape', 'c_royalgrape_1', 'c_royalgrape_2', 'c_rye', 'c_rye_1', 'c_rye_2', 'c_seaspice', 'c_seaspice_1', 'c_seaspice_2', 'c_seaweed', 'c_seaweed_1', 'c_seaweed_2', 'c_sugarcrystal', 'c_sugarcrystal_1', 'c_sugarcrystal_2', 'c_sunflower', 'c_sunflower_1', 'c_sunflower_2', 'c_truffle', 'c_truffle_1', 'c_truffle_2', 'c_volcspice', 'c_volcspice_1', 'c_volcspice_2', 'c_wheat', 'c_wheat_1', 'c_wheat_2', 'cabbage', 'cabin', 'cake', 'carrot', 'carrotbunch', 'cart', 'castle', 'castle_full', 'caterpillar', 'chalet', 'cheese', 'cherries', 'chest', 'chestnut', 'chestopen', 'chocoardent', 'chocobar', 'chocochaud', 'chocolate', 'cliff', 'cocoa', 'coin', 'coinbag', 'confiture', 'construction', 'corn', 'cow', 'crate', 'crocodile', 'croissant', 'croissantdore', 'croissantgele', 'crystal', 'crystalcave', 'd_arch', 'd_banner', 'd_fountain', 'd_garden', 'd_lighttree', 'd_royalmill', 'd_statue', 'd_trophy', 'daisies', 'deadtree', 'deer', 'den', 'dog', 'donut', 'dragon', 'drumstick', 'duck', 'eagle', 'edelweiss', 'egg', 'ember', 'epicseed', 'farine', 'fence', 'fern', 'festin12', 'firetomato', 'firewood', 'fish', 'flan', 'flowerhill', 'flowerpot', 'fondue', 'fox', 'frites', 'frog', 'frostflower', 'fruittree', 'gate', 'gateau', 'ghostmist', 'gift', 'gigot', 'glowspore', 'goat', 'goldfish', 'goldwheat', 'grapes', 'ground_grass', 'ground_plaza', 'ground_road', 'hat_beret', 'hat_ninja', 'hat_pirate', 'hat_straw', 'hat_tophat', 'hat_toque', 'haybale', 'hedge', 'hedgehog', 'hedgehoghelper', 'hedgerow', 'hen', 'henhouse', 'hill_big', 'hill_small', 'honey', 'horse', 'house', 'huile', 'i_ach', 'i_bag', 'i_book', 'i_coins', 'i_dash', 'i_den', 'i_farm', 'i_lure', 'i_quests', 'i_settings', 'i_shadow', 'i_sniff', 'i_sprint', 'i_tuto', 'i_wardrobe', 'i_works', 'icefruit', 'igloo', 'kitchen', 'lantern', 'lavahouse', 'lavapepper', 'legseed', 'lemon', 'lighthouse', 'limonade', 'lizard', 'llama', 'lobster', 'log', 'marshflower', 'meadow', 'milk', 'mill', 'mint', 'moonflower', 'mound', 'muffin', 'mushroom', 'net', 'nobleherb', 'oak', 'oddroot', 'owl', 'oyster', 'pain', 'painanciens', 'painarc', 'painfantome', 'painmagique', 'painseigle', 'painvolcan', 'palm', 'pastry', 'peacock', 'peaksalt', 'penguin', 'phoenix', 'pie', 'pier', 'pig', 'pine', 'pizza', 'pizzacosmique', 'polarberry', 'pond', 'popcorn', 'potato', 'pretzel', 'prism', 'pumpkin', 'pumpkinbig', 'rabbit', 'raccoon', 'ram', 'rareseed', 'reeds', 'relay_cart', 'relay_post', 'relay_sign', 'relay_well', 'risotto', 'rocks', 'rowboat', 'royalcake', 'royalgrape', 'rye', 'sack', 'sailboat', 'sandwich', 'sausage', 'scarecrow', 'scorpion', 'scroll', 'seal', 'seaspice', 'seaweed', 'sheaf', 'sheep', 'shrimp', 'shrooms', 'signpost', 'snail', 'snowflake', 'snowman', 'snowpine', 'sorbet', 'soupe', 'sprout', 'squirrel', 'stalag', 'stall', 'statue', 'steak', 'stone', 'stonewall', 'stool', 'strawberry', 'stump', 'sucette', 'sugarcrystal', 'sunflower', 'sushi', 'sushiroll', 'swampherb', 'swan', 'tartebaies', 'tartecitrouille', 'tartelune', 'the', 'thunderberry', 'tisane', 'truffle', 'turkey', 'vent', 'volcspice', 'warehouse', 'water', 'water_anim', 'wateringcan', 'well', 'wheat', 'wheelbarrow', 'witheredplant', 'wolf', 'wood', 'workshop', 'youngplant'];
 const ART = {};
 const EMOJI_ART = {};
 // sol peint : tuile en miroir 2×2 (aucun raccord visible), légèrement teintée à la couleur de la région
@@ -2400,7 +2469,7 @@ const PW_ICO = { 'pw-sprint': 'i_sprint', 'pw-flair': 'i_sniff', 'pw-shadow': 'i
 function artIcon(el, n) {
   if (!el || !ART[n] || el.querySelector('img.ico')) return;
   const t = [...el.childNodes].find(x => x.nodeType === 3 && x.textContent.trim()); if (!t) return;
-  const img = document.createElement('img'); img.className = 'ico'; img.alt = ''; img.src = 'img/' + n + '.png?v=20261217a'; el.replaceChild(img, t);
+  const img = document.createElement('img'); img.className = 'ico'; img.alt = ''; img.src = 'img/' + n + '.png?v=' + ART_V; el.replaceChild(img, t);
 }
 function artStatic() {
   try {
@@ -2409,15 +2478,15 @@ function artStatic() {
     document.querySelectorAll('.res span, #h-bagcard > span').forEach(sp => { const t = [...sp.childNodes].find(x => x.nodeType === 3 && x.textContent.trim()); if (!t) return; const e = t.textContent.trim(), n = EMOJI_ART[e]; if (n && ART[n]) artIcon(sp, n); });
   } catch (e) { }
 }
-function artReady() { for (const k in ECACHE) delete ECACHE[k]; ART_RE = null; artStatic(); ZONES.forEach(z => { if (z.pat && !z._gt) { const t = groundArtTile(z); if (t) z.pat = ctx.createPattern(t, 'repeat'); } }); if (ART.wolf) { const a = document.querySelector('.avatar'); if (a && !a.querySelector('img')) a.innerHTML = '<img src="img/wolf.png?v=20261217a" alt="">'; } }
+function artReady() { for (const k in ECACHE) delete ECACHE[k]; ART_RE = null; artStatic(); ZONES.forEach(z => { if (z.pat && !z._gt) { const t = groundArtTile(z); if (t) z.pat = ctx.createPattern(t, 'repeat'); } }); if (ART.wolf) { const a = document.querySelector('.avatar'); if (a && !a.querySelector('img')) a.innerHTML = '<img src="img/wolf.png?v=' + ART_V + '" alt="">'; } }
 // dans les menus, les emojis qui ont une image peinte sont remplacés par l'image (jamais à l'intérieur des balises)
 let ART_RE = null;
 function artHTML(h) {
   if (!ART_RE) { const ks = Object.keys(EMOJI_ART).filter(e => ART[EMOJI_ART[e]]); if (!ks.length) return h; ART_RE = new RegExp(ks.sort((a, b) => b.length - a.length).map(e => e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g'); }
-  return h.split(/(<[^>]*>)/).map((t, i) => i % 2 ? t : t.replace(ART_RE, e => `<img class="emo" src="img/${EMOJI_ART[e]}.png?v=20261217a" alt="${e}">`)).join('');
+  return h.split(/(<[^>]*>)/).map((t, i) => i % 2 ? t : t.replace(ART_RE, e => `<img class="emo" src="img/${EMOJI_ART[e]}.png?v=${ART_V}" alt="${e}">`)).join('');
 }
 
-for (const n of ART_LIST) { const im = new Image(); im.onload = () => { ART[n] = im; artReady(); }; im.src = 'img/' + n + '.png?v=20261217a'; }
+for (const n of ART_LIST) { const im = new Image(); im.onload = () => { ART[n] = im; artReady(); }; im.src = 'img/' + n + '.png?v=' + ART_V; }
 // un emoji d'objet, de ressource ou d'ingrédient prend l'image du même nom (pomme → img/apple.png)
 function mapEmojiArt() {
   const add = (e, n) => { if (e && ART_LIST.includes(n) && !EMOJI_ART[e]) EMOJI_ART[e] = n; };
@@ -2533,7 +2602,7 @@ function icoCanvas(name, px) {
 const IURL = {};
 function emoURL(e) {
   const s = emoSource(e); if (!s) return null;
-  if (s.art) return 'img/' + s.art + '.png?v=20261217a';
+  if (s.art) return 'img/' + s.art + '.png?v=' + ART_V;
   return IURL[s.ico] || (IURL[s.ico] = icoCanvas(s.ico, 96).toDataURL());
 }
 // --- texte dessiné sur le canevas : les emoji deviennent des icônes ---
@@ -3006,7 +3075,7 @@ function drawDeadPlant(cx, cy, k) {
 }
 function drawPlant(cx, cy, s, t, c) {
   if (s >= 1) {
-    const k = s === 3 ? 'c_' + c.id : s === 2 ? 'youngplant' : 'sprout';
+    const k = s === 3 ? 'c_' + c.id : ART['c_' + c.id + '_' + s] ? 'c_' + c.id + '_' + s : s === 2 ? 'youngplant' : 'sprout';
     if (ART[k]) { drawArt(k, cx, cy + 4, s === 3 ? 34 : s === 2 ? 22 : 14, (cx | 0) & 1 ? 1 : -1, { shadow: false, rot: Math.sin(t * 2 + cx * .13) * (s === 3 ? .05 : .03) }); return; }
   }
   if (c.g === 'grain') return drawWheat(cx, cy, s, t, c.col);
@@ -3935,6 +4004,7 @@ function render() {
   }
   ctx.globalAlpha = 1;
   drawBirds();
+  drawCloudLayer(vx0, vy0, vx1, vy1);
   drawFog(vx0, vy0, vx1, vy1);
   drawNight(vx0, vy0);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
