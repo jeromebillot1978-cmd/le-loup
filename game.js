@@ -612,7 +612,13 @@ const Platform = {
     if (!this.pending) return;
     const v = this.pending; this.pending = null; this.lastWrite = Date.now();
     if (this.cg) { try { CG.data.setItem(SAVE_STORE_KEY, v); } catch (e) { console.warn('data.setItem', e); } return; }
-    try { const pr = bridge.storage.set([SAVE_STORE_KEY], [v]); if (pr && pr.catch) pr.catch(e => console.warn('storage.set', e)); } catch (e) { console.warn('storage.set', e); }
+    try { const pr = bridge.storage.set([SAVE_STORE_KEY], [v]); if (pr && pr.catch) pr.catch(e => console.warn('storage.set', e)); this.lastPr = pr; return pr; } catch (e) { console.warn('storage.set', e); }
+  },
+  // attend que la sauvegarde soit vraiment écrite par la plateforme (au plus 3 s) : avant un rechargement de la page
+  saveNow() {
+    if (this.pending && this.ok) this.flush();
+    const pr = this.lastPr; this.lastPr = null;
+    return pr && pr.then ? Promise.race([pr.catch(() => { }), new Promise(r => setTimeout(r, 3000))]) : Promise.resolve();
   },
   async wipe() {
     if (this.cg) { try { CG.data.removeItem(SAVE_STORE_KEY); } catch (e) { } }
@@ -4839,7 +4845,7 @@ $('#panel-content').addEventListener('click', e => {
     S.lang = lg; let ok = false;
     try { localStorage.setItem(LANG_KEY, lg); ok = localStorage.getItem(LANG_KEY) === lg; } catch (e) { }
     save(true);
-    if (ok) { document.querySelectorAll('[data-act=lang]').forEach(x => x.disabled = true); setTimeout(() => location.reload(), 500); }
+    if (ok) { document.querySelectorAll('[data-act=lang]').forEach(x => x.disabled = true); Platform.saveNow().then(() => setTimeout(() => location.reload(), 300)); }
     else toast(L('Impossible de changer de langue dans ce navigateur', 'Could not change the language in this browser'), 'bad');
     return;
   }
