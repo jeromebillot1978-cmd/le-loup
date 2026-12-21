@@ -547,6 +547,9 @@ function save(now) {
 // Sans SDK actif (test local, Vercel), le jeu tourne en mode « web » sans publicités : les boutons « ▶ pub »
 // sont alors masqués et aucune récompense n'est donnée gratuitement.
 const SAVE_STORE_KEY = 'save';
+const BACKUP_KEY = 'loup_bonnes_affaires_backup';
+// avancement d'une sauvegarde : ces compteurs ne font que monter pendant une partie, donc la copie la plus avancée est la bonne
+function saveScore(d) { if (!d || typeof d !== 'object') return -1; const st = d.stats || {}; return (st.coinsEarned || 0) + (d.xp || 0) * 2 + (d.playTime || 0) + (d.den || 0) * 1000 + Object.keys(d.book || {}).length * 500; }
 // écran tactile : le joystick reste affiché même si la plateforme annonce « desktop » (iframe, mode bureau du navigateur…)
 const HAS_TOUCH = () => { try { return 'ontouchstart' in window || navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches; } catch (e) { return false; } };
 const AD_KO = () => toast(L('Publicité indisponible pour le moment', 'Ad unavailable right now'), 'bad');
@@ -591,16 +594,28 @@ const Platform = {
       }
     } catch (e) { }
   },
-  // lecture de la sauvegarde : stockage de la plateforme, sinon ancienne sauvegarde locale (migration)
+  // lecture de la sauvegarde : on lit TOUTES les copies (plateforme, copie de secours locale, ancienne sauvegarde locale)
+  // et on garde la plus avancée. Une lecture qui échoue (réseau pas encore revenu au réveil de l'ordinateur…) est retentée,
+  // et une partie vide ne peut plus remplacer une vraie partie.
   async loadSave() {
-    if (this.cg) { try { const v = CG.data.getItem(SAVE_STORE_KEY); if (v) return v; } catch (e) { console.warn('data.getItem', e); } }
+    const cands = [];
+    if (this.cg) { try { const v = CG.data.getItem(SAVE_STORE_KEY); if (v) cands.push(v); } catch (e) { console.warn('data.getItem', e); } }
     if (this.pg) {
-      try { const d = await bridge.storage.get([SAVE_STORE_KEY]); const v = Array.isArray(d) ? d[0] : d && d[SAVE_STORE_KEY]; if (v) return typeof v === 'string' ? v : JSON.stringify(v); } catch (e) { console.warn('storage.get', e); }
+      for (let i = 0; i < 4; i++) {
+        try { const d = await bridge.storage.get([SAVE_STORE_KEY]); const v = Array.isArray(d) ? d[0] : d && d[SAVE_STORE_KEY]; if (v) cands.push(typeof v === 'string' ? v : JSON.stringify(v)); this.readOK = true; break; }
+        catch (e) { console.warn('storage.get', e); await new Promise(r => setTimeout(r, 800 * (i + 1))); }
+      }
     }
-    try { return localStorage.getItem(SAVE_KEY); } catch (e) { return null; }
+    try { const v = localStorage.getItem(BACKUP_KEY); if (v) cands.push(v); } catch (e) { }
+    try { const v = localStorage.getItem(SAVE_KEY); if (v) cands.push(v); } catch (e) { }
+    let best = null, bs = -1;
+    for (const raw of cands) { try { const d = JSON.parse(raw), sc = saveScore(d); if (sc > bs) { bs = sc; best = raw; } } catch (e) { } }
+    return best;
   },
   // écriture groupée : au plus toutes les 20 s (Playgama) ou 5 s (CrazyGames), immédiate quand on quitte ou met en pause
   store(json, now) {
+    // copie de secours écrite tout de suite dans le navigateur (synchrone : elle survit à une mise en veille brutale)
+    try { localStorage.setItem(BACKUP_KEY, json); } catch (e) { }
     this.pending = json;
     if (!this.ok) { try { localStorage.setItem(SAVE_KEY, json); } catch (e) { } this.pending = null; return; }
     const wait = now ? 0 : Math.max(0, (this.cg ? 5000 : 20000) - (Date.now() - this.lastWrite));
@@ -611,6 +626,17 @@ const Platform = {
     clearTimeout(this.timer); this.timer = 0;
     if (!this.pending) return;
     const v = this.pending; this.pending = null; this.lastWrite = Date.now();
+    // au démarrage, la sauvegarde de la plateforme n'a pas pu être lue : on revérifie avant d'écrire par-dessus,
+    // et si une partie plus avancée y est finalement trouvée, on la recharge au lieu de l'écraser
+    if (this.pg && !this.readOK) {
+      this.readOK = true;
+      return Promise.resolve(bridge.storage.get([SAVE_STORE_KEY])).then(d => {
+        const r = Array.isArray(d) ? d[0] : d && d[SAVE_STORE_KEY]; let sc = -1;
+        try { sc = r ? saveScore(typeof r === 'string' ? JSON.parse(r) : r) : -1; } catch (e) { }
+        if (sc > saveScore(JSON.parse(v))) { G.wiping = true; try { localStorage.setItem(BACKUP_KEY, typeof r === 'string' ? r : JSON.stringify(r)); } catch (e) { } location.reload(); return; }
+        this.pending = v; return this.flush();
+      }).catch(() => { this.readOK = false; this.pending = this.pending || v; });
+    }
     if (this.cg) { try { CG.data.setItem(SAVE_STORE_KEY, v); } catch (e) { console.warn('data.setItem', e); } return; }
     try { const pr = bridge.storage.set([SAVE_STORE_KEY], [v]); if (pr && pr.catch) pr.catch(e => console.warn('storage.set', e)); this.lastPr = pr; return pr; } catch (e) { console.warn('storage.set', e); }
   },
@@ -623,7 +649,7 @@ const Platform = {
   async wipe() {
     if (this.cg) { try { CG.data.removeItem(SAVE_STORE_KEY); } catch (e) { } }
     if (this.pg) { try { await bridge.storage.delete([SAVE_STORE_KEY]); } catch (e) { } }
-    try { localStorage.removeItem(SAVE_KEY); } catch (e) { }
+    try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(BACKUP_KEY); } catch (e) { }
   },
   msg(m) { try { if (this.pg) bridge.platform.sendMessage(m); } catch (e) { } },
   ready() { this.msg('game_ready'); },
@@ -4968,6 +4994,8 @@ document.addEventListener('visibilitychange', () => {
   else { if (G.state === 'play') Platform.start(); if (AC) AC.resume(); }
 });
 addEventListener('pagehide', () => save(true));
+// Chrome gèle la page quand on ferme le capot ou qu'il met l'onglet en veille : on sauvegarde juste avant
+document.addEventListener('freeze', () => save(true));
 
 async function init() {
   // 1. le SDK d'abord, avant de charger quoi que ce soit du jeu

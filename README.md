@@ -55,6 +55,7 @@ Ouvrir `index.html` dans un navigateur, ou déployer le dossier tel quel (Vercel
 - **États de croissance** (`tools/growth.py`, à lancer avant `stylize.py`) : chaque culture a sa jeune pousse teintée de son feuillage (`c_<id>_1`), sa plante en croissance aux fruits encore verts (`c_<id>_2`), puis la plante mûre (`c_<id>`) et la plante fanée.
 - **Calque des nuages** : des ombres de nuages glissent au-dessus du monde, sur une couche séparée du sol et des objets.
 - **Bilan de la journée** à chaque tombée de la nuit (pièces gagnées, objets chapardés, récoltes, plats, fois attrapé, quêtes, de 0 à 3 étoiles), et **écran de victoire** « Grand Chef du Royaume » quand le Livre des recettes atteint 100 %.
+- **Sauvegarde protégée** : en plus du stockage de la plateforme, une copie de secours est écrite tout de suite dans le navigateur à chaque sauvegarde, et aussi quand Chrome gèle la page (capot fermé, onglet en veille). Au démarrage, toutes les copies sont lues et la plus avancée est gardée. Une lecture qui échoue (réseau pas encore revenu au réveil) est retentée, et une partie vide ne peut plus écraser une vraie partie.
 
 ## Plateformes
 Le jeu est intégré à **Playgama Bridge** v2.5.1 (fichier `playgama-bridge.js` fourni dans le dépôt, chargé en premier dans `index.html` : le jeu ne charge rien d'extérieur) :
