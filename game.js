@@ -696,67 +696,126 @@ function resumeAfterAd() {
 function applyMute() { setMute(!!(G.platMute || G.platPause || G.adPause || G.interOpen)); }
 const platformHold = () => !!(G.adPause || G.platPause || G.interOpen);
 
-/* ================= Audio ================= */
-let AC = null, master = null, musicGain = null;
+/* ================= Audio =================
+   Sons composés pour le jeu : cordes pincées (Karplus-Strong), clochettes FM, bruits filtrés,
+   réverbération, et une petite musique folk écrite note par note (plus de bips). */
+let AC = null, master = null, musicGain = null, fxGain = null, revIn = null, NOISE = null;
+const KS = {};
 function audio() {
   if (!AC) {
     try {
       AC = new (window.AudioContext || window.webkitAudioContext)();
-      master = AC.createGain(); master.gain.value = 1; master.connect(AC.destination);
-      musicGain = AC.createGain(); musicGain.gain.value = .5; musicGain.connect(master);
+      const comp = AC.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(AC.destination);
+      master = AC.createGain(); master.gain.value = 1; master.connect(comp);
+      musicGain = AC.createGain(); musicGain.gain.value = .3; musicGain.connect(master);
+      fxGain = AC.createGain(); fxGain.gain.value = .85; fxGain.connect(master);
+      const len = AC.sampleRate * 1.8 | 0, ir = AC.createBuffer(2, len, AC.sampleRate);
+      for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.8); }
+      const rev = AC.createConvolver(); rev.buffer = ir; rev.connect(master);
+      revIn = AC.createGain(); revIn.gain.value = .2; revIn.connect(rev);
+      musicGain.connect(revIn); fxGain.connect(revIn);
+      NOISE = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const nd = NOISE.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     } catch (e) { AC = null; }
   }
   if (AC && AC.state === 'suspended') AC.resume();
   return AC;
 }
 function setMute(m) { G.muted = m; if (master) master.gain.value = m ? 0 : 1; }
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12), ftom = f => Math.round(69 + 12 * Math.log2(f / 440));
+function ksBuf(m) {
+  m = Math.max(28, Math.min(108, m)); if (KS[m]) return KS[m];
+  const sr = AC.sampleRate, P = Math.max(2, Math.round(sr / mtof(m))), len = sr * 1.5 | 0, b = AC.createBuffer(1, len, sr), d = b.getChannelData(0);
+  for (let i = 0; i < P; i++) d[i] = Math.random() * 2 - 1;
+  for (let k = 0; k < 2; k++) for (let i = 1; i < P; i++) d[i] = (d[i] + d[i - 1]) * .5;
+  const damp = m > 84 ? .99 : m > 72 ? .994 : .997; d[P] = d[0] * damp;
+  for (let i = P + 1; i < len; i++) d[i] = damp * .5 * (d[i - P] + d[i - P - 1]);
+  return KS[m] = b;
+}
+function pluck(m, t, v, out, cut) {
+  const s = AC.createBufferSource(); s.buffer = ksBuf(m);
+  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cut || 3800;
+  const g = AC.createGain(); g.gain.value = v; s.connect(lp).connect(g).connect(out || fxGain); s.start(t); s.stop(t + 1.5);
+}
+function bell(f, t, v) {
+  const c = AC.createOscillator(), mo = AC.createOscillator(), mg = AC.createGain(), g = AC.createGain();
+  c.frequency.value = f; mo.frequency.value = f * 3.5;
+  mg.gain.setValueAtTime(f * 2.2, t); mg.gain.exponentialRampToValueAtTime(f * .05, t + .5); mo.connect(mg).connect(c.frequency);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + .8);
+  c.connect(g).connect(fxGain); c.start(t); mo.start(t); c.stop(t + .85); mo.stop(t + .85);
+}
+function nz(t, d, type, f0, f1, q, v, out) {
+  const s = AC.createBufferSource(); s.buffer = NOISE; s.loop = true;
+  const f = AC.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d);
+  const g = AC.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  s.connect(f).connect(g).connect(out || fxGain); s.start(t, Math.random() * .5); s.stop(t + d + .02);
+}
+function swp(type, f0, f1, t, d, v, out, cut) {
+  const o = AC.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + d);
+  const g = AC.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut || 1800;
+  o.connect(f).connect(g).connect(out || fxGain); o.start(t); o.stop(t + d + .02);
+}
+// ancien appel générique : devient une note pincée (ou un glissando doux quand le son glisse)
 function tone(f, d, type = 'square', v = .06, delay = 0, slide = 0, out) {
   if (!AC || !S.sound) return;
-  const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
-  o.type = type; o.frequency.setValueAtTime(f, t);
-  if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, t + d);
-  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
-  o.connect(g).connect(out || master); o.start(t); o.stop(t + d + .03);
+  const t = AC.currentTime + delay;
+  if (slide) swp('triangle', f, f * slide, t, Math.max(.08, d), Math.min(.25, v * 3), out);
+  else pluck(ftom(f), t, Math.min(.5, v * 7), out);
 }
+function woof(t) { swp('sawtooth', 210, 120, t, .16, .28, fxGain, 900); nz(t, .12, 'bandpass', 800, 500, 2, .35); }
 function sfx(k) {
-  if (!AC) return;
+  if (!AC || !S.sound) return;
+  const t = AC.currentTime, arp = (ms, gap, v) => ms.forEach((m, i) => pluck(m, t + i * gap, v));
   switch (k) {
-    case 'pick': tone(880, .08, 'square', .04); tone(1320, .08, 'square', .03, .05); break;
-    case 'coin': tone(1400, .06, 'square', .03); tone(2000, .1, 'square', .03, .05); break;
-    case 'rare': [660, 880, 1100].forEach((f, i) => tone(f, .12, 'triangle', .07, i * .06)); break;
-    case 'legend': [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, .25, 'triangle', .08, i * .08)); break;
-    case 'deposit': [523, 659, 784, 1046].forEach((f, i) => tone(f, .14, 'square', .045, i * .07)); break;
-    case 'caught': tone(300, .4, 'sawtooth', .08, 0, .4); break;
-    case 'alert': tone(700, .12, 'square', .05); tone(900, .12, 'square', .05, .1); break;
-    case 'deal': [784, 988, 784, 988].forEach((f, i) => tone(f, .1, 'square', .05, i * .09)); break;
-    case 'level': [392, 523, 659, 784, 1046].forEach((f, i) => tone(f, .2, 'triangle', .08, i * .09)); break;
-    case 'dash': tone(200, .2, 'sawtooth', .05, 0, 4); break;
-    case 'click': tone(600, .05, 'square', .04); break;
-    case 'no': tone(200, .15, 'square', .05, 0, .7); break;
-    case 'quest': [659, 784, 988, 1318].forEach((f, i) => tone(f, .15, 'triangle', .07, i * .08)); break;
-    case 'lose': tone(400, .3, 'triangle', .06, 0, .5); break;
-    case 'rainstart': [523, 659, 784, 1046, 1318, 1568, 2093].forEach((f, i) => { tone(f, .22, 'triangle', .07, i * .07); tone(f * 1.5, .12, 'square', .025, i * .07 + .03); }); tone(130, .8, 'sawtooth', .05, 0, 2); break;
-    case 'jackpot': [1046, 1318, 1568, 2093, 2637].forEach((f, i) => tone(f, .14, 'square', .04, i * .045)); break;
-    case 'bark': tone(260, .09, 'sawtooth', .07, 0, .6); tone(220, .12, 'sawtooth', .07, .12, .6); break;
-    case 'tree': [392, 494, 587, 784, 988].forEach((f, i) => tone(f, .3, 'sine', .07, i * .1)); break;
+    case 'pick': pluck(84, t, .42); pluck(91, t + .07, .36); break;
+    case 'coin': bell(1568, t, .16); bell(2093, t + .08, .13); break;
+    case 'rare': arp([76, 81, 88], .07, .4); bell(2637, t + .2, .1); break;
+    case 'legend': arp([72, 76, 79, 84, 88], .08, .4); bell(2093, t + .4, .14); bell(2637, t + .5, .1); break;
+    case 'deposit': arp([72, 76, 79, 84], .075, .4); bell(2093, t + .32, .13); break;
+    case 'caught': woof(t); [76, 72, 67, 64, 60].forEach((m, i) => pluck(m, t + .18 + i * .09, .36)); break;
+    case 'alert': pluck(88, t, .3); pluck(93, t + .06, .3); break;
+    case 'deal': arp([79, 83, 79, 86], .09, .36); bell(1976, t + .36, .1); break;
+    case 'level': arp([60, 64, 67, 72, 76, 79, 84], .06, .38); bell(2093, t + .45, .14); break;
+    case 'dash': nz(t, .32, 'bandpass', 500, 3200, 1.5, .35); break;
+    case 'click': swp('sine', 1700, 900, t, .05, .14); nz(t, .03, 'bandpass', 3200, 2500, 3, .1); break;
+    case 'no': pluck(50, t, .4); pluck(49, t + .1, .34); break;
+    case 'quest': arp([76, 79, 83, 88], .08, .38); bell(2637, t + .34, .1); break;
+    case 'lose': [67, 64, 60, 55].forEach((m, i) => pluck(m, t + i * .11, .34)); break;
+    case 'rainstart': arp([72, 76, 79, 84, 88, 91, 96], .07, .34); nz(t, .9, 'bandpass', 600, 4000, 1, .2); bell(2093, t + .5, .12); break;
+    case 'jackpot': arp([84, 88, 91, 96, 100], .045, .3); bell(2637, t + .25, .14); bell(3136, t + .32, .1); break;
+    case 'bark': woof(t); woof(t + .2); break;
+    case 'tree': arp([67, 71, 74, 79, 83], .1, .34); nz(t, .5, 'highpass', 1500, 5000, .7, .12); break;
   }
 }
-// petite musique d'ambiance procédurale
-const MEL = [0, 2, 4, 2, 4, 7, 4, 2, 0, -1, 0, 2, 4, -1, 2, -1, 4, 5, 7, 5, 4, 2, 0, -1, 2, 4, 2, 0, -3, -1, 0, -1];
-const BASS = [0, 0, -3, -3, -7, -7, -5, -5];
+// petite musique folk composée pour le jeu : 8 mesures, couplet et variation, s'anime pendant les poursuites
+const MCH = [[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60], [60, 64, 67], [53, 57, 60], [55, 59, 62], [60, 64, 67]];
+const MEL = [72, 0, 76, 79, 76, 0, 74, 72, 74, 0, 71, 74, 79, 0, 77, 74, 76, 0, 72, 76, 81, 0, 79, 76, 77, 76, 74, 72, 74, 0, 0, 0, 72, 0, 76, 79, 84, 0, 83, 81, 81, 0, 77, 81, 79, 0, 77, 76, 74, 76, 77, 79, 77, 76, 74, 71, 72, 0, 0, 0, 67, 0, 72, 0];
+const MEL2 = [79, 0, 0, 76, 77, 0, 79, 0, 74, 0, 0, 71, 72, 0, 74, 0, 76, 0, 0, 72, 74, 0, 76, 0, 77, 0, 76, 74, 72, 0, 0, 0, 79, 0, 0, 84, 83, 0, 79, 0, 77, 0, 0, 81, 79, 0, 77, 0, 76, 0, 74, 0, 77, 0, 74, 71, 72, 0, 0, 0, 0, 0, 0, 0];
 let musicNext = 0, musicStep = 0;
+function pad(ch, t, d) {
+  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1000;
+  const g = AC.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.05, t + .35); g.gain.setValueAtTime(.05, t + d - .3); g.gain.linearRampToValueAtTime(.0001, t + d + .2);
+  f.connect(g).connect(musicGain);
+  for (const m of ch) for (const det of [-7, 7]) { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = det; o.connect(f); o.start(t); o.stop(t + d + .25); }
+}
+function bassNote(m, t) { swp('triangle', mtof(m), mtof(m) * .995, t, .5, .32, musicGain, 900); swp('sine', mtof(m), mtof(m), t, .4, .18, musicGain); }
+function musicStepAt(s, t, chase) {
+  const step = 60 / 104 / 2, bar = ((s / 8) | 0) % 8, pos = s % 8, ph = ((s / 64) | 0) % 4, ch = MCH[bar];
+  if (pos === 0) { pad(ch, t, step * 8); bassNote(ch[0] - 24, t); }
+  if (pos === 4) bassNote((bar % 2 ? ch[2] : ch[1]) - 24, t);
+  const n = (ph === 1 ? MEL2 : MEL)[bar * 8 + pos];
+  if (ph !== 2 && n) pluck(n, t, .36, musicGain, 4200);
+  if (ph >= 1) pluck(ch[(pos * 2) % 3] + 12, t, ph === 2 ? .22 : .11, musicGain, 2600);
+  if (pos % 2) nz(t, .05, 'highpass', 7000, 9000, .7, .08, musicGain);
+  if (pos === 0 || pos === 4) swp('sine', 130, 48, t, .16, .3, musicGain, 400);
+  if (chase) { pluck(ch[0] - 12 + (pos % 2 ? 7 : 0), t, .28, musicGain, 1800); nz(t + step / 2, .04, 'highpass', 6000, 8000, .7, .07, musicGain); }
+}
 function scheduleMusic() {
   if (!AC || !S.music || !S.sound || platformHold()) return;
-  const beat = 60 / 112 / 2;
+  const step = 60 / 104 / 2;
   if (musicNext < AC.currentTime) musicNext = AC.currentTime + .05;
-  while (musicNext < AC.currentTime + .25) {
-    const i = musicStep % 32, delay = musicNext - AC.currentTime;
-    const n = MEL[i];
-    if (n !== -1 && (i % 4 !== 3)) tone(523.25 * Math.pow(2, n / 12), beat * 1.6, 'triangle', .035, delay, 0, musicGain);
-    if (i % 4 === 0) tone(130.8 * Math.pow(2, BASS[(i / 4) % 8] / 12), beat * 3.5, 'sine', .07, delay, 0, musicGain);
-    if (i % 2 === 1) tone(5000, .03, 'square', .006, delay, 0, musicGain);
-    musicNext += beat; musicStep++;
-  }
+  const chase = guards.some(g => g.state === 'chase');
+  while (musicNext < AC.currentTime + .3) { musicStepAt(musicStep, musicNext, chase); musicNext += step; musicStep++; }
 }
 
 /* ================= Monde ================= */
@@ -2371,6 +2430,171 @@ function mapEmojiArt() {
 // personnages et décors dessinés en emoji ailleurs
 const ART_EMOJI_EXTRA = { '🦊': 'fox', '🦡': 'badger', '🐰': 'rabbit', '🐇': 'rabbit', '🐑': 'sheep', '🐖': 'pig', '🐷': 'pig', '🐔': 'hen', '🐄': 'cow', '🐮': 'cow', '🐻': 'bear', '🦝': 'raccoon', '🦔': 'hedgehog', '🦉': 'owl', '🦆': 'duck', '🐧': 'penguin', '🦭': 'seal', '🦚': 'peacock', '🐴': 'horse', '🦢': 'swan', '🐐': 'goat', '🦙': 'llama', '🦅': 'eagle', '🐏': 'ram', '🐸': 'frog', '🐊': 'crocodile', '🦇': 'bat', '🐌': 'snail', '🐛': 'caterpillar', '🦌': 'deer', '🦎': 'lizard', '🐉': 'dragon', '🦂': 'scorpion', '🐿️': 'squirrel', '🐝': 'bee', '🐠': 'goldfish', '🦋': 'butterfly', '🦴': 'bone', '💧': 'water', '🏠': 'i_den', '📕': 'i_book', '🏆': 'i_ach', '⚙️': 'i_settings', '❓': 'i_tuto', '🏭': 'i_works', '🎩': 'i_wardrobe', '🎒': 'bag', '📜': 'scroll', '🧰': 'chest', '🌾': 'wheat', '🌱': 'sprout', '🎁': 'gift', '💰': 'coinbag' };
 mapEmojiArt();
+
+/* ================= Icônes dessinées (aucun emoji affiché) =================
+   Chaque emoji du jeu est remplacé à l'écran par l'image peinte du même objet, ou par une icône
+   dessinée ici. Ceux qui restent purement décoratifs sont simplement retirés du texte. */
+const ICO_OUT = '#4a2a10';
+function icoRG(g, x, y, r, a, b) { const k = g.createRadialGradient(x - r * .35, y - r * .4, r * .1, x, y, r); k.addColorStop(0, a); k.addColorStop(1, b); return k; }
+function icoEll(g, x, y, rx, ry, fill, stroke, lw) { g.beginPath(); g.ellipse(x, y, Math.abs(rx), Math.abs(ry), 0, 0, TAU); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw || 3; g.stroke(); } }
+function icoPoly(g, pts) { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.closePath(); }
+function icoStar(g, x, y, r, n, inner) { g.beginPath(); for (let i = 0; i < n * 2; i++) { const a = -Math.PI / 2 + i * Math.PI / n, rr = i % 2 ? r * inner : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); }
+function icoBadge(g, a, b, s) { icoEll(g, 0, 0, 27, 27, icoRG(g, 0, 0, 27, a, b), s, 3); }
+const GOLD = ['#fff1a0', '#e3a21a', '#9a600a'];
+const ICO = {
+  coin(g) { icoEll(g, 0, 0, 26, 26, icoRG(g, 0, 0, 26, '#fff1a0', '#e3a21a'), '#9a600a', 4); icoEll(g, 0, 0, 18, 18, null, '#f8d466', 2.5); icoEll(g, 0, 5, 7, 6, '#b97c12'); for (const [a, b] of [[-8, -4], [-3, -9], [3, -9], [8, -4]]) icoEll(g, a, b, 3, 3.6, '#b97c12'); },
+  drop(g) { g.beginPath(); g.moveTo(0, -28); g.bezierCurveTo(10, -12, 22, 0, 22, 10); g.arc(0, 10, 22, 0, Math.PI); g.bezierCurveTo(-22, 0, -10, -12, 0, -28); g.closePath(); g.fillStyle = icoRG(g, 0, 6, 26, '#bfeaff', '#2f8fd6'); g.fill(); g.strokeStyle = '#1d5f99'; g.lineWidth = 3; g.stroke(); icoEll(g, -8, 6, 4, 7, 'rgba(255,255,255,.75)'); },
+  lock(g, open) { g.strokeStyle = '#5a6470'; g.lineWidth = 7; g.beginPath(); if (open) g.arc(12, -8, 12, Math.PI, 0); else g.arc(0, -6, 12, Math.PI, 0); g.stroke(); g.fillStyle = icoRG(g, 0, 8, 22, '#ffd85a', '#d8961a'); g.fillRect(-18, -6, 36, 28); g.strokeStyle = '#7a5206'; g.lineWidth = 3; g.strokeRect(-18, -6, 36, 28); icoEll(g, 0, 5, 4, 4, '#5a3412'); g.fillStyle = '#5a3412'; g.fillRect(-1.5, 6, 3, 8); },
+  unlock(g) { ICO.lock(g, true); },
+  check(g) { icoBadge(g, '#9be36a', '#3f9a24', '#22560f'); g.strokeStyle = '#fff'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(-11, 1); g.lineTo(-3, 10); g.lineTo(12, -8); g.stroke(); },
+  star(g) { icoStar(g, 0, 0, 27, 5, .48); g.fillStyle = icoRG(g, 0, 0, 27, '#fff3a0', '#f0a818'); g.fill(); g.strokeStyle = '#9a600a'; g.lineWidth = 3; g.lineJoin = 'round'; g.stroke(); },
+  sparkle(g) { for (const [x, y, r] of [[-4, 2, 20], [16, -14, 9], [-18, -16, 7]]) { icoStar(g, x, y, r, 4, .3); g.fillStyle = icoRG(g, x, y, r, '#fffbe0', '#f2c230'); g.fill(); g.strokeStyle = '#b07a0a'; g.lineWidth = 2; g.stroke(); } },
+  puzzle(g) { g.beginPath(); g.moveTo(-20, -20); g.lineTo(-6, -20); g.arc(0, -20, 6, Math.PI, 0); g.lineTo(20, -20); g.lineTo(20, -6); g.arc(20, 0, 6, -Math.PI / 2, Math.PI / 2); g.lineTo(20, 20); g.lineTo(-20, 20); g.lineTo(-20, 6); g.arc(-20, 0, 6, Math.PI / 2, -Math.PI / 2, true); g.closePath(); g.fillStyle = icoRG(g, 0, 0, 26, '#b9a0ff', '#6a4ad0'); g.fill(); g.strokeStyle = '#33206e'; g.lineWidth = 3; g.stroke(); },
+  toolbox(g) { g.strokeStyle = '#5a6470'; g.lineWidth = 5; g.strokeRect(-9, -20, 18, 10); g.fillStyle = icoRG(g, 0, 4, 26, '#ff8a6a', '#c0392b'); g.fillRect(-26, -12, 52, 32); g.strokeStyle = '#5e140c'; g.lineWidth = 3; g.strokeRect(-26, -12, 52, 32); g.fillStyle = '#5e140c'; g.fillRect(-26, -2, 52, 4); g.fillStyle = '#ffd34d'; g.fillRect(-5, -5, 10, 9); },
+  crown(g) { icoPoly(g, [[-26, 16], [-26, -14], [-13, 0], [0, -22], [13, 0], [26, -14], [26, 16]]); g.fillStyle = icoRG(g, 0, 0, 28, ...GOLD.slice(0, 2)); g.fill(); g.strokeStyle = GOLD[2]; g.lineWidth = 3; g.lineJoin = 'round'; g.stroke(); for (const [x, c] of [[-13, '#e0453a'], [0, '#3f86cf'], [13, '#4aa86a']]) icoEll(g, x, 8, 4, 4, c, '#5a3412', 1.5); },
+  calendar(g) { g.fillStyle = '#fff6e0'; g.fillRect(-24, -18, 48, 42); g.strokeStyle = ICO_OUT; g.lineWidth = 3; g.strokeRect(-24, -18, 48, 42); g.fillStyle = '#d0453a'; g.fillRect(-24, -18, 48, 12); g.strokeRect(-24, -18, 48, 12); g.fillStyle = '#5a3412'; for (const x of [-14, 14]) g.fillRect(x - 2, -26, 4, 12); g.fillStyle = '#c8a46a'; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) g.fillRect(-19 + c * 10, -1 + r * 8, 6, 5); },
+  question(g) { icoBadge(g, '#8fd0ff', '#2f7fc0', '#1d4f80'); g.fillStyle = '#fff'; g.font = '900 38px Georgia,serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 0, 3); },
+  bulb(g) { icoEll(g, 0, -6, 20, 20, icoRG(g, 0, -6, 22, '#fffbd0', '#ffd23a'), '#9a6a06', 3); g.fillStyle = '#8a8f96'; g.fillRect(-9, 12, 18, 12); g.strokeStyle = '#4a4f56'; g.lineWidth = 2; g.strokeRect(-9, 12, 18, 12); g.beginPath(); g.moveTo(-9, 18); g.lineTo(9, 18); g.stroke(); g.strokeStyle = '#e8a90e'; g.lineWidth = 2; g.beginPath(); g.moveTo(-5, 10); g.lineTo(-3, -4); g.lineTo(3, -4); g.lineTo(5, 10); g.stroke(); },
+  potion(g) { g.beginPath(); g.moveTo(-7, -24); g.lineTo(7, -24); g.lineTo(7, -10); g.lineTo(22, 16); g.quadraticCurveTo(24, 24, 14, 24); g.lineTo(-14, 24); g.quadraticCurveTo(-24, 24, -22, 16); g.lineTo(-7, -10); g.closePath(); g.fillStyle = 'rgba(230,245,255,.9)'; g.fill(); g.strokeStyle = '#2f4a5f'; g.lineWidth = 3; g.stroke(); g.beginPath(); g.moveTo(-15, 4); g.lineTo(15, 4); g.lineTo(21, 16); g.quadraticCurveTo(22, 22, 14, 22); g.lineTo(-14, 22); g.quadraticCurveTo(-22, 22, -21, 16); g.closePath(); g.fillStyle = '#5fd06a'; g.fill(); icoEll(g, -4, 12, 3, 3, '#c8ffd0'); icoEll(g, 6, 8, 2, 2, '#c8ffd0'); g.fillStyle = '#a86d36'; g.fillRect(-8, -29, 16, 7); },
+  hammer(g) { g.save(); g.rotate(-.6); g.fillStyle = '#a86d36'; g.fillRect(-4, -6, 8, 36); g.strokeStyle = ICO_OUT; g.lineWidth = 2.5; g.strokeRect(-4, -6, 8, 36); g.fillStyle = icoRG(g, 0, -14, 22, '#d9dde2', '#6d7681'); g.fillRect(-20, -24, 40, 16); g.strokeStyle = '#2e3338'; g.lineWidth = 3; g.strokeRect(-20, -24, 40, 16); g.restore(); },
+  fast(g) { for (const x of [-12, 10]) { icoPoly(g, [[x - 12, -18], [x + 10, 0], [x - 12, 18]]); g.fillStyle = icoRG(g, x, 0, 20, '#9be36a', '#3f9a24'); g.fill(); g.strokeStyle = '#22560f'; g.lineWidth = 3; g.lineJoin = 'round'; g.stroke(); } },
+  bolt(g) { icoPoly(g, [[6, -28], [-18, 4], [-2, 4], [-8, 28], [18, -6], [2, -6]]); g.fillStyle = icoRG(g, 0, 0, 28, '#fff3a0', '#f0a818'); g.fill(); g.strokeStyle = '#9a600a'; g.lineWidth = 3; g.lineJoin = 'round'; g.stroke(); },
+  hourglass(g) { g.fillStyle = '#a86d36'; g.fillRect(-20, -26, 40, 6); g.fillRect(-20, 20, 40, 6); g.beginPath(); g.moveTo(-15, -20); g.lineTo(15, -20); g.lineTo(2, 0); g.lineTo(15, 20); g.lineTo(-15, 20); g.lineTo(-2, 0); g.closePath(); g.fillStyle = 'rgba(220,240,255,.85)'; g.fill(); g.strokeStyle = '#4a2a10'; g.lineWidth = 2.5; g.stroke(); icoPoly(g, [[-10, -15], [10, -15], [1, -3], [-1, -3]]); g.fillStyle = '#f2c84b'; g.fill(); icoPoly(g, [[-12, 18], [12, 18], [0, 8]]); g.fill(); },
+  clock(g) { icoEll(g, 0, 2, 24, 24, icoRG(g, 0, 2, 24, '#ffffff', '#dfe6ea'), '#4a2a10', 3.5); g.strokeStyle = '#4a2a10'; g.lineWidth = 3.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, 2); g.lineTo(0, -12); g.moveTo(0, 2); g.lineTo(10, 8); g.stroke(); g.fillStyle = '#d0453a'; g.fillRect(-6, -28, 12, 6); },
+  map(g) { icoPoly(g, [[-26, -16], [-9, -22], [9, -16], [26, -22], [26, 18], [9, 24], [-9, 18], [-26, 24]]); g.fillStyle = '#f3e2b4'; g.fill(); g.strokeStyle = ICO_OUT; g.lineWidth = 3; g.lineJoin = 'round'; g.stroke(); g.strokeStyle = 'rgba(90,52,18,.35)'; g.beginPath(); g.moveTo(-9, -22); g.lineTo(-9, 18); g.moveTo(9, -16); g.lineTo(9, 24); g.stroke(); g.setLineDash([4, 4]); g.strokeStyle = '#d0453a'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(-18, 10); g.quadraticCurveTo(-4, -14, 14, 0); g.stroke(); g.setLineDash([]); g.strokeStyle = '#d0453a'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(10, -4); g.lineTo(18, 4); g.moveTo(18, -4); g.lineTo(10, 4); g.stroke(); },
+  swirl(g) { g.strokeStyle = '#7a5ac8'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); for (let a = 0; a < 12; a += .2) { const r = 2 + a * 2; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.stroke(); },
+  up(g) { icoBadge(g, '#9be36a', '#3f9a24', '#22560f'); icoPoly(g, [[0, -16], [15, 2], [6, 2], [6, 15], [-6, 15], [-6, 2], [-15, 2]]); g.fillStyle = '#fff'; g.fill(); },
+  moon(g) { g.beginPath(); g.arc(0, 0, 24, .6, Math.PI * 2 - .6); g.arc(10, -6, 18, Math.PI * 2 - 1.2, 1.5, true); g.closePath(); g.fillStyle = icoRG(g, -6, 0, 24, '#fff7c8', '#f0c84a'); g.fill(); g.strokeStyle = '#9a7a0a'; g.lineWidth = 3; g.stroke(); },
+  warning(g) { icoPoly(g, [[0, -26], [28, 22], [-28, 22]]); g.fillStyle = icoRG(g, 0, 4, 28, '#ffe27a', '#f0a818'); g.fill(); g.strokeStyle = '#7a4a06'; g.lineWidth = 3.5; g.lineJoin = 'round'; g.stroke(); g.fillStyle = '#4a2a10'; g.fillRect(-3, -10, 6, 18); icoEll(g, 0, 14, 3.4, 3.4, '#4a2a10'); },
+  ticket(g) { g.save(); g.rotate(-.25); g.beginPath(); g.moveTo(-26, -14); g.lineTo(26, -14); g.lineTo(26, -5); g.arc(26, 0, 5, -Math.PI / 2, Math.PI / 2, true); g.lineTo(26, 14); g.lineTo(-26, 14); g.lineTo(-26, 5); g.arc(-26, 0, 5, Math.PI / 2, -Math.PI / 2, true); g.closePath(); g.fillStyle = icoRG(g, 0, 0, 26, '#ffb0c8', '#e0457a'); g.fill(); g.strokeStyle = '#6e1434'; g.lineWidth = 3; g.stroke(); g.setLineDash([3, 3]); g.beginPath(); g.moveTo(10, -12); g.lineTo(10, 12); g.stroke(); g.setLineDash([]); icoStar(g, -6, 0, 7, 5, .45); g.fillStyle = '#fff'; g.fill(); g.restore(); },
+  megaphone(g) { icoPoly(g, [[-22, -6], [-10, -6], [18, -22], [18, 22], [-10, 6], [-22, 6]]); g.fillStyle = icoRG(g, 0, 0, 26, '#ff8a6a', '#c0392b'); g.fill(); g.strokeStyle = '#5e140c'; g.lineWidth = 3; g.lineJoin = 'round'; g.stroke(); g.fillStyle = '#5e140c'; g.fillRect(-16, 6, 6, 12); g.strokeStyle = '#ffd34d'; g.lineWidth = 3; g.lineCap = 'round'; for (const a of [-.5, 0, .5]) { g.beginPath(); g.moveTo(22 + Math.cos(a) * 4, Math.sin(a) * 14); g.lineTo(22 + Math.cos(a) * 10, Math.sin(a) * 22); g.stroke(); } },
+  refresh(g) { g.strokeStyle = '#3f9a24'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.arc(0, 0, 18, -2.6, .8); g.stroke(); g.beginPath(); g.arc(0, 0, 18, .55, 2.95); g.stroke(); g.fillStyle = '#3f9a24'; icoPoly(g, [[16, 14], [26, 8], [24, 22]]); g.fill(); icoPoly(g, [[-16, -14], [-26, -8], [-24, -22]]); g.fill(); },
+  medal(g) { icoPoly(g, [[-14, -28], [-2, -28], [6, -6], [-6, -6]]); g.fillStyle = '#3f86cf'; g.fill(); icoPoly(g, [[14, -28], [2, -28], [-6, -6], [6, -6]]); g.fillStyle = '#d0453a'; g.fill(); icoEll(g, 0, 8, 17, 17, icoRG(g, 0, 8, 17, ...GOLD.slice(0, 2)), GOLD[2], 3); icoStar(g, 0, 8, 9, 5, .45); g.fillStyle = '#fff6c0'; g.fill(); },
+  trophy(g) { g.beginPath(); g.moveTo(-18, -22); g.lineTo(18, -22); g.quadraticCurveTo(18, 6, 0, 8); g.quadraticCurveTo(-18, 6, -18, -22); g.closePath(); g.fillStyle = icoRG(g, 0, -8, 22, ...GOLD.slice(0, 2)); g.fill(); g.strokeStyle = GOLD[2]; g.lineWidth = 3; g.stroke(); g.fillStyle = GOLD[1]; g.fillRect(-4, 8, 8, 10); g.fillRect(-14, 18, 28, 7); g.strokeRect(-14, 18, 28, 7); g.lineWidth = 4; g.beginPath(); g.arc(-20, -12, 7, 1.6, 4.7); g.stroke(); g.beginPath(); g.arc(20, -12, 7, -1.6, 1.6); g.stroke(); },
+  cloud(g) { for (const [x, y, r] of [[-12, 4, 13], [4, -4, 16], [16, 6, 11]]) icoEll(g, x, y, r, r, '#ffffff', '#5a7a99', 3); g.fillStyle = '#fff'; g.fillRect(-12, 4, 28, 13); g.strokeStyle = '#5a7a99'; g.lineWidth = 3; g.beginPath(); g.moveTo(-14, 17); g.lineTo(18, 17); g.stroke(); },
+  rain(g) { g.save(); g.translate(0, -6); ICO.cloud(g); g.restore(); g.strokeStyle = '#2f8fd6'; g.lineWidth = 3; g.lineCap = 'round'; for (const x of [-10, 2, 14]) { g.beginPath(); g.moveTo(x, 18); g.lineTo(x - 4, 27); g.stroke(); } },
+  sun(g) { g.strokeStyle = '#f0a818'; g.lineWidth = 4; g.lineCap = 'round'; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; g.beginPath(); g.moveTo(Math.cos(a) * 18, Math.sin(a) * 18); g.lineTo(Math.cos(a) * 27, Math.sin(a) * 27); g.stroke(); } icoEll(g, 0, 0, 14, 14, icoRG(g, 0, 0, 14, '#fff3a0', '#f0a818'), '#9a600a', 2.5); },
+  paw(g) { icoEll(g, 2, 8, 12, 10, '#5a3412'); for (const [x, y] of [[-12, -6], [-3, -14], [8, -14], [16, -5]]) icoEll(g, x, y, 5, 6.5, '#5a3412'); },
+  heart(g) { g.beginPath(); g.moveTo(0, 22); g.bezierCurveTo(-30, 2, -22, -24, 0, -10); g.bezierCurveTo(22, -24, 30, 2, 0, 22); g.closePath(); g.fillStyle = icoRG(g, 0, 0, 26, '#e0a8ff', '#8a3ad0'); g.fill(); g.strokeStyle = '#3f106a'; g.lineWidth = 3; g.stroke(); },
+  pin(g) { g.beginPath(); g.moveTo(0, 26); g.bezierCurveTo(-8, 10, -20, 2, -20, -8); g.arc(0, -8, 20, Math.PI, 0); g.bezierCurveTo(20, 2, 8, 10, 0, 26); g.closePath(); g.fillStyle = icoRG(g, 0, -6, 24, '#ff8a6a', '#c0392b'); g.fill(); g.strokeStyle = '#5e140c'; g.lineWidth = 3; g.stroke(); icoEll(g, 0, -8, 7, 7, '#fff'); },
+  trash(g) { g.fillStyle = icoRG(g, 0, 4, 24, '#d9dde2', '#7d8691'); g.beginPath(); g.moveTo(-17, -12); g.lineTo(17, -12); g.lineTo(13, 24); g.lineTo(-13, 24); g.closePath(); g.fill(); g.strokeStyle = '#3a4048'; g.lineWidth = 3; g.stroke(); g.fillRect(-22, -20, 44, 7); g.strokeRect(-22, -20, 44, 7); g.fillRect(-6, -26, 12, 6); for (const x of [-7, 0, 7]) { g.beginPath(); g.moveTo(x, -6); g.lineTo(x * .8, 18); g.stroke(); } },
+  speaker(g) { icoPoly(g, [[-24, -8], [-12, -8], [2, -20], [2, 20], [-12, 8], [-24, 8]]); g.fillStyle = '#5a3412'; g.fill(); g.strokeStyle = '#5a3412'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.arc(4, 0, 12, -.8, .8); g.stroke(); g.beginPath(); g.arc(4, 0, 22, -.8, .8); g.stroke(); },
+  note(g) { icoEll(g, -10, 14, 9, 7, '#5a3412'); icoEll(g, 14, 8, 9, 7, '#5a3412'); g.fillStyle = '#5a3412'; g.fillRect(-3, -22, 5, 36); g.fillRect(21, -28, 5, 36); icoPoly(g, [[-3, -22], [26, -28], [26, -18], [-3, -12]]); g.fill(); },
+  globe(g) { icoEll(g, 0, 0, 24, 24, icoRG(g, 0, 0, 24, '#9fd8ff', '#2f7fc0'), '#1d4f80', 3); g.fillStyle = '#5cb83a'; g.beginPath(); g.ellipse(-6, -6, 9, 7, .4, 0, TAU); g.fill(); g.beginPath(); g.ellipse(9, 8, 7, 9, -.3, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 2; g.beginPath(); g.ellipse(0, 0, 10, 24, 0, 0, TAU); g.stroke(); },
+  gear(g) { icoStar(g, 0, 0, 27, 9, .78); g.fillStyle = icoRG(g, 0, 0, 27, '#d9dde2', '#7d8691'); g.fill(); g.strokeStyle = '#3a4048'; g.lineWidth = 3; g.stroke(); icoEll(g, 0, 0, 9, 9, '#5a3412', '#3a4048', 3); },
+  keyboard(g) { g.fillStyle = '#e6e9ee'; g.fillRect(-28, -14, 56, 28); g.strokeStyle = '#3a4048'; g.lineWidth = 3; g.strokeRect(-28, -14, 56, 28); g.fillStyle = '#8a929c'; for (let r = 0; r < 2; r++) for (let c = 0; c < 6; c++) g.fillRect(-24 + c * 8.5, -10 + r * 9, 6, 6); g.fillRect(-14, 8, 28, 4); },
+  joystick(g) { g.fillStyle = '#3a4048'; g.fillRect(-24, 8, 48, 14); g.fillStyle = '#5a6470'; g.fillRect(-3, -8, 6, 18); icoEll(g, 0, -12, 10, 10, icoRG(g, 0, -12, 10, '#ff8a6a', '#c0392b'), '#5e140c', 2.5); icoEll(g, 15, 15, 4, 3, '#ffd34d'); },
+  party(g) { icoPoly(g, [[-22, 24], [-6, -16], [14, 4]]); g.fillStyle = icoRG(g, -4, 4, 24, '#ffd34d', '#e8871c'); g.fill(); g.strokeStyle = '#7a3c06'; g.lineWidth = 3; g.lineJoin = 'round'; g.stroke(); for (const [x, y, c] of [[8, -18, '#e0453a'], [20, -8, '#3f86cf'], [16, -24, '#4aa86a'], [24, 6, '#b28cff'], [2, -26, '#ffd34d']]) { g.fillStyle = c; g.fillRect(x - 3, y - 3, 6, 6); } },
+  plate(g) { icoEll(g, 0, 6, 28, 14, '#e9eef2', ICO_OUT, 2.5); icoEll(g, 0, 4, 20, 9, '#fff'); g.strokeStyle = '#8a929c'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(-26, -20); g.lineTo(-26, -2); g.moveTo(26, -20); g.lineTo(26, -2); g.stroke(); },
+  building(g) { icoPoly(g, [[-28, -8], [0, -26], [28, -8]]); g.fillStyle = '#e8dcc0'; g.fill(); g.strokeStyle = ICO_OUT; g.lineWidth = 3; g.lineJoin = 'round'; g.stroke(); g.fillStyle = '#f4ead2'; for (const x of [-20, -8, 4, 16]) { g.fillRect(x, -6, 6, 24); g.strokeRect(x, -6, 6, 24); } g.fillRect(-26, 18, 52, 7); g.strokeRect(-26, 18, 52, 7); },
+  medalgold(g) { ICO.medal(g); },
+  wolf(g) { g.fillStyle = '#8e949e'; icoPoly(g, [[-24, -8], [-20, -34], [-6, -16]]); g.fill(); icoPoly(g, [[24, -8], [20, -34], [6, -16]]); g.fill(); icoEll(g, 0, 0, 26, 23, icoRG(g, 0, 0, 26, '#b4bac3', '#6f7680'), '#3a3f46', 3); icoEll(g, 0, 12, 14, 11, '#e6e9ee'); icoEll(g, 0, 6, 6, 4.5, '#1e1e22'); icoEll(g, -10, -4, 4, 5, '#fff'); icoEll(g, 10, -4, 4, 5, '#fff'); icoEll(g, -9, -3, 2.4, 3, '#1e1e22'); icoEll(g, 9, -3, 2.4, 3, '#1e1e22'); },
+  eyes(g) { for (const x of [-13, 13]) { icoEll(g, x, 0, 11, 14, '#fff', ICO_OUT, 3); icoEll(g, x + 3, 2, 5, 6, '#1e1e22'); } },
+  wind(g) { g.strokeStyle = '#7fb8d8'; g.lineWidth = 5; g.lineCap = 'round'; for (const [y, l] of [[-12, 30], [0, 40], [12, 24]]) { g.beginPath(); g.moveTo(-24, y); g.lineTo(-24 + l, y); g.arc(-24 + l, y - 6, 6, Math.PI / 2, -Math.PI / 2, true); g.stroke(); } },
+  fire(g) { g.beginPath(); g.moveTo(0, 26); g.bezierCurveTo(-26, 22, -24, -4, -6, -26); g.bezierCurveTo(-4, -10, 8, -12, 10, -22); g.bezierCurveTo(26, -4, 24, 22, 0, 26); g.closePath(); g.fillStyle = icoRG(g, 0, 10, 26, '#ffe27a', '#e8501a'); g.fill(); g.strokeStyle = '#8a2406'; g.lineWidth = 3; g.stroke(); },
+  diamond(g) { icoPoly(g, [[-22, -8], [-10, -20], [10, -20], [22, -8], [0, 22]]); g.fillStyle = icoRG(g, 0, -4, 26, '#e0f8ff', '#3fb0e6'); g.fill(); g.strokeStyle = '#1d5f99'; g.lineWidth = 3; g.lineJoin = 'round'; g.stroke(); g.beginPath(); g.moveTo(-22, -8); g.lineTo(22, -8); g.moveTo(-10, -20); g.lineTo(0, 22); g.lineTo(10, -20); g.stroke(); },
+  bag(g) { g.beginPath(); g.moveTo(-10, -14); g.bezierCurveTo(-30, 0, -28, 26, 0, 26); g.bezierCurveTo(28, 26, 30, 0, 10, -14); g.closePath(); g.fillStyle = icoRG(g, 0, 6, 28, '#d9a15e', '#9b6329'); g.fill(); g.strokeStyle = ICO_OUT; g.lineWidth = 3; g.stroke(); icoPoly(g, [[-12, -14], [-16, -26], [0, -20], [16, -26], [12, -14]]); g.fillStyle = '#c28a4a'; g.fill(); g.stroke(); g.fillStyle = '#7a4a1e'; g.fillRect(-13, -17, 26, 5); },
+  smile(g) { icoEll(g, 0, 0, 24, 24, icoRG(g, 0, 0, 24, '#fff1a0', '#f0b81a'), '#9a600a', 3); icoEll(g, -8, -5, 3, 4, '#4a2a10'); icoEll(g, 8, -5, 3, 4, '#4a2a10'); g.strokeStyle = '#4a2a10'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.arc(0, 2, 11, .3, Math.PI - .3); g.stroke(); },
+};
+// emoji → image peinte (nom dans img/) ou icône dessinée (« ico:nom »). Les autres sont retirés de l'affichage.
+const EMO_EXTRA = {
+  '🪙': 'coin', '🦴': 'bone', '🌾': 'wheat', '🏠': 'den', '🏡': 'house', '🏘️': 'house', '📜': 'scroll', '🪵': 'wood', '🎁': 'gift', '🌱': 'sprout', '🧺': 'basket', '🪨': 'stone', '💰': 'coinbag',
+  '🐕': 'dog', '🌳': 'oak', '🌲': 'pine', '🌿': 'fern', '🍃': 'fern', '🏭': 'i_works', '🐺': 'wolf', '🔥': 'ember', '🛒': 'cart', '🎩': 'hat_tophat', '👒': 'hat_straw', '💎': 'crystal', '❄️': 'snowflake', '🔮': 'prism',
+  '🥀': 'witheredplant', '👃': 'i_sniff', '👻': 'i_shadow', '💨': 'i_sprint', '🎒': 'i_bag', '📕': 'i_book', '📖': 'i_book', '📚': 'i_book', '🏆': 'i_ach', '🍽️': 'kitchen', '🔆': 'rareseed', '💠': 'epicseed', '🍗': 'drumstick',
+  '🍖': 'gigot', '🍰': 'cake', '🌭': 'sausage', '🐾': 'i_dash', '🪷': 'moonflower', '🌸': 'daisies', '🌺': 'daisies', '💐': 'daisies', '🏵️': 'daisies', '💮': 'daisies', '🌻': 'sunflower', '🏰': 'castle', '🏯': 'castle', '⛲': 'd_fountain',
+  '🗿': 'statue', '🚜': 'wheelbarrow', '⚓': 'anchor', '⛰️': 'hill_big', '🌋': 'lavahouse', '🐌': 'snail', '🐛': 'caterpillar', '🦋': 'butterfly', '🐝': 'bee', '🐸': 'frog', '🐟': 'fish', '🐠': 'goldfish', '🦎': 'lizard', '🦂': 'scorpion',
+  '🐿️': 'squirrel', '🦌': 'deer', '🦇': 'bat', '🐊': 'crocodile', '🐏': 'ram', '🦅': 'eagle', '🦙': 'llama', '🦢': 'swan', '🐴': 'horse', '🦚': 'peacock', '🐉': 'dragon', '🦭': 'seal', '🐧': 'penguin', '🦆': 'duck', '🐐': 'goat',
+  '🦁': 'i_ach', '🧊': 'icefruit', '🫘': 'oddroot', '♨️': 'soupe', '🥣': 'soupe', '🍲': 'soupe', '🌕': 'moonflower', '🧑': 'i_tuto', '👨': 'i_tuto', '🧾': 'scroll', '🪶': 'eagle', '🧂': 'peaksalt', '🧲': 'net', '🎨': 'd_banner', '🏴': 'banner', '🚩': 'banner', '🎋': 'reeds', '☠️': 'hat_pirate', '🥷': 'hat_ninja',
+  '🌀': 'ico:swirl', '🔒': 'ico:lock', '🔓': 'ico:unlock', '💧': 'ico:drop', '🚿': 'wateringcan', '✅': 'ico:check', '⭐': 'ico:star', '🌟': 'ico:star', '🌠': 'ico:star', '✨': 'ico:sparkle', '🧩': 'ico:puzzle', '🧰': 'ico:toolbox', '👑': 'ico:crown',
+  '📅': 'ico:calendar', '❓': 'ico:question', '❔': 'ico:question', '💡': 'ico:bulb', '🧪': 'ico:potion', '🔨': 'ico:hammer', '⏩': 'ico:fast', '⏭': 'ico:fast', '⏭️': 'ico:fast', '🔜': 'ico:fast', '⚡': 'ico:bolt', '⏳': 'ico:hourglass', '⌛': 'ico:hourglass',
+  '⏱': 'ico:clock', '⏱️': 'ico:clock', '🗺️': 'ico:map', '⬆️': 'ico:up', '🌙': 'ico:moon', '🌑': 'ico:moon', '⚠️': 'ico:warning', '🎟️': 'ico:ticket', '📢': 'ico:megaphone', '🔄': 'ico:refresh', '🥇': 'ico:medal', '🏅': 'ico:medal', '🎖️': 'ico:medal',
+  '☁️': 'ico:cloud', '🌫️': 'ico:cloud', '🌧️': 'ico:rain', '⛈️': 'ico:rain', '🌤️': 'ico:sun', '🌅': 'ico:sun', '🌈': 'ico:sun', '💜': 'ico:heart', '📍': 'ico:pin', '🗑️': 'ico:trash', '🔊': 'ico:speaker', '🎵': 'ico:note', '🌍': 'ico:globe', '🌐': 'ico:globe',
+  '⚙️': 'ico:gear', '⌨️': 'ico:keyboard', '🕹️': 'ico:joystick', '🎉': 'ico:party', '🏛️': 'ico:building', '👀': 'ico:eyes', '🔎': 'ico:eyes', '💥': 'ico:sparkle', '☄️': 'ico:fire', '🪐': 'ico:globe', '🔷': 'ico:diamond', '▶': 'ico:fast', '▶️': 'ico:fast', '👟': 'i_sprint', '🍳': 'kitchen', '🏴‍☠️': 'hat_pirate', '🛍️': 'bag', '🧑‍🌾': 'hat_straw', '👨‍🍳': 'hat_toque', '🫓': 'pain', '🍔': 'sandwich', '😎': 'ico:smile', '😋': 'ico:smile', '🤤': 'ico:smile', '🤑': 'ico:coin', '👏': 'ico:sparkle', '🙈': 'ico:eyes'
+};
+const EMO_RE = /\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}\uFE0F?)*/gu, EMO_TEST = /\p{Extended_Pictographic}/u;
+const emoKey = e => e.replace(/\uFE0F/g, '');
+const EMO_NORM = {}; for (const [e, n] of Object.entries(EMO_EXTRA)) EMO_NORM[emoKey(e)] = n;
+// source d'une icône : image peinte, icône dessinée, ou rien
+function emoSource(e) {
+  const k = emoKey(e);
+  const art = EMOJI_ART[e] || EMOJI_ART[k] || EMOJI_ART[k + '\uFE0F'];
+  if (art && ART_LIST.includes(art)) return ART[art] ? { art } : { art, wait: true };
+  const n = EMO_NORM[k]; if (!n) return null;
+  if (n.startsWith('ico:')) return { ico: n.slice(4) };
+  return ART_LIST.includes(n) ? (ART[n] ? { art: n } : { art: n, wait: true }) : null;
+}
+const ICACHE = {};
+function icoCanvas(name, px) {
+  const k = name + '|' + px; if (ICACHE[k]) return ICACHE[k];
+  const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d');
+  g.translate(px / 2, px / 2); g.scale(px / 64, px / 64); g.lineJoin = 'round'; try { ICO[name](g); } catch (e) { }
+  return ICACHE[k] = c;
+}
+const IURL = {};
+function emoURL(e) {
+  const s = emoSource(e); if (!s) return null;
+  if (s.art) return 'img/' + s.art + '.png?v=20261217a';
+  return IURL[s.ico] || (IURL[s.ico] = icoCanvas(s.ico, 96).toDataURL());
+}
+// --- texte dessiné sur le canevas : les emoji deviennent des icônes ---
+(function () {
+  const PR = CanvasRenderingContext2D.prototype, F = PR.fillText, ST = PR.strokeText;
+  function draw(c, txt, x, y, mw, stroke) {
+    txt = String(txt);
+    if (!EMO_TEST.test(txt)) return stroke ? ST.call(c, txt, x, y, mw) : F.call(c, txt, x, y, mw);
+    const fs = parseFloat((/(\d+(?:\.\d+)?)px/.exec(c.font) || [0, 12])[1]), isz = fs * 1.2, parts = []; let last = 0, tot = 0;
+    txt.replace(EMO_RE, (m, i) => { if (i > last) parts.push({ t: txt.slice(last, i) }); parts.push({ e: m }); last = i + m.length; return m; });
+    if (last < txt.length) parts.push({ t: txt.slice(last) });
+    for (let i = 0; i < parts.length; i++) { const p = parts[i]; if (p.e) { p.src = emoSource(p.e); if (!p.src) { const n = parts[i + 1]; if (n && n.t) n.t = n.t.replace(/^ /, ''); else { const b = parts[i - 1]; if (b && b.t) b.t = b.t.replace(/ $/, ''); } } } }
+    for (const p of parts) { p.w = p.t != null ? c.measureText(p.t).width : (p.src ? isz + fs * .12 : 0); tot += p.w; }
+    const al = c.textAlign; let cx = al === 'center' ? x - tot / 2 : (al === 'right' || al === 'end') ? x - tot : x;
+    const bl = c.textBaseline, cy = bl === 'middle' ? y : (bl === 'top' || bl === 'hanging') ? y + fs * .55 : (bl === 'bottom' || bl === 'ideographic') ? y - fs * .45 : y - fs * .36;
+    c.textAlign = 'left';
+    for (const p of parts) {
+      if (p.t != null) { if (p.t) stroke ? ST.call(c, p.t, cx, y) : F.call(c, p.t, cx, y); }
+      else if (p.src && !stroke) {
+        const im = p.src.art ? ART[p.src.art] : p.src.ico ? icoCanvas(p.src.ico, Math.max(16, Math.ceil(isz * 2))) : null;
+        if (im) { const r = Math.min(isz / im.width, isz / im.height), w = im.width * r, h = im.height * r; c.drawImage(im, cx + (isz - w) / 2, cy - h / 2, w, h); }
+      }
+      cx += p.w;
+    }
+    c.textAlign = al;
+  }
+  PR.fillText = function (t, x, y, mw) { draw(this, t, x, y, mw, false); };
+  PR.strokeText = function (t, x, y, mw) { draw(this, t, x, y, mw, true); };
+})();
+// --- texte de l'interface : les emoji deviennent des images, jamais du texte ---
+function deEmojiNode(n) {
+  const p = n.parentNode; if (!p || /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName)) return;
+  const s = n.nodeValue; if (!s || !EMO_TEST.test(s)) return;
+  if (p.nodeName === 'OPTION' || p.nodeName === 'TITLE') { n.nodeValue = s.replace(EMO_RE, '').replace(/^\s+/, ''); return; }
+  const f = document.createDocumentFragment(); let last = 0, pend = false;
+  s.replace(EMO_RE, (m, i) => {
+    let pre = s.slice(last, i); if (pend) pre = pre.replace(/^ /, ''); pend = false;
+    if (pre) f.appendChild(document.createTextNode(pre));
+    const u = emoURL(m);
+    if (u) { const im = document.createElement('img'); im.className = 'emo'; im.alt = ''; im.src = u; f.appendChild(im); }
+    else pend = true;
+    last = i + m.length; return m;
+  });
+  let rest = s.slice(last); if (pend) rest = rest.replace(/^ /, ''); if (rest) f.appendChild(document.createTextNode(rest));
+  p.replaceChild(f, n);
+}
+function deEmojiTree(root) {
+  if (root.nodeType === 3) return deEmojiNode(root);
+  if (root.nodeType !== 1 || /^(SCRIPT|STYLE)$/.test(root.nodeName)) return;
+  for (const a of ['title', 'placeholder', 'aria-label']) { const v = root.getAttribute && root.getAttribute(a); if (v && EMO_TEST.test(v)) root.setAttribute(a, v.replace(EMO_RE, '').trim()); }
+  const w = document.createTreeWalker(root, 5), list = []; let n;
+  while ((n = w.nextNode())) { if (n.nodeType === 3) { if (EMO_TEST.test(n.nodeValue)) list.push(n); } else for (const a of ['title', 'placeholder', 'aria-label']) { const v = n.getAttribute(a); if (v && EMO_TEST.test(v)) n.setAttribute(a, v.replace(EMO_RE, '').trim()); } }
+  list.forEach(deEmojiNode);
+}
+function startDeEmoji() {
+  deEmojiTree(document.body); document.title = document.title.replace(EMO_RE, '').trim();
+  new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') deEmojiNode(m.target); else m.addedNodes.forEach(deEmojiTree); } })
+    .observe(document.body, { childList: true, subtree: true, characterData: true });
+  try { document.documentElement.style.setProperty('--paw', `url(${icoCanvas('paw', 96).toDataURL()})`); } catch (e) { }
+}
+
 // teintes des tenues du loup appliquées à l'image peinte
 const SKIN_FILTER = { red: 'sepia(.9) saturate(2.6) hue-rotate(-18deg) brightness(1.05)', polar: 'grayscale(.6) brightness(1.45)', night: 'brightness(.5) saturate(.8)', gold: 'sepia(1) saturate(3) hue-rotate(-8deg) brightness(1.15)', chef: 'grayscale(.8) brightness(1.5)', loyal: 'sepia(.6) saturate(2.4) hue-rotate(180deg)' };
 // dessine une image debout : pieds en (x, y), hauteur h, tournée vers la droite si face > 0
@@ -2392,8 +2616,11 @@ function emo(e, s) {
   const g = c.getContext('2d'); g.scale(2, 2); g.textAlign = 'center'; g.textBaseline = 'middle';
   const im = EMOJI_ART[e] && ART[EMOJI_ART[e]];
   if (im) { const f = Math.min(p / im.width, p / im.height) * 1.05, w = im.width * f, h = im.height * f; g.imageSmoothingQuality = 'high'; g.drawImage(im, (p - w) / 2, (p - h) / 2, w, h); c._s = p; return ECACHE[k] = c; }
-  g.font = `${s}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; g.fillText(e, p / 2, p / 2 + s * .07);
-  c._s = p; return ECACHE[k] = c;
+  const src = emoSource(e);
+  if (src && (src.art && ART[src.art])) { const im2 = ART[src.art], f = Math.min(p / im2.width, p / im2.height) * 1.05, w = im2.width * f, h = im2.height * f; g.drawImage(im2, (p - w) / 2, (p - h) / 2, w, h); }
+  else if (src && src.ico) g.drawImage(icoCanvas(src.ico, p * 2), 0, 0, p, p);
+  else if (!src || !src.wait) g.drawImage(icoCanvas('sparkle', p * 2), 0, 0, p, p);
+  c._s = p; if (src && src.wait) return c; return ECACHE[k] = c;
 }
 function drawEmo(e, s, x, y, flip) {
   const c = emo(e, s), p = c._s;
@@ -4691,4 +4918,5 @@ async function init() {
   requestAnimationFrame(() => requestAnimationFrame(() => Platform.ready()));
 }
 init();
+try { startDeEmoji(); } catch (e) { }
 })();

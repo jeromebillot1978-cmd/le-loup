@@ -46,6 +46,10 @@ Ouvrir `index.html` dans un navigateur, ou déployer le dossier tel quel (Vercel
 - Bonus : coffre supplémentaire, graine rare (pour le Verger magique), −3 h sur un arbre magique, 2e récompense du jour, cadeau de session boosté.
 - Chaque pub donne 1 **Fragment Déco** 🧩 : 10 / 50 / 200 / 500 fragments pour une décoration commune / rare / épique / légendaire.
 
+## Son et icônes
+- **Son composé pour le jeu** : cordes pincées (synthèse Karplus-Strong), clochettes FM, bruits filtrés (eau, aboiements, ruée) et réverbération. La musique est une petite mélodie folk écrite note par note (accords, basse, couplet et variation) qui s'anime pendant les poursuites. Plus aucun bip.
+- **Aucun emoji à l'écran** : chaque emoji du code est affiché comme l'image peinte du même objet (`img/`) ou comme une icône dessinée dans `game.js` (cadenas, goutte, horloge, carte…), dans l'interface comme sur le canevas. Les rares emoji purement décoratifs sont retirés du texte.
+
 ## Plateformes
 Le jeu est intégré à **Playgama Bridge** v2.5.1 (fichier `playgama-bridge.js` fourni dans le dépôt, chargé en premier dans `index.html` : le jeu ne charge rien d'extérieur) :
 - démarrage dans l'ordre exigé : Bridge initialisé, sauvegarde chargée, monde généré avec la progression envoyée à Bridge, puis `game_ready` une fois la première image affichée ;
