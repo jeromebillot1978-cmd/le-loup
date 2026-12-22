@@ -666,7 +666,7 @@ const Platform = {
     if (G.adBusy) return;
     if (!this.adsOK()) { AD_KO(); if (fail) fail(); return; }
     G.adBusy = true;
-    const ok = () => { G.adBusy = false; onAdReward(); ok0(); updateHUD(); save(); };
+    const ok = () => { G.adBusy = false; this.lastAd = Date.now(); onAdReward(); ok0(); updateHUD(); save(); };
     const wasPlaying = this.playing;
     const resume = () => { G.adPause = false; G.adBusy = false; resumeAfterAd(); if (wasPlaying) this.cgPlay(true); };
     G.adPause = true; applyMute();
@@ -698,8 +698,13 @@ const Platform = {
     if (t === 'in_game' || t === 'native' || t === 'native_popup') { try { const pr = bridge.leaderboards.setScore(LB_ID, sc); if (pr && pr.catch) pr.catch(() => { }); } catch (e) { } }
   },
   async entries() { if (this.lbType() !== 'in_game') return null; try { return await bridge.leaderboards.getEntries(LB_ID); } catch (e) { return null; } },
-  // pub entre deux moments du jeu : la plateforme décide elle-même de la fréquence
+  // pub entre deux moments du jeu. Le jeu impose son propre rythme, sans compter sur la plateforme :
+  // jamais dans les 3 premières minutes de jeu, puis au plus une toutes les 4 minutes (une pub récompensée compte aussi).
+  lastAd: 0, sessionStart: Date.now(),
+  adGapOK() { const n = Date.now(); return n - this.sessionStart >= 180000 && n - this.lastAd >= 240000; },
   interstitial() {
+    if (!this.adGapOK()) return;
+    this.lastAd = Date.now();
     if (this.cg) {
       if (G.adBusy || !this.cgAds) return;
       const wasPlaying = this.playing;
@@ -4283,7 +4288,7 @@ function openPanel(p) {
 function closeModal(noAd) {
   const wasOpen = !$('#modal').classList.contains('hidden');
   $('#modal').classList.add('hidden'); G.paused = !$('#popup').classList.contains('hidden'); save();
-  // pub entre deux moments : en sortant d'un menu (pause naturelle), jamais pendant le tuto ; Bridge décide de la fréquence
+  // pub entre deux moments : en sortant d'un menu (pause naturelle), jamais pendant le tuto ; rythme limité dans Platform.interstitial
   if (wasOpen && noAd !== true && G.state === 'play' && S.tut >= 5) Platform.interstitial();
 }
 function costChip(e, need, have) { return `<span class="cost ${have < need ? 'miss' : ''}">${e} ${fmt(need)}</span>`; }
