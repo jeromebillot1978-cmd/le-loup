@@ -1290,9 +1290,10 @@ function spawnNPCs() {
     if (zi === 0) {
       // un 2e chien au Village, visible dès le départ : pendant le tuto il patrouille sur la route sans poursuivre,
       // ensuite il garde le haut du Village comme les autres
-      let hx = 1010, hy = 1255;
-      for (let t = 0; t < 40 && (blocked(hx, hy, 20) || inReserved(hx, hy, 80)); t++) { hx = 960 + r() * 160; hy = 1180 + r() * 150; }
-      guards.push({ x: 760, y: 1300, hx, hy, zone: 0, state: 'patrol', wx: 760, wy: 1300, face: 1, t: r() * 10, lost: 0, timer: 0, chased: false,
+      // (la bergerie occupe le coin à droite de la route : le chien vit plus à l'est et fait ses rondes du tuto sur la route du bas)
+      let hx = 1200, hy = 1255;
+      for (let t = 0; t < 40 && (blocked(hx, hy, 20) || inReserved(hx, hy, 80)); t++) { hx = 1130 + r() * 220; hy = 1180 + r() * 170; }
+      guards.push({ x: 780, y: 1430, hx, hy, zone: 0, state: 'patrol', wx: 780, wy: 1430, face: 1, t: r() * 10, lost: 0, timer: 0, chased: false,
         spd: 1, det: 1, moving: false, intro: true });
     }
     const n = zi === 0 ? 2 : 3;
@@ -2177,7 +2178,38 @@ function guardCanSee(g, det) {
   if (nearDepot(P.x, P.y, 230) || inReserved(P.x, P.y, 20)) return false;
   return dist(g.x, g.y, P.x, P.y) < det;
 }
+// segment (ax,ay)-(bx,by) qui traverse le rectangle r ?
+function segHitsRect(ax, ay, bx, by, r) {
+  for (let i = 0; i <= 16; i++) { const t = i / 16, x = ax + (bx - ax) * t, y = ay + (by - ay) * t; if (x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h) return true; }
+  return false;
+}
+// un chien qui doit traverser la bergerie passe par le coin le plus court au lieu de rester collé à la clôture
+function bergDetour(g, tx, ty) {
+  const m = 60, Rr = { x: BERG.x - m, y: BERG.y - m, w: BERG.w + m * 2, h: BERG.h + m * 2 };
+  if (g.detour) { if (dist(g.x, g.y, g.detour.x, g.detour.y) < 12 || !segHitsRect(g.x, g.y, tx, ty, Rr)) g.detour = null; else return g.detour; }
+  if (!segHitsRect(g.x, g.y, tx, ty, Rr)) return null;
+  const k = 22, cs = [[Rr.x - k, Rr.y - k], [Rr.x + Rr.w + k, Rr.y - k], [Rr.x - k, Rr.y + Rr.h + k], [Rr.x + Rr.w + k, Rr.y + Rr.h + k]].filter(([x, y]) => !blocked(x, y, 16) && zoneAt(x, y) === g.zone);
+  let best = null, bd = 1e9;
+  for (const [x, y] of cs) {
+    if (dist(g.x, g.y, x, y) < 30 || segHitsRect(g.x, g.y, x, y, BERG)) continue;
+    if (g.ban && g.ban.x === x && g.ban.y === y && G.t < g.ban.t) continue;
+    // coin d'où la cible est directement visible : meilleur choix ; sinon, coin le plus proche du but
+    const d = dist(g.x, g.y, x, y) + dist(x, y, tx, ty) + (segHitsRect(x, y, tx, ty, Rr) ? 400 : 0);
+    if (d < bd) { bd = d; best = { x, y }; }
+  }
+  g.detour = best; return best;
+}
 function guardMove(g, tx, ty, s, dt) {
+  const c = bergDetour(g, tx, ty);
+  if (c) {
+    const ox = g.x, oy = g.y, r = guardMove0(g, c.x, c.y, s, dt);
+    // bloqué en chemin (maison, arbre…) : on oublie ce coin un moment et on laisse le chien choisir une autre ronde
+    if (r && dist(g.x, g.y, c.x, c.y) >= 12) { g.ban = { x: c.x, y: c.y, t: G.t + 8 }; g.detour = null; return true; }
+    return false;
+  }
+  return guardMove0(g, tx, ty, s, dt);
+}
+function guardMove0(g, tx, ty, s, dt) {
   const dx = tx - g.x, dy = ty - g.y, l = Math.hypot(dx, dy);
   if (l < 2) { g.moving = false; return true; }
   const st = Math.min(l, s * dt);
@@ -2202,7 +2234,7 @@ function updateGuards(dt) {
     if (!unlocked(g.zone)) continue;
     if (g.intro && S.intro < 3) {     // tuto : va-et-vient sur la route, sans jamais poursuivre le loup
       g.state = 'patrol';
-      if (guardMove(g, g.wx, g.wy, 70, dt)) { g.wx = g.wx < 800 ? 880 : 740; g.wy = 1240 + R() * 110; for (let k = 0; k < 6 && blocked(g.wx, g.wy, 16); k++) g.wy = 1220 + R() * 150; }
+      if (guardMove(g, g.wx, g.wy, 70, dt)) { g.wx = g.wx < 900 ? 1060 : 780; g.wy = 1422 + R() * 28; for (let k = 0; k < 6 && blocked(g.wx, g.wy, 16); k++) g.wy = 1420 + R() * 34; }
       continue;
     }
     const dP = dist(g.x, g.y, P.x, P.y);

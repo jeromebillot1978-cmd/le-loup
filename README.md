@@ -111,3 +111,4 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Le panneau de la bergerie, l'écran titre, le calendrier et un rappel au lancement indiquent le temps restant ; sous 12 h, une bulle avec un morceau de viande apparaît au-dessus du louveteau.
 - **Oubli** : après plus de 2 jours sans manger, il repart dans la forêt. Il faut alors revenir jouer 7 jours de suite (le jour de l'oubli compte comme le 1er) pour qu'il revienne, avec un morceau de viande offert.
 - Télémétrie : `pup_unlocked`, `pup_fed`, `pup_lost`, `pup_returned`.
+- Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
