@@ -107,3 +107,7 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Nouvelle **bergerie du louveteau** dans le village, à droite de la route près de la tanière : un enclos en bois au sol paillé, avec une petite grange, des bottes de foin, une gerbe et un nid de paille. Son panneau affiche la série (x/7 jours).
 - Après **7 jours de connexion d'affilée**, un bébé loup s'installe dans la bergerie (fenêtre d'annonce, flèche pour aller le voir). Il trotte, fait la sieste dans son nid et accourt quand le loup entre dans l'enclos ; une fois par jour, il apporte 3 os dorés.
 - Le calendrier du Loup et le tuto rappellent combien de jours il reste avant le bébé loup.
+- **Nourrir le louveteau** : il doit manger de la viande au moins tous les 2 jours (48 h). La viande s'achète chez le marchand ambulant (carte « Viande pour le louveteau », toujours en stock, 1 ou 3 morceaux). Un premier morceau est offert à son arrivée. Dans la bergerie, le bouton « Nourrir le louveteau (viande : n) » le rassasie pour 2 jours.
+- Le panneau de la bergerie, l'écran titre, le calendrier et un rappel au lancement indiquent le temps restant ; sous 12 h, une bulle avec un morceau de viande apparaît au-dessus du louveteau.
+- **Oubli** : après plus de 2 jours sans manger, il repart dans la forêt. Il faut alors revenir jouer 7 jours de suite (le jour de l'oubli compte comme le 1er) pour qu'il revienne, avec un morceau de viande offert.
+- Télémétrie : `pup_unlocked`, `pup_fed`, `pup_lost`, `pup_returned`.
