@@ -57,6 +57,16 @@ Ouvrir `index.html` dans un navigateur, ou déployer le dossier tel quel (Vercel
 - **Bilan de la journée** à chaque tombée de la nuit (pièces gagnées, objets chapardés, récoltes, plats, fois attrapé, quêtes, de 0 à 3 étoiles), et **écran de victoire** « Grand Chef du Royaume » quand le Livre des recettes atteint 100 %.
 - **Sauvegarde protégée** : en plus du stockage de la plateforme, une copie de secours est écrite tout de suite dans le navigateur à chaque sauvegarde, et aussi quand Chrome gèle la page (capot fermé, onglet en veille). Au démarrage, toutes les copies sont lues et la plus avancée est gardée. Une lecture qui échoue (réseau pas encore revenu au réveil) est retentée, et une partie vide ne peut plus écraser une vraie partie.
 
+## Télémétrie Playgama (version 1.2.0)
+Le jeu envoie ses propres événements via `bridge.analytics.send`, dans l'adaptateur `Tel` de `game.js`. Les noms sont stables, les valeurs bornées et il n'y a aucune donnée personnelle. Chaque événement porte `game_version`, et la version est aussi donnée à Bridge (`bridge.gameVersion`) avant `initialize`, pour les rapports d'erreurs.
+- `tutorial_step` (`step_id` apple / deposit / plant, `step_index` 1-3) et `tutorial_completed` (`skipped`).
+- `progression_started` / `progression_completed` / `progression_failed` avec `step_id: heist`. Une sortie commence au premier objet mis dans un sac vide et se termine au dépôt (`items`, `coins`, `duration_sec`) ou à la capture par un chien (`reason: caught`, `items_left`).
+- `progression_completed` avec `step_id: den` et `step_index` = niveau de tanière atteint (`play_min`).
+- `day_completed` (`day_index` plafonné à 30, `stars`, `caught`) à chaque tombée de la nuit, et `game_completed` à 100 % du Livre.
+- `performance_sample` environ toutes les 30 s de jeu actif et visible (FPS moyen et p10, temps de frame p50/p95/p99/max, saccades), selon le format du guide Playgama.
+
+Ce que Bridge envoie déjà (session, `game_ready`, `level_started`, pubs) n'est pas doublé. La version du jeu s'affiche en bas des Réglages.
+
 ## Plateformes
 Le jeu est intégré à **Playgama Bridge** v2.5.1 (fichier `playgama-bridge.js` fourni dans le dépôt, chargé en premier dans `index.html` : le jeu ne charge rien d'extérieur) :
 - démarrage dans l'ordre exigé : Bridge initialisé, sauvegarde chargée, monde généré avec la progression envoyée à Bridge, puis `game_ready` une fois la première image affichée ;

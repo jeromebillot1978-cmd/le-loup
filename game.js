@@ -4,7 +4,8 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
+const GAME_VERSION = '1.2.0';
+const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 const PLAT_LANG = (() => { try { if (CG) return (CG.user && CG.user.systemInfo && CG.user.systemInfo.locale) || 'en'; if (BRIDGE_READY) return bridge.platform.language || 'en'; } catch (e) { } return 'en'; })();
 // langue choisie par le joueur dans les Réglages (prioritaire), sinon celle de la plateforme
 const LANG_KEY = 'loup-lang';
@@ -719,6 +720,42 @@ const Platform = {
     try { if (this.pg && bridge.advertisement.isInterstitialSupported) bridge.advertisement.showInterstitial(); } catch (e) { }
   },
 };
+/* ================= Télémétrie Playgama (événements du jeu) =================
+   Un seul adaptateur envoie les événements propres au jeu via bridge.analytics.send. Noms stables, valeurs bornées,
+   aucune donnée personnelle. Les événements que Bridge envoie déjà (session, game_ready, level_started, pubs) ne sont pas doublés.
+   Entonnoir : tutorial_step → tutorial_completed → progression_started/completed/failed (sorties « heist » et niveaux de tanière)
+   → day_completed → game_completed, plus performance_sample toutes les ~30 s de jeu actif. */
+const Tel = {
+  send(name, data) { try { if (Platform.pg && bridge.analytics && bridge.analytics.send) bridge.analytics.send(name, Object.assign({ game_version: GAME_VERSION }, data || {})); } catch (e) { } },
+  // une « sortie » (heist) commence quand le sac vide reçoit son premier objet, et finit au dépôt (réussite) ou à la capture (échec)
+  heistT: 0, heistOn: false,
+  heistTick() { if (!this.heistOn && S.bag.length) { this.heistOn = true; this.heistT = G.time; this.send('progression_started', { step_id: 'heist', den_level: S.den }); } },
+  heistEnd(ok, items, extra) {
+    if (!this.heistOn) return; this.heistOn = false;
+    this.send(ok ? 'progression_completed' : 'progression_failed', Object.assign({ step_id: 'heist', den_level: S.den, items: Math.min(items, 99), duration_sec: Math.round(Math.min(3600, G.time - this.heistT)) }, extra || {}));
+  },
+  // performance_sample : mesures locales, un échantillon agrégé environ toutes les 30 s de jeu actif et visible
+  pf: { ft: [], t0: 0, active: 0, last: 0 },
+  frame(now, active) {
+    const pf = this.pf;
+    if (!active || document.hidden) { pf.last = 0; return; }
+    if (!pf.t0) pf.t0 = now;
+    if (pf.last) { const d = now - pf.last; if (d < 5000) { pf.ft.push(d); pf.active += d; } }
+    pf.last = now;
+    if (pf.active >= 30000 && pf.ft.length > 10) this.flushPerf(now);
+  },
+  flushPerf(now) {
+    const pf = this.pf, ft = pf.ft.slice().sort((a, b) => a - b), n = ft.length, q = p => ft[Math.min(n - 1, Math.floor(p * n))];
+    const fps = ft.map(d => 1000 / d).sort((a, b) => a - b), over = m => ft.filter(d => d > m).length;
+    this.send('performance_sample', {
+      target_fps: 60, window_ms: Math.round(now - pf.t0), active_ms: Math.round(pf.active), frame_count: n,
+      fps_avg: Math.round(n * 1000 / pf.active * 10) / 10, fps_p10: Math.round(fps[Math.floor(.1 * n)] * 10) / 10,
+      frame_time_p50_ms: Math.round(q(.5) * 10) / 10, frame_time_p95_ms: Math.round(q(.95) * 10) / 10, frame_time_p99_ms: Math.round(q(.99) * 10) / 10, frame_time_max_ms: Math.round(ft[n - 1]),
+      frames_over_50ms: over(50), frames_over_100ms: over(100), frames_over_250ms: over(250), frames_over_500ms: over(500), frames_over_1000ms: over(1000),
+    });
+    pf.ft = []; pf.t0 = now; pf.active = 0;
+  },
+};
 // après une pub (ou une pause de la plateforme), le jeu repart tout seul : la page hôte garde souvent
 // le focus clavier après la pub, on le reprend sans attendre un clic du joueur, et on relâche les touches
 function resumeAfterAd() {
@@ -894,6 +931,7 @@ function showDaySummary() {
   const a = G.daySnap || statSnap(), b = statSnap(), d = k => Math.max(0, b[k] - a[k]);
   const day = S.dayN || 1, coins = d('coins');
   const stars = coins >= 2000 ? 3 : coins >= 400 ? 2 : coins > 0 ? 1 : 0;
+  Tel.send('day_completed', { day_index: Math.min(day, 30), stars, den_level: S.den, caught: Math.min(d('caught'), 99) });
   const row = (e, v, l) => `<div class="eod-r"><span>${e}</span><b>${v}</b><small>${l}</small></div>`;
   endCard(`<div class="eod-h">${L(`Fin de la journée ${day}`, `End of day ${day}`)}</div>
     <div class="eod-s">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
@@ -907,6 +945,7 @@ function newDay() { S.dayN = (S.dayN || 1) + 1; G.daySnap = statSnap(); }
 function checkVictory() {
   if (S.wonBook || bookPct() < 100) return;
   S.wonBook = true; setTimeout(showVictory, 900);
+  Tel.send('game_completed', { den_level: S.den, play_min: Math.round((S.playTime || 0) / 60) });
 }
 function showVictory() {
   const s = S.stats, mins = Math.round((S.playTime || 0) / 60);
@@ -1428,6 +1467,7 @@ function deposit(at = DEPOSIT) {
   if (S.tut === 2) S.tut = 3;
   if (S.intro === 1) introAdvance(1);
   G.depositCount++;
+  Tel.heistEnd(true, n + ning + (wood ? 1 : 0) + (stone ? 1 : 0), { coins: Math.min(coins, 1e6) });
   if (coins >= 60 && G.time - G.lastDoubleOffer > 150) {
     G.lastDoubleOffer = G.time;
     promptToast(L(`Butin vendu : ${parts.join(' ')}`, `Loot sold: ${parts.join(' ')}`), L('x2 ▶ pub', 'x2 ▶ ad'), () => Platform.rewarded(() => { addCoins(coins); toast(L(`💰 Butin doublé ! +${fmt(coins)} 🪙`, `💰 Loot doubled! +${fmt(coins)} 🪙`), 'gold'); sfx('deposit'); }));
@@ -1467,6 +1507,7 @@ function caught(g) {
   moveEnt(P, Math.cos(a) * 40, Math.sin(a) * 40, P.r, playerBlocked);
   g.state = 'gloat'; g.timer = 1.6; g.chased = false;
   track('caught'); sfx('caught');
+  if (S.bag.length) Tel.heistEnd(false, lost.length, { reason: 'caught', items_left: S.bag.length }); else Tel.heistEnd(false, lost.length, { reason: 'caught', items_left: 0 });
   floatText(P.x, P.y - 60, L('Ouaf ! Attrapé !', 'Woof! Caught!'), '#ff6b5a', 1.3);
   if (lost.length >= 3) promptToast(L(`🐕 Le chien t'a pris ${lost.length} objets !`, `🐕 The dog took ${lost.length} items!`), L('Récupérer le butin ▶ pub', 'Get my loot back ▶ ad'), () => Platform.rewarded(() => { S.bag.push(...lost); toast(L('🎒 Butin récupéré !', '🎒 Loot recovered!'), 'gold'); }), 'bad');
   else if (lost.length) toast(L(`🐕 Le chien t'a pris ${lost.length} objet${lost.length > 1 ? 's' : ''} !`, `🐕 The dog took ${lost.length} item${lost.length > 1 ? 's' : ''}!`), 'bad');
@@ -2087,6 +2128,7 @@ const kh = k => document.body.classList.contains('touch') ? '' : ` (${k})`;
 /* ================= Mise à jour ================= */
 function update(dt) {
   G.time += dt; S.playTime += dt;
+  Tel.heistTick();
   updatePlayer(dt); farmUpdate(dt); updateGuards(dt); updateRivals(dt); updateItems(dt); updateDeal(dt); updateEvents(dt); updateOrder(dt); updateCombo(dt);
   // revenu passif du garde-manger
   G.incomeAcc += denIncome() / 60 * dt;
@@ -2447,9 +2489,11 @@ function introTarget() {
 function introAdvance(step) {
   if (S.intro !== step) return;
   S.intro = step + 1; sfx('level'); confetti(P.x, P.y - 30, 18, ['#ffd34a', '#8fe36a', '#fff']);
+  Tel.send('tutorial_step', { step_id: ['apple', 'deposit', 'plant'][step] || 'other', step_index: step + 1 });
   if (S.intro >= 3) introDone(false); else save();
 }
 function introDone(skipped) {
+  if (!G.tutSent && (skipped || S.intro <= 3)) { G.tutSent = true; Tel.send('tutorial_completed', { skipped: !!skipped, step_index: Math.min(S.intro, 3) }); }
   S.intro = 3; S.tut = Math.max(S.tut, 3);
   addCoins(INTRO_REWARD.c); S.wood += INTRO_REWARD.w;
   toast(skipped ? L(`Tuto passé · +${INTRO_REWARD.c} 🪙 +${INTRO_REWARD.w} 🪵 pour bien démarrer`, `Tutorial skipped · +${INTRO_REWARD.c} 🪙 +${INTRO_REWARD.w} 🪵 to get started`)
@@ -4376,7 +4420,7 @@ function renderPanel() {
       <p class="sub desktop-only" style="margin:6px 0 10px">⌨️ ZQSD/WASD/flèches · Maj sprint · Espace ruée · E leurre · R ombre · F flair · Entrée action</p>
       <h3>Statistiques</h3><div class="box" style="font-size:13px;line-height:1.7">Aliments ramassés : <b>${fmt(S.stats.pick)}</b> · Légendaires : <b>${S.stats.legend}</b> · Promos raflées : <b>${S.stats.deal}</b><br>
       Évasions : <b>${S.stats.escape}</b> · Captures : <b>${S.stats.caught}</b> · Pièces gagnées : <b>${fmt(S.stats.coinsEarned)}</b> · Temps de jeu : <b>${Math.floor(S.playTime / 60)} min</b></div>
-      <h3>Zone dangereuse</h3><button class="btn small red" data-act="reset">🗑️ Effacer la sauvegarde</button>`, `<h2>Settings</h2>
+      <h3>Zone dangereuse</h3><button class="btn small red" data-act="reset">🗑️ Effacer la sauvegarde</button><p class="sub" style="margin-top:10px;opacity:.7">Version ${GAME_VERSION}</p>`, `<h2>Settings</h2>
       <div class="toggle">🔊 Sound effects <button class="btn small ${S.sound ? '' : 'red'}" data-act="sound">${S.sound ? 'On' : 'Off'}</button></div>
       <div class="toggle">🎵 Music <button class="btn small ${S.music ? '' : 'red'}" data-act="music">${S.music ? 'On' : 'Off'}</button></div>
       <div class="toggle">🌐 Language <span class="lang-pick"><button class="btn small ${LANG === 'fr' ? '' : 'gray'}" data-act="lang" data-id="fr">Français</button><button class="btn small ${LANG === 'en' ? '' : 'gray'}" data-act="lang" data-id="en">English</button></span></div>
@@ -4384,7 +4428,7 @@ function renderPanel() {
       <p class="sub desktop-only" style="margin:6px 0 10px">⌨️ WASD/arrows · Shift sprint · Space dash · E lure · R shadow · F sniff · Enter action</p>
       <h3>Statistics</h3><div class="box" style="font-size:13px;line-height:1.7">Food picked up: <b>${fmt(S.stats.pick)}</b> · Legendaries: <b>${S.stats.legend}</b> · Deals grabbed: <b>${S.stats.deal}</b><br>
       Escapes: <b>${S.stats.escape}</b> · Captures: <b>${S.stats.caught}</b> · Coins earned: <b>${fmt(S.stats.coinsEarned)}</b> · Play time: <b>${Math.floor(S.playTime / 60)} min</b></div>
-      <h3>Danger zone</h3><button class="btn small red" data-act="reset">🗑️ Delete save</button>`);
+      <h3>Danger zone</h3><button class="btn small red" data-act="reset">🗑️ Delete save</button><p class="sub" style="margin-top:10px;opacity:.7">Version ${GAME_VERSION}</p>`);
   }
   if (curPanel === 'guide') {
     const ck = b => b ? '✅' : '⬜';
@@ -4894,6 +4938,7 @@ function upgradeDen() {
   RELAYS.forEach(r => { if (ZONES[r.zi].lvl === S.den) setTimeout(() => toast(L(`🏠 Nouveau terrier relais (${r.n}) : tu peux y déposer ton butin !`, `🏠 New relay burrow (${r.n}): you can drop off your loot there!`), 'gold', 4500), 1400); });
   if (!ZONES.some(z => z.lvl === S.den) && S.den > 10) setTimeout(() => toast(L(`✨ Bonus global de la tanière : +${Math.round((denBoost() - 1) * 100)} % production et cultures !`, `✨ Den global bonus: +${Math.round((denBoost() - 1) * 100)}% production and crops!`), 'legend', 4000), 600);
   checkAch(); save(); Platform.happy();
+  Tel.send('progression_completed', { step_id: 'den', step_index: S.den, den_level: S.den, play_min: Math.round(S.playTime / 60) });
   setTimeout(() => Platform.interstitial(), 800);
 }
 
@@ -4971,6 +5016,7 @@ function frame(now) {
   const hw = VW / 2 / SCALE, hh = VH / 2 / SCALE;
   G.cam.x = clamp(G.cam.x, hw - 200, W_WORLD - hw + 200); G.cam.y = clamp(G.cam.y, hh - 200, H_WORLD - hh + 200);
   render();
+  Tel.frame(performance.now(), G.state === 'play' && !G.paused && !platformHold() && $('#modal').classList.contains('hidden'));
   if (G.state === 'play') {
     G.hudT -= dt; if (G.hudT <= 0) { G.hudT = .12; updateHUD(); }
     if ((G.mmT = (G.mmT || 0) + 1) % 3 === 0) drawMinimap();
