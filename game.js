@@ -1742,7 +1742,8 @@ function farmUpdate(dt) {
   BUILDINGS.forEach((b, i) => { const r = workRect(i); if (dist(P.x, P.y, r.x + r.w / 2, r.y + r.h + 22) < 52) ctxT = b; });
   let orch = ctxT ? null : ORCHS.find(o => unlocked(o.zi) && dist(P.x, P.y, o.sign.x, o.sign.y + 20) < 75);
   let merch = !ctxT && !orch && dist(P.x, P.y, MERCHANT.x, MERCHANT.y) < 70, garden = !ctxT && !merch && inRect(P.x, P.y, DECO_AREA);
-  if (!ctxT && !orch && !merch && !garden) for (const f of FL) { if (f.patch) continue; const sx = f.id === 'home' ? f.rect.x + 300 : f.rect.x + f.rect.w / 2; if (dist(P.x, P.y, sx, f.rect.y + 14) < 70) seedF = f; }
+  // pendant les deux premières étapes du tuto (pomme, dépôt), pas de bouton de semence : il cachait la consigne sur mobile
+  if (!ctxT && !orch && !merch && !garden && S.intro >= 2) for (const f of FL) { if (f.patch) continue; const sx = f.id === 'home' ? f.rect.x + 300 : f.rect.x + f.rect.w / 2; if (dist(P.x, P.y, sx, f.rect.y + 14) < 70) seedF = f; }
   const btn = $('#ctx-btn');
   if (ctxT) { const txt = S.works[ctxT.id] ? L(`${ctxT.e} Entrer : ${ctxT.n}`, `${ctxT.e} Enter: ${ctxT.n}`) : L(`🔨 ${ctxT.n} : construire`, `🔨 ${ctxT.n}: build`); if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.id = ctxT.id; btn.dataset.kind = 'work'; btn.classList.remove('hidden'); }
   else if (orch) { const txt = `🌳 ${orch.n}`; if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.kind = 'orchard'; btn.dataset.id = orch.id; btn.classList.remove('hidden'); }
@@ -5069,8 +5070,12 @@ async function init() {
   $('#intro-skip').addEventListener('click', () => { audio(); sfx('click'); if (S.intro < 3) introDone(true); });
   requestAnimationFrame(frame);
   Platform.progress(100);
-  // 3. première image jouable à l'écran : on prévient la plateforme
-  requestAnimationFrame(() => requestAnimationFrame(() => Platform.ready()));
+  // 3. première image jouable à l'écran : on prévient la plateforme, puis le joueur entre directement dans le jeu
+  //    (plus d'écran titre à franchir : la moitié des joueurs partaient avant d'appuyer sur Jouer)
+  requestAnimationFrame(() => requestAnimationFrame(() => { Platform.ready(); startGame(); }));
+  // le navigateur n'autorise le son qu'après un premier geste du joueur : on le démarre au premier toucher, clic ou touche
+  const unlock = () => { audio(); ['pointerdown', 'keydown', 'touchstart'].forEach(ev => removeEventListener(ev, unlock, true)); };
+  ['pointerdown', 'keydown', 'touchstart'].forEach(ev => addEventListener(ev, unlock, true));
 }
 init();
 try { startDeEmoji(); } catch (e) { }

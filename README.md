@@ -67,6 +67,8 @@ Le jeu envoie ses propres événements via `bridge.analytics.send`, dans l'adapt
 
 Ce que Bridge envoie déjà (session, `game_ready`, `level_started`, pubs) n'est pas doublé. La version du jeu s'affiche en bas des Réglages.
 
+**Entrée directe dans le jeu** : il n'y a plus d'écran titre à franchir. La télémétrie montrait que la moitié des joueurs partaient avant d'appuyer sur Jouer. Le son démarre au premier geste du joueur (toucher, clic ou touche), comme l'exigent les navigateurs.
+
 ## Plateformes
 Le jeu est intégré à **Playgama Bridge** v2.5.1 (fichier `playgama-bridge.js` fourni dans le dépôt, chargé en premier dans `index.html` : le jeu ne charge rien d'extérieur) :
 - démarrage dans l'ordre exigé : Bridge initialisé, sauvegarde chargée, monde généré avec la progression envoyée à Bridge, puis `game_ready` une fois la première image affichée ;
