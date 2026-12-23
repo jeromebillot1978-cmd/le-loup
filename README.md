@@ -100,3 +100,10 @@ Intégration :
 - pas de classement mondial sur CrazyGames (seuls les rivaux du jeu s'affichent) ; aucune mention d'une autre plateforme dans le jeu.
 
 Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), les boutons « ▶ pub » sont masqués et aucune récompense n'est donnée gratuitement.
+
+## Écran titre et bébé loup (23 décembre)
+- L'écran titre avec le bouton **Jouer** est de retour (le jeu ne démarre plus tout seul).
+- L'écran titre annonce : « Reviens jouer 7 jours de suite : un bébé loup viendra vivre dans ta bergerie ! », avec la série de connexion en cours.
+- Nouvelle **bergerie du louveteau** dans le village, à droite de la route près de la tanière : un enclos en bois au sol paillé, avec une petite grange, des bottes de foin, une gerbe et un nid de paille. Son panneau affiche la série (x/7 jours).
+- Après **7 jours de connexion d'affilée**, un bébé loup s'installe dans la bergerie (fenêtre d'annonce, flèche pour aller le voir). Il trotte, fait la sieste dans son nid et accourt quand le loup entre dans l'enclos ; une fois par jour, il apporte 3 os dorés.
+- Le calendrier du Loup et le tuto rappellent combien de jours il reste avant le bébé loup.

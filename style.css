@@ -520,3 +520,9 @@ img.ico{display:block;width:34px;height:34px;object-fit:contain;pointer-events:n
 .vic-conf i{position:absolute;top:-20px;width:10px;height:14px;border-radius:2px;animation:confetti 3.2s linear infinite}
 @keyframes confetti{to{transform:translateY(110vh) rotate(720deg)}}
 @media (prefers-reduced-motion:reduce){.vic-conf,.vic-img{animation:none!important}.vic-conf{display:none}}
+
+/* écran titre : annonce du bébé loup (7 jours de connexion d'affilée) */
+.pup-note{display:flex;align-items:center;gap:12px;max-width:440px;margin:-10px auto 20px;padding:10px 16px;border-radius:16px;background:rgba(40,24,10,.72);border:2px solid rgba(242,194,48,.7);color:#fff4dc;font-size:14px;line-height:1.35;text-align:left;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.pup-note img{width:54px;height:54px;object-fit:contain;flex:none;transform:scaleX(-1)}
+.pup-note small{display:block;margin-top:3px;color:#ffd36a;font-weight:700}
+.pup-note:empty{display:none}
