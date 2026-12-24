@@ -114,6 +114,12 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
 - Version 1.3.0 (Playgama) : écran titre, bergerie et louveteau à nourrir.
 
+## Nouveaux niveaux (1.4.0, 24 décembre)
+- **4 nouveaux territoires** au sud de la carte (le monde passe de 3600 à 4500 de haut) : 🍰 Les Vergers Sucrés (tanière 14), 🏺 Le Désert des Épices (15), ☁️ La Cité des Nuages (17), 👑 Le Grand Festin du Roi (19). Nouvelle route est-ouest, deux tanières-relais, panneaux, mini-carte remise à l'échelle.
+- **Tanière jusqu'au niveau 20** (au lieu de 15).
+- **Améliorations du loup jusqu'au niveau 15** (au lieu de 10) : +1 niveau tous les 2 niveaux de tanière à partir de la tanière 10.
+- **🏅 Défis du loup** : 30 défis chronométrés (vol éclair, gros butin, raid ciblé, moisson express, raid sans faute), 1 à 3 étoiles, débloqués dans l'ordre. Objectifs adaptés au sac et aux territoires du joueur ; pièces et os pour chaque nouvelle étoile. Télémétrie `progression_*` avec `step_id: challenge`.
+
 ## Téléphone plus lisible et plus fluide (1.3.1, 24 décembre)
 - Vertical : une seule carte compacte en haut à gauche (ressources sur une ligne + sac), petits boutons de menu et mini-carte réduite ; bouton d'action, conseil et messages empilés en bas au centre ; boutons de pouvoirs et joystick plus petits.
 - Les conseils ne restent que 7 s sur téléphone, puis reviennent 7 s chaque minute tant qu'ils sont utiles.

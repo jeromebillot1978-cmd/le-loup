@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.3.1';
+const GAME_VERSION = '1.4.0';
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 const PLAT_LANG = (() => { try { if (CG) return (CG.user && CG.user.systemInfo && CG.user.systemInfo.locale) || 'en'; if (BRIDGE_READY) return bridge.platform.language || 'en'; } catch (e) { } return 'en'; })();
 // langue choisie par le joueur dans les Réglages (prioritaire), sinon celle de la plateforme
@@ -62,8 +62,8 @@ function shade(hex, amt) {
 }
 
 /* ================= Données ================= */
-const W_WORLD = 3600, H_WORLD = 3600;
-const DEN_MAX = 15;
+const W_WORLD = 3600, H_WORLD = 4500;   // une rangée de territoires ajoutée au sud (y 3600 à 4500)
+const DEN_MAX = 20;
 const RARITY = [
   { n: L('Commun', 'Common'), c: '#9aa5b1', w: 62 },
   { n: 'Rare', c: '#3fa7ff', w: 26 },
@@ -113,6 +113,15 @@ const ZONES = [
     items: ['fish', 'milk', 'cheese', 'lobster', 'sushi', 'oyster'], res: { wood: 2, stone: 3, coin: 4 }, ings: ['icefruit', 'icefruit', 'snowflake'] },
   { n: L('Le Volcan Gourmand', 'The Gourmet Volcano'), ico: '🌋', x: 2880, y: 2700, w: 720, h: 900, lvl: 13, tier: 6, g: '#45383a', d: [], ground: 'ash', style: 'lavarock', nb: 6, nt: 12, nbush: 3, guards: 3, rivals: ['🦎', '🐉', '🦂'], tree: 'dead', pools: 5, pool: 'lava',
     items: ['steak', 'gigot', 'drumstick', 'sausage', 'turkey'], res: { wood: 1, stone: 5, coin: 5 }, ings: ['lavapepper', 'lavapepper', 'ember'], legend: 'phoenix' },
+  // ---- rangée sud (déc. 2026) : territoires de fin de partie, tanière 14 à 19 ----
+  { n: L('Les Vergers Sucrés', 'The Candy Orchards'), ico: '🍰', x: 0, y: 3600, w: 900, h: 900, lvl: 14, tier: 6, g: '#a9b86a', d: [], ground: 'meadow', style: 'house', nb: 5, nt: 20, nbush: 14, guards: 3, rivals: ['🐰', '🦋', '🐝'], tree: 'golden',
+    items: ['strawberry', 'cherries', 'cake', 'chocolate', 'pie', 'honey', 'crystal', 'royalcake', 'flan'], res: { wood: 3, stone: 3, coin: 6 } },
+  { n: L('Le Désert des Épices', 'The Spice Desert'), ico: '🏺', x: 900, y: 3600, w: 900, h: 900, lvl: 15, tier: 6, g: '#d2b779', d: [], ground: 'sand', style: 'warehouse', nb: 5, nt: 8, nbush: 5, guards: 3, rivals: ['🦎', '🦂', '🐪'], tree: 'palm', pools: 3, pool: 'ice',
+    items: ['sausage', 'drumstick', 'chestnut', 'pretzel', 'steak', 'amphora', 'gigot', 'turkey'], res: { wood: 1, stone: 5, coin: 6 } },
+  { n: L('La Cité des Nuages', 'The Cloud City'), ico: '☁️', x: 1800, y: 3600, w: 900, h: 900, lvl: 17, tier: 7, g: '#dfe6ef', d: [], ground: 'snow', style: 'chalet', nb: 5, nt: 14, nbush: 8, guards: 4, rivals: ['🦢', '🦉', '🦄'], tree: 'golden',
+    items: ['croissant', 'milk', 'cake', 'honey', 'oyster', 'crystal', 'royalcake', 'flan'], res: { wood: 2, stone: 4, coin: 7 } },
+  { n: L('Le Grand Festin du Roi', 'The King\'s Great Feast'), ico: '👑', x: 2700, y: 3600, w: 900, h: 900, lvl: 19, tier: 7, g: '#c9b07c', d: [], ground: 'plaza', style: 'stall', nb: 12, nt: 8, nbush: 8, guards: 4, rivals: ['🦚', '🐴', '🦁'], tree: 'golden',
+    items: ['lobster', 'sushi', 'steak', 'cake', 'royalcake', 'gigot', 'turkey', 'oyster', 'amphora', 'flan'], res: { wood: 2, stone: 4, coin: 9 } },
 ];
 ZONES.forEach(z => { z.d = [shade(z.g, -.08), shade(z.g, .07), shade(z.g, -.16)]; });
 ZONES[3].ings = ['berries', 'berries', 'berries'];
@@ -126,11 +135,13 @@ const RELAYS = [
   { x: 2950, y: 1010, zi: 4, n: L('Port · Château', 'Harbor · Castle') },
   { x: 1320, y: 3010, zi: 8, n: L('Marais · Grotte', 'Marsh · Cave') },
   { x: 2770, y: 3010, zi: 10, n: L('Neiges · Volcan', 'Snows · Volcano') },
+  { x: 830, y: 4250, zi: 12, n: L('Vergers · Désert', 'Orchards · Desert') },
+  { x: 2630, y: 4250, zi: 14, n: L('Nuages · Festin', 'Clouds · Feast') },
 ];
 RELAYS.forEach(r => { r.r = 70; r.area = { x: r.x - 90, y: r.y - 110, w: 180, h: 200 }; });
 const depots = () => [DEPOSIT, ...RELAYS.filter(r => S.den >= ZONES[r.zi].lvl)];
 const nearDepot = (x, y, d) => depots().some(p => dist(x, y, p.x, p.y) < d);
-const ROADS = [{ x1: 330, y1: 1430, x2: 3260, y2: 1430 }, { x1: 700, y1: 0, x2: 700, y2: 3600 }, { x1: 2000, y1: 0, x2: 2000, y2: 3600 }, { x1: 60, y1: 3150, x2: 3540, y2: 3150 }];
+const ROADS = [{ x1: 330, y1: 1430, x2: 3260, y2: 1430 }, { x1: 700, y1: 0, x2: 700, y2: 4500 }, { x1: 2000, y1: 0, x2: 2000, y2: 4500 }, { x1: 60, y1: 3150, x2: 3540, y2: 3150 }, { x1: 60, y1: 4050, x2: 3540, y2: 4050 }];
 // Ferme du loup et ateliers (au village, autour de la tanière)
 const FARM = { x: 30, y: 1540, w: 615, h: 245 };
 const WORKS = { x: 30, y: 940, w: 615, h: 185 };
@@ -509,7 +520,7 @@ const DEFAULT = () => ({
   week: { n: 0, pts: 0, got: [] }, ftut: 0, title: '', restoAcc: 0, lbSent: 0,
   homeSel: 'wheat', fields: {}, patches: {}, cropH: {}, cropSets: {}, revealed: {},
   frag: 0, decos: {}, merchant: { t: 0, offers: [] }, adCD: {}, orchards: {},
-  pup: 0, pupPet: 0, pupFed: 0, pupMeat: 0, pupGone: 0, pupRet: { last: 0, n: 0 }, intro: 0, uiSeen: {},   // tuto guidé (0 pomme · 1 dépôt · 2 plantation · 3 fini) et menus déjà dévoilés
+  pup: 0, pupPet: 0, pupFed: 0, pupMeat: 0, pupGone: 0, pupRet: { last: 0, n: 0 }, defis: { st: [] }, intro: 0, uiSeen: {},   // tuto guidé (0 pomme · 1 dépôt · 2 plantation · 3 fini) et menus déjà dévoilés
 });
 let S = DEFAULT();
 // la sauvegarde brute est lue au démarrage (Platform.loadSave) avant d'appeler load()
@@ -520,7 +531,7 @@ function load() {
     if (raw) {
       const d = JSON.parse(raw), def = DEFAULT();
       S = Object.assign(def, d);
-      for (const k of ['upg', 'powers', 'stats', 'daily', 'quests', 'fupg', 'week', 'merchant', 'adCD', 'orchards', 'ord']) S[k] = Object.assign(def[k], d[k] || {});
+      for (const k of ['upg', 'powers', 'stats', 'daily', 'quests', 'fupg', 'week', 'merchant', 'adCD', 'orchards', 'ord', 'defis']) S[k] = Object.assign(def[k], d[k] || {});
       // partie commencée avant le tuto guidé : on ne le rejoue pas, et les menus déjà utiles apparaissent sans annonce
       if (d.intro === undefined) { S.intro = 3; G.uiQuiet = true; }
     }
@@ -1204,7 +1215,7 @@ function genScenery() {
   hill(10, 8, 120, 240, '#eef3f7'); add(10, 'snowman', 3, 26, 18); add(10, 'boulder', 8, 30, 22); add(10, 'woodpile', 2, 30, 18);
   hill(11, 8, 120, 220, '#4f4042', true); add(11, 'boulder', 12, 30, 22); add(11, 'vent', 7, 26, 18);
   // panneaux aux carrefours
-  for (const [x, y] of [[770, 1500], [2070, 1500], [770, 3220], [2070, 3220], [770, 860], [2070, 860]]) props.push({ t: 'sign', x, y, zone: zoneAt(x, y), s: 1 });
+  for (const [x, y] of [[770, 1500], [2070, 1500], [770, 3220], [2070, 3220], [770, 860], [2070, 860], [770, 4120], [2070, 4120]]) props.push({ t: 'sign', x, y, zone: zoneAt(x, y), s: 1 });
   props.forEach(p => { if (!p.s) p.s = 1; if (!p.f) p.f = 1; if (p.v == null) p.v = 0; if (p.ph == null) p.ph = 0; });
 }
 function blocked(x, y, r) {
@@ -1334,7 +1345,11 @@ const adMult = () => WEV.adx3 ? 3 : 2;
 const denIncome = () => Math.round(1.5 * Math.pow(S.den, 1.45) * 10) / 10;
 const xpNeed = l => Math.round(40 * Math.pow(1.32, l - 1));
 const upgCost = (u, l) => Math.round(u.base * Math.pow(1.6, l));
-const upgMax = () => Math.min(10, S.den + 2);
+// améliorations du loup : jusqu'au niv. 10 à la tanière 8 (comme avant), puis +1 tous les 2 niveaux de tanière, jusqu'à 15 à la tanière 20
+const UPG_CAP = 15;
+const upgCapAt = d => d <= 8 ? Math.min(10, d + 2) : Math.min(UPG_CAP, 10 + Math.floor((d - 10) / 2) + 1);
+const upgMax = () => upgCapAt(S.den);
+const upgDenNeed = lv => { for (let d = 1; d <= DEN_MAX; d++) if (upgCapAt(d) >= lv) return d; return DEN_MAX; };
 function denCost(l) { return { c: Math.round(80 * Math.pow(1.85, l - 1)), w: Math.round(6 * Math.pow(1.5, l - 1)), s: l >= 2 ? Math.round(8 * Math.pow(1.65, l - 2)) : 0 }; }
 const discCount = () => ITEM_KEYS.filter(k => S.disc[k]).length;
 
@@ -1442,7 +1457,7 @@ function pickup(it) {
   }
   const d = ITEMS[it.k], cm = comboPick(it); S.bag.push({ k: it.k, m: cm }); orderPick(it);
   const isNew = !S.disc[it.k]; S.disc[it.k] = (S.disc[it.k] || 0) + 1;
-  track('pick');
+  track('pick'); defiEv('pick', 1, zoneAt(P.x, P.y));
   if (d.r >= 1) track('pickRare');
   if (d.r === 3) { track('legend'); S.bones += 1; toast(L(`✨ LÉGENDAIRE ! ${d.e} ${d.n} (+1 🦴)`, `✨ LEGENDARY! ${d.e} ${d.n} (+1 🦴)`), 'legend'); sfx('legend'); G.shake = 10; confetti(it.x, it.y, 50); }
   else if (d.r >= 1) { sfx('rare'); sparkle(it.x, it.y, RARITY[d.r].c, 14); } else sfx('pick');
@@ -1465,7 +1480,7 @@ function deposit(at = DEPOSIT) {
   coins = Math.round(coins * valMul());
   S.bag = []; S.wood += wood; S.stone += stone;
   addCoins(coins); addXP(Math.round(xp * (EV.xp || 1)));
-  track('deposits'); if (coins) track('depositValue', coins);
+  track('deposits'); if (coins) { track('depositValue', coins); defiEv('coins', coins); }
   const parts = []; if (coins) parts.push(`+${fmt(coins)} 🪙${cbonus > 0 ? L(` (dont combo +${fmt(cbonus)})`, ` (combo +${fmt(cbonus)})`) : ''}`); if (wood) parts.push(`+${wood} 🪵`); if (stone) parts.push(`+${stone} 🪨`); if (ning) parts.push(`+${ning} 🧺`);
   floatText(at.x, at.y - 60, parts.join('  '), '#ffd34a', 1.4);
   sfx('deposit'); confetti(at.x, at.y - 20, 24, ['#ffd34a', '#ffb21e', '#fff']);
@@ -1511,7 +1526,7 @@ function caught(g) {
   const a = Math.atan2(P.y - g.y, P.x - g.x);
   moveEnt(P, Math.cos(a) * 40, Math.sin(a) * 40, P.r, playerBlocked);
   g.state = 'gloat'; g.timer = 1.6; g.chased = false;
-  track('caught'); sfx('caught');
+  track('caught'); defiEv('caught'); sfx('caught');
   if (S.bag.length) Tel.heistEnd(false, lost.length, { reason: 'caught', items_left: S.bag.length }); else Tel.heistEnd(false, lost.length, { reason: 'caught', items_left: 0 });
   floatText(P.x, P.y - 60, L('Ouaf ! Attrapé !', 'Woof! Caught!'), '#ff6b5a', 1.3);
   if (lost.length >= 3) promptToast(L(`🐕 Le chien t'a pris ${lost.length} objets !`, `🐕 The dog took ${lost.length} items!`), L('Récupérer le butin ▶ pub', 'Get my loot back ▶ ad'), () => Platform.rewarded(() => { S.bag.push(...lost); toast(L('🎒 Butin récupéré !', '🎒 Loot recovered!'), 'gold'); }), 'bad');
@@ -1579,6 +1594,102 @@ function addInv(k, n) {
   if (n > 0) { S.seen[k] = 1; if (G.offline) G.offSum[k] = (G.offSum[k] || 0) + n; }
 }
 const hasAll = m => Object.entries(m).every(([k, n]) => invQ(k) >= n);
+/* ================= Défis du loup (déc. 2026) =================
+   30 défis chronométrés, débloqués dans l'ordre (1 étoile au précédent + niveau de tanière requis).
+   Objectif calculé au lancement selon le sac et les territoires du joueur ; 1 ★ à l'objectif, 2 ★ à ×1,5, 3 ★ à ×2.
+   Les récompenses ne sont données que pour les étoiles nouvelles. */
+const DEFI_TYPES = {
+  pick:    { e: '🍎', t: 90,  n: L('Vol éclair', 'Lightning heist'),     d: (g, z) => L(`Vole ${g} aliments`, `Steal ${g} foods`) },
+  coins:   { e: '💰', t: 150, n: L('Gros butin', 'Big loot'),            d: (g, z) => L(`Dépose ${fmt(g)} 🪙 de butin à la tanière`, `Deposit ${fmt(g)} 🪙 of loot at the den`) },
+  zone:    { e: '🗺️', t: 120, n: L('Raid ciblé', 'Targeted raid'),       d: (g, z) => L(`Vole ${g} aliments dans ${ZONES[z].ico} ${ZONES[z].n}`, `Steal ${g} foods in ${ZONES[z].ico} ${ZONES[z].n}`) },
+  clean:   { e: '🐺', t: 150, n: L('Raid sans faute', 'Flawless raid'),   d: (g, z) => L(`Dépose ${fmt(g)} 🪙 sans te faire attraper`, `Deposit ${fmt(g)} 🪙 without getting caught`) },
+  harvest: { e: '🌾', t: 180, n: L('Moisson express', 'Express harvest'), d: (g, z) => L(`Fais ${g} récoltes`, `Make ${g} harvests`) },
+};
+const DEFI_ORDER = ['pick', 'coins', 'zone', 'harvest', 'clean'];
+const DEFIS = Array.from({ length: 30 }, (_, i) => {
+  const req = Math.min(DEN_MAX, 1 + Math.floor(i * (DEN_MAX - 1) / 29)), type = DEFI_ORDER[i % DEFI_ORDER.length];
+  let zone = 0; ZONES.forEach((z, zi) => { if (z.lvl <= req && z.lvl >= ZONES[zone].lvl) zone = zi; });
+  return { i, req, type, zone, hard: 1 + (i % 5) * .04 + Math.floor(i / 5) * .03 };
+});
+const defiStars = i => (S.defis && S.defis.st[i]) || 0;
+const defiOpen = i => i === 0 || (defiStars(i - 1) >= 1 && S.den >= DEFIS[i].req) || (defiStars(i) > 0);
+function defiGoal(D) {
+  const z = ZONES[D.type === 'zone' ? D.zone : ZONES.reduce((b, zz, zi) => unlocked(zi) && zz.lvl >= ZONES[b].lvl ? zi : b, 0)];
+  const avgV = z.items.reduce((s, k) => s + (ITEMS[k] ? ITEMS[k].v : 5), 0) / z.items.length;
+  if (D.type === 'pick') return Math.max(5, Math.round(bagCap() * .8 * D.hard));
+  if (D.type === 'zone') return Math.max(4, Math.round(bagCap() * .6 * D.hard));
+  if (D.type === 'harvest') return Math.max(3, Math.round((3 + S.den * .5) * D.hard));
+  const v = bagCap() * avgV * valMul() * (D.type === 'clean' ? .7 : 1) * D.hard;
+  return Math.max(30, Math.round(v / 5) * 5);
+}
+function defiStart(i) {
+  const D = DEFIS[i]; if (!D || !defiOpen(i) || G.defi) return;
+  G.defi = { i, type: D.type, zone: D.zone, goal: defiGoal(D), p: 0, t: DEFI_TYPES[D.type].t, fail: false };
+  Tel.send('progression_started', { step_id: 'challenge', challenge: i + 1, den_level: S.den });
+  toast(L(`🏅 Défi ${i + 1} lancé : ${DEFI_TYPES[D.type].d(G.defi.goal, D.zone)} !`, `🏅 Challenge ${i + 1} started: ${DEFI_TYPES[D.type].d(G.defi.goal, D.zone)}!`), 'gold', 3500);
+  sfx('quest');
+}
+function defiEv(kind, a, zi) {
+  const d = G.defi; if (!d || d.fail) return;
+  if (kind === 'caught' && d.type === 'clean') { d.fail = true; defiEnd(L('Attrapé par un chien !', 'Caught by a dog!')); return; }
+  if ((d.type === 'pick' && kind === 'pick') || (d.type === 'zone' && kind === 'pick' && zi === d.zone) || (d.type === 'harvest' && kind === 'harvest') || ((d.type === 'coins' || d.type === 'clean') && kind === 'coins')) {
+    d.p += a; if (d.p >= d.goal * 2) defiEnd();
+  }
+}
+function defiTick(dt) {
+  const d = G.defi; if (!d) return;
+  d.t -= dt; if (d.t <= 0) { d.t = 0; defiEnd(); }
+}
+function defiEnd(why) {
+  const d = G.defi; if (!d) return; G.defi = null;
+  const D = DEFIS[d.i], st = d.fail ? 0 : d.p >= d.goal * 2 ? 3 : d.p >= d.goal * 1.5 ? 2 : d.p >= d.goal ? 1 : 0;
+  const old = defiStars(d.i), gain = Math.max(0, st - old);
+  if (st > old) S.defis.st[d.i] = st;
+  const coins = gain ? Math.round(denCost(D.req).c * .2 * gain) : 0, bones = gain;
+  if (coins) addCoins(coins); if (bones) S.bones += bones;
+  Tel.send(st ? 'progression_completed' : 'progression_failed', { step_id: 'challenge', challenge: d.i + 1, stars: st, den_level: S.den });
+  const stars = '⭐'.repeat(st) + '☆'.repeat(3 - st);
+  if (st) {
+    sfx('legend'); confetti(P.x, P.y - 30, 40);
+    const nxt = DEFIS[d.i + 1], nxtTxt = nxt && old === 0 ? (S.den >= nxt.req ? L(`<p>Défi ${d.i + 2} débloqué !</p>`, `<p>Challenge ${d.i + 2} unlocked!</p>`) : L(`<p class="sub">Défi ${d.i + 2} : tanière niv ${nxt.req} requise.</p>`, `<p class="sub">Challenge ${d.i + 2}: den level ${nxt.req} required.</p>`)) : '';
+    popup(L(`<div class="big-e">🏅</div><h2>Défi ${d.i + 1} réussi !</h2><h2>${stars}</h2><p>${fmt(Math.floor(d.p))} / ${fmt(d.goal)} (★★ à ${fmt(Math.ceil(d.goal * 1.5))}, ★★★ à ${fmt(d.goal * 2)})</p>${gain ? `<p><b>+${fmt(coins)} 🪙 · +${bones} 🦴</b></p>` : '<p class="sub">Pas de nouvelle étoile cette fois.</p>'}${nxtTxt}`,
+      `<div class="big-e">🏅</div><h2>Challenge ${d.i + 1} cleared!</h2><h2>${stars}</h2><p>${fmt(Math.floor(d.p))} / ${fmt(d.goal)} (★★ at ${fmt(Math.ceil(d.goal * 1.5))}, ★★★ at ${fmt(d.goal * 2)})</p>${gain ? `<p><b>+${fmt(coins)} 🪙 · +${bones} 🦴</b></p>` : '<p class="sub">No new star this time.</p>'}${nxtTxt}`), [{ label: L('Super !', 'Great!'), cls: 'orange' }]);
+  } else {
+    sfx('caught');
+    popup(L(`<div class="big-e">⏳</div><h2>Défi ${d.i + 1} raté</h2><p>${why || 'Temps écoulé !'} ${fmt(Math.floor(d.p))} / ${fmt(d.goal)}</p><p class="sub">Retente-le depuis le menu 🏅 Défis.</p>`,
+      `<div class="big-e">⏳</div><h2>Challenge ${d.i + 1} failed</h2><p>${why || 'Time is up!'} ${fmt(Math.floor(d.p))} / ${fmt(d.goal)}</p><p class="sub">Try again from the 🏅 Challenges menu.</p>`), [{ label: L('Rejouer', 'Retry'), cls: 'orange', fn: () => defiStart(d.i) }, { label: L('Plus tard', 'Later') }]);
+  }
+  save(); renderDefi();
+}
+function renderDefi() {
+  const el = $('#defi'); if (!el) return; const d = G.defi;
+  if (!d || G.state !== 'play') { el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  const ty = DEFI_TYPES[d.type], pct = Math.min(100, d.p / (d.goal * 2) * 100), st = d.p >= d.goal * 2 ? 3 : d.p >= d.goal * 1.5 ? 2 : d.p >= d.goal ? 1 : 0;
+  const html = `<div class="o-top"><i>🏅</i><div><b>${L('Défi', 'Challenge')} ${d.i + 1} · ${ty.d(d.goal, d.zone)}</b><small>${fmt(Math.floor(d.p))}/${fmt(d.goal)} · ${'⭐'.repeat(st)}${'☆'.repeat(3 - st)}</small></div><span class="${d.t < 15 ? 'urg' : ''}">${Math.ceil(d.t)}s</span></div><div class="o-bar"><i style="width:${pct}%"></i><u style="left:50%"></u><u style="left:75%"></u></div>`;
+  if (el._h !== html) { el._h = html; el.innerHTML = html; }
+  const o = $('#order'), oh = !o.classList.contains('hidden');
+  const top = oh ? (o.offsetTop + o.offsetHeight + 6) + 'px' : '';
+  if (el._top !== top) { el._top = top; el.style.top = top; }
+}
+function defiPanel() {
+  const total = DEFIS.reduce((s, D) => s + defiStars(D.i), 0);
+  let h = L(`<div class="box"><h2>🏅 Défis du loup</h2><p class="sub">Des missions chronométrées. Atteins l'objectif pour 1 ⭐, ×1,5 pour 2 ⭐, ×2 pour 3 ⭐. Chaque nouvelle étoile rapporte des pièces et 1 🦴. Un défi se débloque avec 1 ⭐ au précédent et le bon niveau de tanière.</p><p><b>${total} / ${DEFIS.length * 3} ⭐</b></p></div>`,
+    `<div class="box"><h2>🏅 Wolf challenges</h2><p class="sub">Timed missions. Reach the goal for 1 ⭐, ×1.5 for 2 ⭐, ×2 for 3 ⭐. Each new star gives coins and 1 🦴. A challenge unlocks with 1 ⭐ on the previous one and the right den level.</p><p><b>${total} / ${DEFIS.length * 3} ⭐</b></p></div>`);
+  if (G.defi) h += `<div class="box" style="border-left:4px solid #ffb21e"><b>${L('Défi en cours', 'Challenge in progress')} : ${G.defi.i + 1}</b> · ${Math.ceil(G.defi.t)}s <button class="btn small" data-act="defiquit">${L('Abandonner', 'Give up')}</button></div>`;
+  let shown = 0;
+  for (const D of DEFIS) {
+    const st = defiStars(D.i), open = defiOpen(D.i), ty = DEFI_TYPES[D.type];
+    if (!open && shown > 0 && D.i > 0 && !defiOpen(D.i - 1)) break;   // on montre le prochain verrouillé, pas toute la liste
+    shown++;
+    const goal = open ? defiGoal(D) : 0;
+    const lock = !open ? (defiStars(D.i - 1) < 1 ? L(`🔒 1 ⭐ au défi ${D.i} d'abord`, `🔒 1 ⭐ on challenge ${D.i} first`) : L(`🔒 Tanière niv ${D.req}`, `🔒 Den level ${D.req}`)) : '';
+    h += `<div class="ucard${open ? '' : ' locked'}"><div class="top"><div class="ic">${ty.e}</div><div><b>${D.i + 1}. ${ty.n}</b><div class="lv">${'⭐'.repeat(st)}${'☆'.repeat(3 - st)}</div></div></div>
+      <p class="sub" style="margin:6px 0">${open ? ty.d(goal, D.zone) + ` · ⏱️ ${ty.t}s` : lock}</p>
+      ${open ? `<button class="btn small${st ? '' : ' orange'}" data-act="defi" data-id="${D.i}" ${G.defi ? 'disabled' : ''}>${st ? L('Rejouer', 'Replay') : L('Lancer', 'Start')}</button>` : ''}</div>`;
+  }
+  return h;
+}
 function weekPts(n) { if (S.week.n !== weekNum()) S.week = { n: weekNum(), pts: 0, got: [] }; S.week.pts += n; }
 function recipeAvail(r) { return r.tier === 0 || (r.tier === 1 && S.recipesKnown[r.id]) || (r.tier === 2 && (S.book[r.id] || S.revealed[r.id])) || (r.tier === 3 && (S.den >= r.den || S.book[r.id])); }
 function renown() { return Math.floor(S.stats.coinsEarned / 50 + bookCount() * 400 + S.den * 250 + S.lvl * 40 + (S.stats.craft || 0) * 3 + (S.stats.secret || 0) * 600); }
@@ -1622,7 +1733,7 @@ function harvest(f, i, auto) {
   const hb = deco('harvest'); y = Math.floor(y * (1 + hb) + R());
   if (p.rare) y *= 3;
   const crit = R() < deco('crit'); if (crit) y *= 2;
-  addInv(c.out, y); track('harvest'); if (f.id !== 'home') track('regionHarvest'); weekPts(1);
+  addInv(c.out, y); track('harvest'); defiEv('harvest', 1); if (f.id !== 'home') track('regionHarvest'); weekPts(1);
   const first = !S.cropH[c.id]; S.cropH[c.id] = (S.cropH[c.id] || 0) + 1;
   if (first) { if (!G.offline) toast(L(`🌱 Nouvelle culture récoltée : ${c.e} ${c.n} !`, `🌱 New crop harvested: ${c.e} ${c.n}!`), 'gold'); checkCropSets(); checkAch(); }
   const wasRare = p.rare; p.s = -1; p.w = false; p.p = 0; p.rare = false;
@@ -2137,7 +2248,7 @@ const kh = k => document.body.classList.contains('touch') ? '' : ` (${k})`;
 function update(dt) {
   G.time += dt; S.playTime += dt;
   Tel.heistTick();
-  updatePlayer(dt); farmUpdate(dt); updatePup(dt); updateGuards(dt); updateRivals(dt); updateItems(dt); updateDeal(dt); updateEvents(dt); updateOrder(dt); updateCombo(dt);
+  updatePlayer(dt); farmUpdate(dt); updatePup(dt); defiTick(dt); updateGuards(dt); updateRivals(dt); updateItems(dt); updateDeal(dt); updateEvents(dt); updateOrder(dt); updateCombo(dt);
   // revenu passif du garde-manger
   G.incomeAcc += denIncome() / 60 * dt;
   if (G.incomeAcc >= 1) { const a = Math.floor(G.incomeAcc); G.incomeAcc -= a; addCoins(a); }
@@ -4273,8 +4384,9 @@ function pointer(wx, wy, col, icon, label) {
   ctx.restore();
 }
 function drawMinimap() {
-  const w = mm.width, h = mm.height, k = w / W_WORLD;
-  mctx.clearRect(0, 0, w, h);
+  const w = mm.width, h = mm.height, k = Math.min(w / W_WORLD, h / H_WORLD);
+  mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.clearRect(0, 0, w, h); mctx.fillStyle = '#1e1b2c'; mctx.fillRect(0, 0, w, h);
+  mctx.setTransform(1, 0, 0, 1, (w - W_WORLD * k) / 2, (h - H_WORLD * k) / 2);
   ZONES.forEach((z, i) => { mctx.fillStyle = unlocked(i) ? z.g : '#3b3550'; mctx.fillRect(z.x * k, z.y * k, z.w * k, z.h * k); });
   mctx.fillStyle = '#2b7fc0'; mctx.fillRect(WATER.x * k, WATER.y * k, WATER.w * k, WATER.h * k);
   mctx.strokeStyle = '#e6cf9c'; mctx.lineWidth = 1.6; mctx.beginPath(); for (const r of ROADS) { mctx.moveTo(r.x1 * k, r.y1 * k); mctx.lineTo(r.x2 * k, r.y2 * k); } mctx.stroke();
@@ -4302,6 +4414,7 @@ const UI_RULES = [
   ['[data-panel="quests"]', () => S.intro >= 3 && (S.playTime >= 240 || S.den >= 2), L('📜 Quêtes du jour', '📜 Daily quests')],
   ['[data-panel="wardrobe"]', () => S.den >= 3 || (S.den >= 2 && S.bones > 0), L('🎩 Garde-robe', '🎩 Wardrobe')],
   ['[data-panel="ach"]', () => S.den >= 2, L('🏆 Succès', '🏆 Achievements')],
+  ['[data-panel="defis"]', () => S.intro >= 3 && (S.den >= 2 || S.playTime >= 300), L('🏅 Défis du loup', '🏅 Wolf challenges')],
   ['#minimap', () => S.intro >= 3],
   ['#gift-btn', () => S.intro >= 3],
   ['#event-banner', () => S.den >= 2],
@@ -4309,7 +4422,7 @@ const UI_RULES = [
   ['#h-water', () => S.intro >= 3, null, true], ['#h-wheat', () => S.intro >= 3, null, true],
   ['#h-bones', () => S.intro >= 3 && (S.bones > 0 || S.den >= 3), null, true], ['#h-frag', () => (S.frag || 0) > 0, null, true],
 ];
-const TAB_RULE = { guide: 1, den: 0, farm: 2, works: 3, book: 4, quests: 5, wardrobe: 6, ach: 7, cauldron: 4, pantry: 3, decos: 6 };
+const TAB_RULE = { guide: 1, den: 0, farm: 2, works: 3, book: 4, quests: 5, defis: 8, wardrobe: 6, ach: 7, cauldron: 4, pantry: 3, decos: 6 };
 const tabOn = id => TAB_RULE[id] === undefined || UI_RULES[TAB_RULE[id]][1]();
 function applyUI() {
   for (const [sel, ok, name, inSpan] of UI_RULES) {
@@ -4325,7 +4438,7 @@ function applyUI() {
 }
 function updateHUD() {
   applyUI();
-  renderOrder();
+  renderOrder(); renderDefi();
   $('#h-lvl').textContent = L('Niv ', 'Lv ') + S.lvl;
   $('#h-xp').style.width = (S.xp / xpNeed(S.lvl) * 100) + '%';
   $('#h-coins').textContent = fmt(S.coins); $('#h-wood').textContent = fmt(S.wood); $('#h-stone').textContent = fmt(S.stone); $('#h-bones').textContent = fmt(S.bones);
@@ -4369,7 +4482,7 @@ function promptToast(txt, label, fn, cls = 'gold') {
 }
 
 /* ================= Panneaux ================= */
-const TABS = [['guide', L('❓ Tuto', '❓ Tutorial')], ['den', L('🏠 Tanière', '🏠 Den')], ['farm', L('🌾 Ferme', '🌾 Farm')], ['works', L('🏭 Ateliers', '🏭 Workshops')], ['cauldron', L('🧪 Chaudron', '🧪 Cauldron')], ['pantry', L('🧺 Garde-manger', '🧺 Pantry')], ['book', L('📕 Livre', '📕 Book')], ['quests', L('📜 Quêtes', '📜 Quests')], ['wardrobe', L('🎩 Garde-robe', '🎩 Wardrobe')], ['decos', L('🏛️ Décos', '🏛️ Decor')], ['ach', L('🏆 Succès', '🏆 Achievements')], ['settings', L('⚙️ Options', '⚙️ Settings')]];
+const TABS = [['guide', L('❓ Tuto', '❓ Tutorial')], ['den', L('🏠 Tanière', '🏠 Den')], ['farm', L('🌾 Ferme', '🌾 Farm')], ['works', L('🏭 Ateliers', '🏭 Workshops')], ['cauldron', L('🧪 Chaudron', '🧪 Cauldron')], ['pantry', L('🧺 Garde-manger', '🧺 Pantry')], ['book', L('📕 Livre', '📕 Book')], ['quests', L('📜 Quêtes', '📜 Quests')], ['defis', L('🏅 Défis', '🏅 Challenges')], ['wardrobe', L('🎩 Garde-robe', '🎩 Wardrobe')], ['decos', L('🏛️ Décos', '🏛️ Decor')], ['ach', L('🏆 Succès', '🏆 Achievements')], ['settings', L('⚙️ Options', '⚙️ Settings')]];
 // anciens onglets fusionnés : on ouvre l'onglet parent à la bonne section
 const TAB_ALIAS = { collection: ['book', 's-coll'], rank: ['ach', 's-rank'], merchant: ['pantry', 's-merch'], orchard: ['farm', 's-orch'] };
 let curPanel = 'den';
@@ -4408,14 +4521,15 @@ function renderPanel() {
     h += L(`<h3>Améliorations du loup <small style="font-weight:600">(max niv ${upgMax()})</small></h3><div class="grid">`, `<h3>Wolf upgrades <small style="font-weight:600">(max level ${upgMax()})</small></h3><div class="grid">`);
     for (const u of UPGRADES) {
       const l = S.upg[u.id], cst = upgCost(u, l), max = l >= upgMax();
-      h += L(`<div class="ucard"><div class="top"><div class="ic">${u.e}</div><div><b>${u.n}</b><div class="lv">Niv ${l}/10</div></div></div>
+      h += L(`<div class="ucard"><div class="top"><div class="ic">${u.e}</div><div><b>${u.n}</b><div class="lv">Niv ${l}/${UPG_CAP}</div></div></div>
         <div class="d">${l ? u.d(l) : 'Pas encore amélioré'} → <b>${u.d(l + 1)}</b></div>
-        ${l >= 10 ? '<button class="btn small" disabled>MAX</button>' : max ? `<button class="btn small" disabled>🏠 Tanière niv ${l - 1} requise</button>` : `<button class="btn small" data-act="upg" data-id="${u.id}" ${S.coins >= cst ? '' : 'disabled'}>🪙 ${fmt(cst)}</button>`}</div>`, `<div class="ucard"><div class="top"><div class="ic">${u.e}</div><div><b>${u.n}</b><div class="lv">Lv ${l}/10</div></div></div>
+        ${l >= UPG_CAP ? '<button class="btn small" disabled>MAX</button>' : max ? `<button class="btn small" disabled>🏠 Tanière niv ${upgDenNeed(l + 1)} requise</button>` : `<button class="btn small" data-act="upg" data-id="${u.id}" ${S.coins >= cst ? '' : 'disabled'}>🪙 ${fmt(cst)}</button>`}</div>`, `<div class="ucard"><div class="top"><div class="ic">${u.e}</div><div><b>${u.n}</b><div class="lv">Lv ${l}/${UPG_CAP}</div></div></div>
         <div class="d">${l ? u.d(l) : 'Not upgraded yet'} → <b>${u.d(l + 1)}</b></div>
-        ${l >= 10 ? '<button class="btn small" disabled>MAX</button>' : max ? `<button class="btn small" disabled>🏠 Den level ${l - 1} required</button>` : `<button class="btn small" data-act="upg" data-id="${u.id}" ${S.coins >= cst ? '' : 'disabled'}>🪙 ${fmt(cst)}</button>`}</div>`);
+        ${l >= UPG_CAP ? '<button class="btn small" disabled>MAX</button>' : max ? `<button class="btn small" disabled>🏠 Den level ${upgDenNeed(l + 1)} required</button>` : `<button class="btn small" data-act="upg" data-id="${u.id}" ${S.coins >= cst ? '' : 'disabled'}>🪙 ${fmt(cst)}</button>`}</div>`);
     }
     h += `</div>`;
   }
+  if (curPanel === 'defis') h += defiPanel();
   if (curPanel === 'quests') {
     h += L(`<div class="event-card">🎉 Événement du jour : ${EV.n}<small>${EV.d}</small></div>`, `<div class="event-card">🎉 Event of the day: ${EV.n}<small>${EV.d}</small></div>`);
     const daysLeft = 7 - ((dayNum() + 3) % 7);
@@ -4920,6 +5034,8 @@ $('#panel-content').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
   const act = b.dataset.act, id = b.dataset.id;
   if (act === 'den') upgradeDen();
+  if (act === 'defi') { defiStart(+id); closeModal(true); return; }
+  if (act === 'defiquit') { if (G.defi) { G.defi.fail = true; defiEnd(L('Abandonné.', 'Given up.')); } }
   if (act === 'tab') { if (TAB_ALIAS[id]) { G.focusSec = TAB_ALIAS[id][1]; curPanel = TAB_ALIAS[id][0]; } else curPanel = id; G.lastPanel = null; }
   if (act === 'jump') { scrollToSec(document.getElementById(id), true); return; }
   if (act === 'gjump') { scrollToSec(document.getElementById(id), true); return; }
