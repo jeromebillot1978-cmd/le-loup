@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.6.3';
+const GAME_VERSION = '1.6.4';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -975,14 +975,7 @@ function showDaySummary() {
   const day = S.dayN || 1, coins = d('coins');
   const stars = coins >= 2000 ? 3 : coins >= 400 ? 2 : coins > 0 ? 1 : 0;
   Tel.send('day_completed', { day_index: Math.min(day, 30), stars, den_level: S.den, caught: Math.min(d('caught'), 99) });
-  const row = (e, v, l) => `<div class="eod-r"><span>${e}</span><b>${v}</b><small>${l}</small></div>`;
-  endCard(`<div class="eod-h">${L(`Fin de la journée ${day}`, `End of day ${day}`)}</div>
-    <div class="eod-s">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
-    <div class="eod-g">${row('🪙', '+' + fmt(coins), L('pièces gagnées', 'coins earned'))}${row('🧺', d('pick'), L('objets chapardés', 'items snatched'))}
-    ${row('🌾', d('harvest'), L('récoltes', 'harvests'))}${row('🍽️', d('craft'), L('plats cuisinés', 'dishes cooked'))}
-    ${row('🐕', d('caught'), L('fois attrapé', 'times caught'))}${row('📜', d('quests'), L('quêtes', 'quests'))}</div>
-    <div class="eod-f">${L('La nuit tombe : les chiens voient moins loin. Bonne chasse !', 'Night falls: the dogs see less far. Happy hunting!')}</div>`, 'eod', 9000);
-  sfx('quest');
+  // plus de carte « fin de journée » à l'écran (demande du 24/12) : seule la télémétrie reste
 }
 function newDay() { S.dayN = (S.dayN || 1) + 1; G.daySnap = statSnap(); }
 function checkVictory() {
@@ -2698,8 +2691,7 @@ function updateEvents(dt) {
   { const t0 = (G.dayT || 0) % DAY_CYCLE; G.dayT = (G.dayT || 0) + dt; const t1 = G.dayT % DAY_CYCLE;
     if (t0 < DUSK && t1 >= DUSK) showDaySummary();
     if (t1 < t0) newDay();
-    if (t0 < DUSK && t1 >= DUSK) toast(L('🌙 La nuit tombe… Les maisons s\'allument, et les chiens voient moins loin dans le noir.', '🌙 Night falls… The houses light up, and the dogs see less far in the dark.'), '', 4000);
-    if (t0 < DAWN && t1 >= DAWN) toast(L('🌅 Le jour se lève.', '🌅 The day is breaking.'), '', 2500); }
+  }
   if (!G.offline && G.time - (G.rotToastT || -9) > 2) {
     if (G.witherN) { toast(L(`🥀 ${G.witherN} culture${G.witherN > 1 ? 's ont' : ' a'} fané faute d'être récoltée${G.witherN > 1 ? 's' : ''}. Passe dessus pour ${G.witherN > 1 ? 'les' : "l'"}arracher, puis replante.`, `🥀 ${G.witherN} crop${G.witherN > 1 ? 's' : ''} wilted because ${G.witherN > 1 ? 'they were' : 'it was'} not harvested. Walk over ${G.witherN > 1 ? 'them' : 'it'} to pull ${G.witherN > 1 ? 'them' : 'it'} up, then replant.`), 'bad', 4500); G.witherN = 0; G.wiltN = 0; G.rotToastT = G.time; }
     else if (G.wiltN) { toast(L(`⚠️ ${G.wiltN} récolte${G.wiltN > 1 ? 's commencent' : ' commence'} à faner : ramasse-${G.wiltN > 1 ? 'les' : 'la'} vite !`, `⚠️ ${G.wiltN} harvest${G.wiltN > 1 ? 's are' : ' is'} starting to wilt: pick ${G.wiltN > 1 ? 'them' : 'it'} up quickly!`), 'gold', 4000); G.wiltN = 0; G.rotToastT = G.time; }
@@ -4599,7 +4591,8 @@ function updateBadges() {
   const idle = BUILDINGS.filter(b => S.works[b.id] && !(S.works[b.id].build > 0) && !S.works[b.id].jobs.length && b.id !== 'restaurant').length;
   $('#b-farm').textContent = idle ? idle : '';
 }
-function showZoneTitle(z) { const el = $('#zone-title'); el.textContent = `${z.ico} ${z.n}`; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
+function showZoneTitle(z) { return;   // plus de grand titre au milieu de l'écran à l'entrée d'un territoire
+ const el = $('#zone-title'); el.textContent = `${z.ico} ${z.n}`; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
 function toast(txt, cls = '', dur = 2800) {
   const box = $('#toasts'), el = document.createElement('div'); el.className = 'toast ' + cls; el.textContent = txt; box.appendChild(el);
   while (box.children.length > 3) box.firstChild.remove();
