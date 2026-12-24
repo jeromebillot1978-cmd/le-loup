@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.6.0';
+const GAME_VERSION = '1.6.1';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 const PLAT_LANG = (() => { try { if (CG) return (CG.user && CG.user.systemInfo && CG.user.systemInfo.locale) || 'en'; if (BRIDGE_READY) return bridge.platform.language || 'en'; } catch (e) { } return 'en'; })();
@@ -543,7 +543,7 @@ const DEFAULT = () => ({
   week: { n: 0, pts: 0, got: [] }, ftut: 0, title: '', restoAcc: 0, lbSent: 0,
   homeSel: 'wheat', fields: {}, patches: {}, cropH: {}, cropSets: {}, revealed: {},
   frag: 0, decos: {}, merchant: { t: 0, offers: [] }, adCD: {}, orchards: {},
-  pup: 0, pupPet: 0, pupFed: 0, pupMeat: 0, pupGone: 0, pupRet: { last: 0, n: 0 }, defis: { st: [] }, tb: {}, intro: 0, uiSeen: {},   // tuto guidé (0 pomme · 1 dépôt · 2 plantation · 3 fini) et menus déjà dévoilés
+  pup: 0, pupN: 0, pupAdd: 0, pupPet: 0, pupFed: 0, pupMeat: 0, pupGone: 0, pupRet: { last: 0, n: 0 }, defis: { st: [] }, tb: {}, intro: 0, uiSeen: {},   // tuto guidé (0 pomme · 1 dépôt · 2 plantation · 3 fini) et menus déjà dévoilés
 });
 let S = DEFAULT();
 // la sauvegarde brute est lue au démarrage (Platform.loadSave) avant d'appeler load()
@@ -560,6 +560,7 @@ function load() {
     }
   } catch (e) { S = DEFAULT(); }
   if (S.pup && !S.pupFed) S.pupFed = Date.now();
+  if ((S.pup || S.pupGone) && !S.pupN) S.pupN = 1;   // ancienne sauvegarde : un seul louveteau
   if (!S.pupRet) S.pupRet = { last: 0, n: 0 };
   while (S.plots.length < PLOT_N) S.plots.push({ s: -1, w: false, p: 0 });
   S.plots.forEach(p => { if (!p.c) p.c = 'wheat'; });
@@ -4810,12 +4811,14 @@ function renderPanel() {
     h += L(`<h3 id="g8">📅 8. Revenir chaque jour</h3><div class="box gstep">
       <p>🎁 <b>Récompense de connexion</b> : une série de 7 jours, de plus en plus généreuse.</p>
       <p><b>Bébé loup</b> : reviens jouer 7 jours de suite et un louveteau viendra vivre dans la bergerie paillée, à droite de la route près de ta tanière. Il t'apporte 3 os dorés chaque jour quand tu lui rends visite. Il faut le <b>nourrir avec de la viande au moins tous les 2 jours</b> : elle s'achète chez le marchand ambulant (toujours en stock), puis on appuie sur « Nourrir le louveteau » dans la bergerie. S'il reste plus de 2 jours sans manger, il repart dans la forêt, et il faut revenir jouer 7 jours de suite pour qu'il revienne.</p>
+      <p><b>Portée de louveteaux</b> : chaque fois que ta série atteint encore 7 jours de suite (14, 21, 28…), un nouveau louveteau arrive, jusqu'à <b>5</b>, chacun avec son bandana (rouge, bleu, vert, jaune, violet). Chacun t'apporte 3 os dorés par jour. Un repas de viande nourrit toute la portée ; si elle a faim plus de 2 jours, toute la portée repart et revient ensemble après 7 jours de suite.</p>
       <p>📜 <b>3 quêtes par jour</b> + un coffre bonus quand elles sont toutes faites.</p>
       <p>🎉 <b>Un événement par jour</b> (aujourd'hui : ${EV.n}) et <b>un événement par semaine</b> (${WEV.n}) avec des points de saison 🎟️ et 3 paliers de récompenses.</p>
       <p>🐾 Tes <b>assistants</b>, tes <b>ateliers</b> et le <b>revenu passif de la tanière</b> continuent de travailler quand tu n'es pas là. Reviens récolter et relancer les recettes plusieurs fois par jour !</p>
       <p>🥇 Ta <b>renommée de chef</b> grandit avec tout ce que tu fais : regarde ton rang en haut de l'onglet 🏆 Succès.</p></div>`, `<h3 id="g8">📅 8. Come back every day</h3><div class="box gstep">
       <p>🎁 <b>Login reward</b>: a 7-day streak, more and more generous.</p>
       <p><b>Baby wolf</b>: come back and play 7 days in a row and a pup will come and live in the straw sheepfold, to the right of the road near your den. It brings you 3 golden bones every day when you visit. You must <b>feed it meat at least every 2 days</b>: buy it from the traveling merchant (always in stock), then press "Feed the pup" in the sheepfold. If it goes more than 2 days without food, it goes back to the forest, and you have to come back and play 7 days in a row to get it back.</p>
+      <p><b>Litter of pups</b>: each time your streak reaches another 7 days in a row (14, 21, 28…), a new pup arrives, up to <b>5</b>, each with its own bandana (red, blue, green, yellow, purple). Each one brings you 3 golden bones a day. One meat meal feeds the whole litter; if it stays hungry for more than 2 days, the whole litter leaves and comes back together after 7 days in a row.</p>
       <p>📜 <b>3 quests a day</b> + a bonus chest when they are all done.</p>
       <p>🎉 <b>One event per day</b> (today: ${EV.n}) and <b>one event per week</b> (${WEV.n}) with season points 🎟️ and 3 reward tiers.</p>
       <p>🐾 Your <b>helpers</b>, your <b>workshops</b> and the <b>den's passive income</b> keep working while you are away. Come back to harvest and restart recipes several times a day!</p>
@@ -5259,6 +5262,13 @@ function nextPopup() {
 // série de connexion telle qu'elle est aujourd'hui (elle retombe à 0 si le joueur a sauté un jour)
 function curStreak() { const dn = dayNum(); return S.daily.last === dn || S.daily.last === dn - 1 ? S.daily.streak : 0; }
 const PUP = { x: BERG.x + 190, y: BERG.y + 140, tx: 0, ty: 0, face: 1, moving: false, wait: 2, sleep: 0, hop: 0, near: false };
+// portée : un nouveau louveteau tous les 7 jours de série, 5 au maximum, chacun avec son bandana
+const PUP_MAX = 5;
+const BANDANAS = [
+  { c: '#d8342c', d: '#8e1d18', n: L('rouge', 'red') }, { c: '#2f6fd6', d: '#1a3f80', n: L('bleu', 'blue') }, { c: '#2fa84f', d: '#196330', n: L('vert', 'green') },
+  { c: '#f2b81e', d: '#9a6a08', n: L('jaune', 'yellow') }, { c: '#8e44c8', d: '#53237a', n: L('violet', 'purple') }];
+const PUPS = [PUP, ...[1, 2, 3, 4].map(i => ({ x: BERG.x + 60 + i * 45, y: BERG.y + 90 + (i % 2) * 50, tx: 0, ty: 0, face: i % 2 ? -1 : 1, moving: false, wait: 1 + i, sleep: 0, hop: 0 }))];
+const pupCount = () => S.pup ? Math.max(1, Math.min(PUP_MAX, S.pupN || 1)) : 0;
 // paille du sol, tirée une fois pour toutes
 const STRAW = (() => { const r = mulberry32(7), a = []; for (let i = 0; i < 260; i++) a.push([BERG.x + 14 + r() * (BERG.w - 28), BERG.y + 40 + r() * (BERG.h - 50), r() * TAU, 5 + r() * 9, r() < .5 ? '#e8c46a' : r() < .5 ? '#d9a948' : '#f3dc8e']); return a; })();
 function drawBergGround(vx0, vy0, vx1, vy1) {
@@ -5274,7 +5284,7 @@ function drawBergGround(vx0, vy0, vx1, vy1) {
   ell(nx, ny + 4, 40, 14, 'rgba(90,60,20,.3)'); ell(nx, ny, 36, 12, '#b88a3c'); ell(nx, ny - 2, 28, 8, '#e3bd62');
   woodFence(B.x, B.y + 30, B.w, B.h - 26);
   // panneau
-  const sx = B.x + B.w / 2, lab = L('BERGERIE DU LOUVETEAU', "PUP'S SHEEPFOLD");
+  const sx = B.x + B.w / 2, lab = pupCount() > 1 ? L(`BERGERIE · ${pupCount()}/${PUP_MAX} LOUVETEAUX`, `SHEEPFOLD · ${pupCount()}/${PUP_MAX} PUPS`) : L('BERGERIE DU LOUVETEAU', "PUP'S SHEEPFOLD");
   ctx.font = '900 13px system-ui,"Segoe UI",Roboto,sans-serif'; const tw = Math.max(220, ctx.measureText(lab).width + 30);
   woodSign(sx - tw / 2, B.y - 14, tw, 44);
   ctx.fillStyle = '#fff4dd'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lab, sx, B.y);
@@ -5287,7 +5297,7 @@ function drawBergGround(vx0, vy0, vx1, vy1) {
 }
 function bergObjs() {
   const B = BERG, a = [{ k: 'barn', x: B.x + 58, y: B.y + 112 }, { k: 'hay', x: B.x + B.w - 46, y: B.y + 82 }, { k: 'hay', x: B.x + B.w - 80, y: B.y + 100 }, { k: 'sheaf', x: B.x + 34, y: B.y + 178 }];
-  if (S.pup) a.push({ k: 'pup', x: PUP.x, y: PUP.y }); else a.push({ k: 'wait', x: B.x + 90, y: B.y + 151 });
+  if (S.pup) for (let i = 0; i < pupCount(); i++) a.push({ k: 'pup', x: PUPS[i].x, y: PUPS[i].y, i }); else a.push({ k: 'wait', x: B.x + 90, y: B.y + 151 });
   return a;
 }
 function drawBergObj(o) {
@@ -5300,15 +5310,46 @@ function drawBergObj(o) {
     ctx.beginPath(); ctx.arc(o.x, o.y - 34 + b, 6, Math.PI, 0); ctx.stroke(); return;
   }
   // le louveteau : le loup du joueur en tout petit, qui trotte, s'assied et fait la sieste
+  const Q = PUPS[o.i] || PUP, bd = BANDANAS[o.i] || BANDANAS[0];
   ctx.save(); ctx.translate(o.x, o.y); ctx.scale(.55, .55);
-  drawCanine(0, 0, PUP.face, G.t * 1.4, PUP.moving, Object.assign({}, (SKINS[0] || {}).pal || {}, { spr: 'wolf', closed: PUP.sleep > 0 }));
+  drawCanine(0, 0, Q.face, G.t * 1.4 + o.i * .7, Q.moving, Object.assign({}, (SKINS[0] || {}).pal || {}, { spr: 'wolf', closed: Q.sleep > 0 }));
+  drawBandana(Q, bd);
   ctx.restore();
-  if (pupLeft() < 12 * 3600e3) {   // bulle « j'ai faim » avec un morceau de viande
+  if (o.i === 0 && pupLeft() < 12 * 3600e3) {   // bulle « j'ai faim » avec un morceau de viande
     const by = o.y - 64 + Math.sin(G.t * 3) * 2; ctx.fillStyle = '#fff'; ctx.strokeStyle = OUT; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(o.x + 18, by, 15, 0, TAU); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(o.x + 8, by + 11); ctx.lineTo(o.x + 4, by + 22); ctx.lineTo(o.x + 15, by + 13); ctx.fill();
     if (!drawArt('steak', o.x + 18, by + 9, 18, 1, { shadow: false })) { ctx.fillStyle = '#b84a3a'; ctx.beginPath(); ctx.ellipse(o.x + 18, by, 9, 6, 0, 0, TAU); ctx.fill(); }
   }
-  if (PUP.sleep > 0 && Math.floor(G.t * 1.5) % 2) { ctx.font = '800 13px Georgia,serif'; ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.textAlign = 'center'; ctx.fillText('z', o.x + 16, o.y - 36 - (G.t * 10 % 10)); }
+  if (Q.sleep > 0 && Math.floor(G.t * 1.5 + o.i) % 2) { ctx.font = '800 13px Georgia,serif'; ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.textAlign = 'center'; ctx.fillText('z', o.x + 16, o.y - 36 - (G.t * 10 % 10)); }
+}
+// bandana noué au cou (repère du sprite du loup, échelle 1 avant le ×0,55)
+function drawBandana(Q, bd) {
+  const H = 74, moving = Q.moving, bob = moving ? Math.abs(Math.sin((G.t * 1.4) * 12)) * 4 : 0;
+  ctx.save(); ctx.translate(0, -bob); ctx.scale(Q.face, 1);
+  const nx = H * .04, ny = -H * .6;
+  ctx.scale(1.2, 1.2); ctx.translate(nx * (1 / 1.2 - 1), ny * (1 / 1.2 - 1));
+  ctx.lineWidth = 2; ctx.strokeStyle = bd.d; ctx.fillStyle = bd.c; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(nx - 13, ny - 6); ctx.quadraticCurveTo(nx, ny + 2, nx + 14, ny - 8); ctx.lineTo(nx + 11, ny - 1); ctx.lineTo(nx + 1, ny + 15); ctx.lineTo(nx - 11, ny + 1); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.75)'; for (const [dx, dy] of [[-4, 1], [4, 0], [1, 7]]) { ctx.beginPath(); ctx.arc(nx + dx, ny + dy, 1.6, 0, TAU); ctx.fill(); }
+  ctx.restore();
+}
+function movePup(Q, B, near, inside, dt) {
+  if (Q.sleep > 0) { Q.sleep -= dt; Q.moving = false; return; }
+  if (Q.wait > 0) { Q.wait -= dt; Q.moving = false; if (Q.wait <= 0) { if (!near && R() < .25) { Q.sleep = 8 + R() * 10; Q.tx = B.x + 70 + R() * 50; Q.ty = B.y + 140 + R() * 16; } else { Q.tx = B.x + 40 + R() * (B.w - 80); Q.ty = B.y + 70 + R() * (B.h - 90); } } return; }
+  const dx = Q.tx - Q.x, dy = Q.ty - Q.y, d = Math.hypot(dx, dy);
+  if (d < 3) { Q.moving = false; Q.wait = .8 + R() * 2.5; if (near && inside) { Q.tx = clamp(P.x + (R() - .5) * 90, B.x + 30, B.x + B.w - 30); Q.ty = clamp(P.y + 10 + (R() - .5) * 40, B.y + 60, B.y + B.h - 18); Q.wait = .4 + R() * .6; } return; }
+  const sp = near ? 80 : 38; Q.x += dx / d * Math.min(d, sp * dt); Q.y += dy / d * Math.min(d, sp * dt); Q.moving = true; if (Math.abs(dx) > 1) Q.face = dx > 0 ? 1 : -1;
+}
+// un nouveau louveteau rejoint la portée (appelé quand la série du jour atteint un multiple de 7)
+function addPup() {
+  const dn = dayNum();
+  if (!S.pup || S.pup === dn || S.pupAdd === dn || pupCount() >= PUP_MAX || S.daily.streak < PUP_DAYS || S.daily.streak % PUP_DAYS) return;
+  S.pupN = pupCount() + 1; S.pupAdd = dn; S.pupMeat += 1; save(true);
+  const bd = BANDANAS[S.pupN - 1], Q = PUPS[S.pupN - 1]; Q.x = BERG.x + 120; Q.y = BERG.y + 130;
+  Tel.send('pup_unlocked', { streak: Math.min(S.daily.streak, 99), pups: S.pupN });
+  popup(L(`<img src="img/wolf.png?v=${ART_V}" alt="" style="height:96px;transform:scale(.8)"><h2>Un nouveau bébé loup !</h2><p>Encore <b>${PUP_DAYS} jours de suite</b> : un louveteau au <b style="color:${bd.c}">bandana ${bd.n}</b> rejoint la bergerie. Tu as maintenant <b>${S.pupN} louveteau${S.pupN > 1 ? 'x' : ''}</b> sur ${PUP_MAX}.</p><p class="sub">Chacun t'apporte 3 os dorés par jour quand tu passes les voir. Le marchand t'offre 1 viande. Un repas nourrit toute la portée pour 2 jours.${S.pupN < PUP_MAX ? ` Prochain louveteau : encore ${PUP_DAYS} jours de suite.` : ' La portée est au complet !'}</p>`,
+    `<img src="img/wolf.png?v=${ART_V}" alt="" style="height:96px;transform:scale(.8)"><h2>A new baby wolf!</h2><p>Another <b>${PUP_DAYS} days in a row</b>: a pup with a <b style="color:${bd.c}">${bd.n} bandana</b> joins the sheepfold. You now have <b>${S.pupN} pup${S.pupN > 1 ? 's' : ''}</b> out of ${PUP_MAX}.</p><p class="sub">Each one brings you 3 golden bones a day when you visit. The merchant gives you 1 meat. One meal feeds the whole litter for 2 days.${S.pupN < PUP_MAX ? ` Next pup: another ${PUP_DAYS} days in a row.` : ' The litter is complete!'}</p>`),
+    [{ label: L('Aller les voir', 'Go see them'), cls: 'orange', fn: () => { G.pupGuide = true; } }]);
 }
 // petit comportement du louveteau, et accueil quand le loup entre dans l'enclos
 function updatePup(dt) {
@@ -5320,13 +5361,14 @@ function updatePup(dt) {
     else if (!S.pup) toast(L(`Reviens jouer ${PUP_DAYS} jours de suite : un bébé loup viendra vivre dans cette bergerie ! (série : ${Math.min(PUP_DAYS, curStreak())}/${PUP_DAYS})`, `Come back and play ${PUP_DAYS} days in a row: a baby wolf will come and live in this sheepfold! (streak: ${Math.min(PUP_DAYS, curStreak())}/${PUP_DAYS})`), 'gold', 4200);
     else {
       PUP.sleep = 0; PUP.tx = P.x; PUP.ty = clamp(P.y, B.y + 60, B.y + B.h - 20); PUP.wait = 0;
-      if (S.pupPet !== dayNum()) { S.pupPet = dayNum(); S.bones += 3; sfx('legend'); toast(L('Ton louveteau te fait la fête et t\'apporte 3 os dorés !', 'Your pup is thrilled to see you and brings you 3 golden bones!'), 'legend', 3600); updateHUD(); save(); }
+      if (S.pupPet !== dayNum()) { S.pupPet = dayNum(); const nb = 3 * pupCount(); S.bones += nb; sfx('legend'); toast(pupCount() > 1 ? L(`Tes ${pupCount()} louveteaux te font la fête et t'apportent ${nb} os dorés !`, `Your ${pupCount()} pups are thrilled to see you and bring you ${nb} golden bones!`) : L('Ton louveteau te fait la fête et t\'apporte 3 os dorés !', 'Your pup is thrilled to see you and brings you 3 golden bones!'), 'legend', 3600); updateHUD(); save(); }
       else if (pupLeft() < 24 * 3600e3) { sfx('click'); toast(S.pupMeat > 0 ? L('Ton louveteau a faim : appuie sur « Nourrir le louveteau » !', 'Your pup is hungry: press "Feed the pup"!') : L('Ton louveteau a faim ! Achète de la viande chez le marchand ambulant (le blaireau).', 'Your pup is hungry! Buy meat from the traveling merchant (the badger).'), 'gold', 3600); }
       else { sfx('click'); toast(L('Ton louveteau remue la queue en te voyant !', 'Your pup wags its tail when it sees you!'), 'gold'); }
     }
   } else if (!inside && dist(P.x, P.y, B.x + B.w / 2, B.y + B.h / 2) > 260) PUP.near = false;
   if (!S.pup) return;
   if (PUP.near && inside && R() < dt * 2) G.parts.push({ x: PUP.x + (R() - .5) * 14, y: PUP.y - 34, vx: (R() - .5) * 20, vy: -34, t: 0, life: .9, c: '#ff7a9a', s: 3, g: -10 });
+  for (let i = 1; i < pupCount(); i++) movePup(PUPS[i], B, PUP.near, inside, dt);
   if (PUP.sleep > 0) { PUP.sleep -= dt; PUP.moving = false; return; }
   if (PUP.wait > 0) { PUP.wait -= dt; PUP.moving = false; if (PUP.wait <= 0) { if (!PUP.near && R() < .25) { PUP.sleep = 8 + R() * 10; PUP.tx = B.x + 90; PUP.ty = B.y + 148; } else { PUP.tx = B.x + 40 + R() * (B.w - 80); PUP.ty = B.y + 70 + R() * (B.h - 90); } } return; }
   const dx = PUP.tx - PUP.x, dy = PUP.ty - PUP.y, d = Math.hypot(dx, dy);
@@ -5362,9 +5404,9 @@ function countPupReturn() {
 function feedPup() {
   if (!S.pup) return;
   if (S.pupMeat < 1) { sfx('no'); toast(L('Tu n\'as pas de viande : achète-en chez le marchand ambulant !', "You have no meat: buy some from the traveling merchant!"), 'bad', 3200); openPanel('merchant'); return; }
-  S.pupMeat--; S.pupFed = Date.now(); sfx('legend'); PUP.sleep = 0;
+  S.pupMeat--; S.pupFed = Date.now(); sfx('legend'); PUPS.forEach(q => q.sleep = 0);
   for (let i = 0; i < 14; i++) G.parts.push({ x: PUP.x + (R() - .5) * 20, y: PUP.y - 30, vx: (R() - .5) * 60, vy: -50 - R() * 30, t: 0, life: 1, c: i % 2 ? '#ff7a9a' : '#ffd34a', s: 3, g: 40 });
-  toast(L(`Miam ! Ton louveteau est rassasié pour 2 jours. (viande restante : ${S.pupMeat})`, `Yum! Your pup is full for 2 days. (meat left: ${S.pupMeat})`), 'legend', 3200);
+  toast(pupCount() > 1 ? L(`Miam ! Tes ${pupCount()} louveteaux sont rassasiés pour 2 jours. (viande restante : ${S.pupMeat})`, `Yum! Your ${pupCount()} pups are full for 2 days. (meat left: ${S.pupMeat})`) : L(`Miam ! Ton louveteau est rassasié pour 2 jours. (viande restante : ${S.pupMeat})`, `Yum! Your pup is full for 2 days. (meat left: ${S.pupMeat})`), 'legend', 3200);
   Tel.send('pup_fed', { meat: Math.min(99, S.pupMeat) }); updateHUD(); save();
 }
 function buyMeat(n) {
@@ -5386,6 +5428,7 @@ function showDaily() {
   if (S.daily.claimed === dn) return;
   if (S.daily.last !== dn) { S.daily.streak = S.daily.last === dn - 1 ? S.daily.streak + 1 : 1; S.daily.last = dn; checkAch(); }
   if (!S.pup && S.daily.streak >= PUP_DAYS) setTimeout(checkPup, 50);
+  else if (S.pup && S.daily.streak >= PUP_DAYS && S.daily.streak % PUP_DAYS === 0) setTimeout(addPup, 60);
   const day = (S.daily.streak - 1) % 30 + 1, r = calReward(day);
   let cells = '';
   for (let d = 1; d <= 30; d++) { const c = calReward(d); cells += L(`<div class="day ${d < day ? 'past' : d === day ? 'cur' : ''} ${[7, 14, 21, 30].includes(d) ? 'big' : ''}">J${d}<div class="de">${d < day ? '✅' : c.e}</div></div>`, `<div class="day ${d < day ? 'past' : d === day ? 'cur' : ''} ${[7, 14, 21, 30].includes(d) ? 'big' : ''}">D${d}<div class="de">${d < day ? '✅' : c.e}</div></div>`); }
