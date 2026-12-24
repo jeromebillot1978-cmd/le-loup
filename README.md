@@ -113,3 +113,9 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Télémétrie : `pup_unlocked`, `pup_fed`, `pup_lost`, `pup_returned`.
 - Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
 - Version 1.3.0 (Playgama) : écran titre, bergerie et louveteau à nourrir.
+
+## Téléphone plus lisible et plus fluide (1.3.1, 24 décembre)
+- Vertical : une seule carte compacte en haut à gauche (ressources sur une ligne + sac), petits boutons de menu et mini-carte réduite ; bouton d'action, conseil et messages empilés en bas au centre ; boutons de pouvoirs et joystick plus petits.
+- Les conseils ne restent que 7 s sur téléphone, puis reviennent 7 s chaque minute tant qu'ils sont utiles.
+- Pluie d'or : deux fois moins de pièces au sol sur téléphone, mais chacune vaut double (même gain) ; moins de pièces et de rayons à l'écran.
+- Fluidité : résolution de rendu plafonnée à 1,5 sur téléphone, baisse automatique si le jeu passe sous ~40 images/s, plus de flou derrière les panneaux, calque de nuit à mi-résolution.

@@ -526,3 +526,53 @@ img.ico{display:block;width:34px;height:34px;object-fit:contain;pointer-events:n
 .pup-note img{width:54px;height:54px;object-fit:contain;flex:none;transform:scaleX(-1)}
 .pup-note small{display:block;margin-top:3px;color:#ffd36a;font-weight:700}
 .pup-note:empty{display:none}
+
+/* ===== Téléphone (24 déc.) : interface allégée pour voir le jeu, et rendu plus léger ===== */
+/* le flou derrière les panneaux coûte cher aux téléphones : on le remplace par un fond un peu plus opaque */
+body.touch .card,body.touch #gift-btn,body.touch #hint,body.touch #order,body.touch .menu-btns button,body.touch #minimap,body.touch .pw,body.touch .toast,body.touch #stamina,body.touch #event-banner{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+body.touch .res span:has(#h-frag){display:none}
+@media (max-width:760px) and (orientation:portrait){
+  /* en haut à gauche : une seule carte compacte (ressources + sac), le reste du monde reste visible */
+  body.touch #hud-left{width:calc(100vw - 132px);max-width:250px;gap:3px;top:max(6px,env(safe-area-inset-top));left:max(6px,env(safe-area-inset-left))}
+  body.touch .player-card{display:none}
+  body.touch .card{padding:3px 7px;border-radius:9px}
+  body.touch .res{display:flex;flex-wrap:wrap;gap:0 8px;font-size:10.5px;line-height:1.5}
+  body.touch .res span{gap:2px}
+  body.touch .res span:has(#h-wheat){display:none}
+  body.touch .res img.emo,body.touch .res img.ico,body.touch #h-bagcard img.emo{width:13px;height:13px;vertical-align:-2px}
+  body.touch .bag{font-size:10.5px;gap:5px}body.touch .bagbar{height:4px}
+  body.touch #gift-btn{top:calc(max(6px,env(safe-area-inset-top)) + 64px);left:max(6px,env(safe-area-inset-left));padding:2px 7px;gap:4px;min-width:0;border-radius:9px}
+  body.touch #gift-btn i{font-size:13px}body.touch #gift-btn b,body.touch #gift-btn small{font-size:9px}
+  body.touch #order{top:calc(max(6px,env(safe-area-inset-top)) + 96px);left:max(6px,env(safe-area-inset-left));width:min(200px,54vw);padding:3px 7px 4px}
+  body.touch #order b{font-size:10px}body.touch #order small{font-size:9px}body.touch #order .o-top>i{font-size:14px}body.touch #order .o-top>span{font-size:11px}body.touch #order .o-bar{margin-top:3px;height:3px}
+  body.touch #hud-right{top:max(6px,env(safe-area-inset-top));right:max(6px,env(safe-area-inset-right));gap:4px}
+  body.touch .menu-btns{max-width:118px;gap:3px}
+  body.touch .menu-btns button{width:32px;height:32px}
+  body.touch .menu-btns button img.emo,body.touch .menu-btns button img.ico{width:22px;height:22px}
+  body.touch .menu-btns .badge{transform:scale(.7)}
+  body.touch #minimap{width:70px;height:70px;border-width:3px}
+  /* en bas au centre, de bas en haut : bouton d'action, conseil, messages */
+  body.touch #ctx-btn{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 104px)!important;font-size:11px!important;padding:5px 11px!important}
+  body.touch #hud-top{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 140px);max-width:66vw}
+  body.touch #hint{font-size:10.5px!important;padding:3px 8px!important;line-height:1.3}
+  body.touch #hint.intro{font-size:12.5px;padding:5px 10px}
+  body.touch #toasts{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 190px);width:min(70vw,300px);gap:3px}
+  body.touch .toast{font-size:10px;padding:3px 8px;line-height:1.3}
+  body.touch #powers{gap:5px;right:max(8px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom))}
+  body.touch .pw{width:44px;height:44px}body.touch .pw.big{width:56px;height:56px}body.touch .pw small{font-size:7px;margin-top:1px}
+  body.touch #joy-base{width:88px;height:88px}body.touch #joy-knob{width:40px;height:40px}
+  body.touch #zone-title{font-size:17px}
+  body.touch #stamina{width:110px;height:4px}
+}
+@media (max-height:460px) and (orientation:landscape){
+  body.touch #hud-left{max-width:30vw}
+  body.touch .res img.emo,body.touch .res img.ico{width:13px;height:13px}
+  body.touch .menu-btns button{width:32px;height:32px}
+  body.touch .menu-btns button img.emo,body.touch .menu-btns button img.ico{width:22px;height:22px}
+  body.touch #minimap{width:74px;height:74px;border-width:3px}
+  body.touch #hud-top{max-width:30vw}
+  body.touch #hint{font-size:10px;padding:3px 8px}
+  body.touch #order{width:min(230px,24vw)}
+  body.touch .pw{width:40px;height:40px}body.touch .pw.big{width:50px;height:50px}
+  body.touch #joy-base{width:86px;height:86px}body.touch #joy-knob{width:38px;height:38px}
+}

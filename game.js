@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.3.0';
+const GAME_VERSION = '1.3.1';
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 const PLAT_LANG = (() => { try { if (CG) return (CG.user && CG.user.systemInfo && CG.user.systemInfo.locale) || 'en'; if (BRIDGE_READY) return bridge.platform.language || 'en'; } catch (e) { } return 'en'; })();
 // langue choisie par le joueur dans les Réglages (prioritaire), sinon celle de la plateforme
@@ -2471,13 +2471,15 @@ function updateEvents(dt) {
   if (G.rainT > 0) {
     G.rainT -= dt;
     // averse dense : de plus en plus forte, avec des sacs d'or (jackpots)
-    G.rainAcc = (G.rainAcc || 0) + dt * (10 + 8 * (1 - G.rainT / RAIN_LEN));
+    // sur téléphone : deux fois moins de pièces au sol, mais chacune vaut double (même gain, écran plus lisible et plus fluide)
+    const rk = document.body.classList.contains('touch') ? .5 : 1;
+    G.rainAcc = (G.rainAcc || 0) + dt * (10 + 8 * (1 - G.rainT / RAIN_LEN)) * rk;
     while (G.rainAcc >= 1) {
       G.rainAcc--;
       const a = R() * TAU, r = 50 + R() * 400, x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r, zi = zoneAt(x, y);
       if (!unlocked(zi) || blocked(x, y, 12)) continue;
       const it = spawnItem(zi, x, y, 'coin'); it.drop = 1 + R() * .7; it.rain = true;
-      it.a = Math.round(it.a + 2 + S.den * 1.5); if (R() < .07) { it.big = true; it.a *= 8; }
+      it.a = Math.round((it.a + 2 + S.den * 1.5) / rk); if (R() < .07) { it.big = true; it.a *= 8; }
     }
     if (G.rainT <= 0) { G.rainClean = 30; toast(L(`🌤️ Fin de la pluie d'or : ${G.rainCnt || 0} pièces ramassées, +${fmt(G.rainGot || 0)} 🪙`, `🌤️ Gold rain over: ${G.rainCnt || 0} coins collected, +${fmt(G.rainGot || 0)} 🪙`), 'gold', 4000); sfx('deposit'); }
   } else {
@@ -2561,9 +2563,12 @@ function updateTutorial(dt) {
   else if (S.tut < 3) tip = TUTO[S.tut]();
   else if (S.ftut < FTUTO.length) tip = FTUTO[S.ftut]();
   else if (S.tut < TUTO.length) tip = TUTO[S.tut]();
-  if (tip) { if (h.textContent !== tip) h.textContent = tip; h.classList.remove('hidden'); }
-  else if (S.bag.length >= bagCap()) { const txt = L('🎒 Sac plein ! Rapporte ton butin à la tanière', '🎒 Bag full! Bring your loot back to the den'); if (h.textContent !== txt) h.textContent = txt; h.classList.remove('hidden'); }
-  else h.classList.add('hidden');
+  if (!tip && S.bag.length >= bagCap()) tip = L('🎒 Sac plein ! Rapporte ton butin à la tanière', '🎒 Bag full! Bring your loot back to the den');
+  if (!tip) { h.classList.add('hidden'); G.hintKey = null; return; }
+  if (G.hintKey !== tip) { G.hintKey = tip; G.hintSince = G.t; h.textContent = tip; }
+  // sur téléphone, un conseil ne reste affiché que 7 s, puis revient 7 s chaque minute tant qu'il est utile (l'écran reste dégagé)
+  const age = G.t - (G.hintSince || 0), quiet = document.body.classList.contains('touch') && age > 7 && (age % 60) > 7;
+  h.classList.toggle('hidden', quiet);
 }
 
 /* ================= Rendu ================= */
@@ -4177,7 +4182,7 @@ const light = (x, y, r, c) => { if (NIGHT > .01) G.lights.push({ x, y, r, c }); 
 const NC = document.createElement('canvas'), nctx = NC.getContext('2d');
 function drawNight(vx0, vy0) {
   if (NIGHT < .01) return;
-  const W = Math.round(VW * DPR), H = Math.round(VH * DPR), k = SCALE * DPR;
+  const ND = Math.min(DPR, 1) * .5, W = Math.round(VW * ND), H = Math.round(VH * ND), k = SCALE * ND;
   if (NC.width !== W || NC.height !== H) { NC.width = W; NC.height = H; }
   nctx.setTransform(1, 0, 0, 1, 0, 0); nctx.globalCompositeOperation = 'source-over'; nctx.clearRect(0, 0, W, H);
   nctx.fillStyle = `rgba(8,14,40,${.68 * NIGHT})`; nctx.fillRect(0, 0, W, H);
@@ -4192,7 +4197,7 @@ function drawNight(vx0, vy0) {
     g.addColorStop(0, 'rgba(0,0,0,.95)'); g.addColorStop(.4, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)');
     nctx.fillStyle = g; nctx.fillRect(x - r, y - r, 2 * r, 2 * r);
   }
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.save(); ctx.setTransform(cvs.width / W, 0, 0, cvs.height / H, 0, 0); ctx.imageSmoothingEnabled = true;
   ctx.drawImage(NC, 0, 0);
   // halo chaud des lampes et fenêtres
   ctx.globalCompositeOperation = 'lighter';
@@ -4211,13 +4216,14 @@ function drawRainFx() {
   if (k > 0) {
     ctx.fillStyle = `rgba(255,196,70,${.1 * k + Math.sin(G.t * 3) * .02})`; ctx.fillRect(0, 0, VW, VH);
     ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 5; i++) {
+    const lite = document.body.classList.contains('touch');
+    for (let i = 0; i < (lite ? 2 : 5); i++) {
       const x = ((i * 0.23 + G.t * .02) % 1.2 - .1) * VW, w = 60 + i * 25;
       const g = ctx.createLinearGradient(x, 0, x + 200, VH); g.addColorStop(0, `rgba(255,220,130,${.1 * k})`); g.addColorStop(1, 'rgba(255,220,130,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + w, 0); ctx.lineTo(x + w + 260, VH); ctx.lineTo(x + 260, VH); ctx.fill();
     }
     ctx.globalCompositeOperation = 'source-over';
-    if (RAINFX.length < 70 && R() < .9) RAINFX.push({ x: R() * VW, y: -20, v: 260 + R() * 260, r: R() * TAU, s: 12 + R() * 12 });
+    if (RAINFX.length < (lite ? 18 : 70) && R() < (lite ? .35 : .9)) RAINFX.push({ x: R() * VW, y: -20, v: 260 + R() * 260, r: R() * TAU, s: 12 + R() * 12 });
   }
   for (let i = RAINFX.length - 1; i >= 0; i--) {
     const c = RAINFX[i]; c.y += c.v / 60; c.r += .15;
@@ -4237,7 +4243,7 @@ function drawRainFx() {
     ctx.restore();
   }
   if (on) {
-    const w = Math.min(320, VW - 40, VH < 460 ? VW * .24 : 999), x = VW / 2 - w / 2, y = VH < 460 ? 8 : document.body.classList.contains('touch') ? 252 : 52;
+    const tch = document.body.classList.contains('touch'), w = Math.min(tch ? 210 : 320, VW - 40, VH < 460 ? VW * .24 : 999), x = VW / 2 - w / 2, y = VH < 460 ? 8 : tch ? 120 : 52;
     ctx.fillStyle = 'rgba(26,22,14,.78)'; ctx.beginPath(); ctx.roundRect(x, y, w, 40, 20); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.roundRect(x + 8, y + 30, w - 16, 5, 3); ctx.fill();
     const g = ctx.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, '#f2a93b'); g.addColorStop(1, '#ffe27a');
@@ -5168,15 +5174,18 @@ function genQuests() {
 
 /* ================= Boucle ================= */
 function resize() {
-  DPR = Math.min(2, window.devicePixelRatio || 1); VW = innerWidth; VH = innerHeight;
+  DPR = Math.max(1, Math.min(document.body.classList.contains('touch') ? 1.5 : 2, window.devicePixelRatio || 1) * (G.qual || 1)); VW = innerWidth; VH = innerHeight;
   cvs.width = Math.round(VW * DPR); cvs.height = Math.round(VH * DPR); cvs.style.width = VW + 'px'; cvs.style.height = VH + 'px';
   SCALE = clamp(Math.min(VW / 980, VH / 640), .58, 1.3);
 }
 addEventListener('resize', resize);
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  const rawDt = (now - last) / 1000, dt = Math.min(.05, rawDt); last = now;
   G.t += dt;
+  // qualité adaptative : si l'appareil peine (moins de ~40 images/s pendant 4 s), on baisse la résolution de rendu
+  if (!document.hidden && rawDt < .5) { G.fpsN = (G.fpsN || 0) + 1; G.fpsT = (G.fpsT || 0) + rawDt;
+    if (G.fpsT > 4) { const avg = G.fpsT / G.fpsN; G.fpsN = 0; G.fpsT = 0; if (avg > 1 / 40 && (G.qual || 1) > .6) { G.qual = Math.max(.6, (G.qual || 1) - .2); resize(); } } }
   if (G.state === 'play' && !platformHold()) {
     tickEconomy(dt); updateGifts(dt);
     G.panelT -= dt;
