@@ -4,7 +4,8 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.5.0';
+const GAME_VERSION = '1.5.1';
+const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 const PLAT_LANG = (() => { try { if (CG) return (CG.user && CG.user.systemInfo && CG.user.systemInfo.locale) || 'en'; if (BRIDGE_READY) return bridge.platform.language || 'en'; } catch (e) { } return 'en'; })();
 // langue choisie par le joueur dans les Réglages (prioritaire), sinon celle de la plateforme
@@ -2708,7 +2709,7 @@ function updateEvents(dt) {
     G.rainNext -= dt;
     if (G.rainNext <= 12 && !G.rainWarn && S.tut >= 3 && S.intro >= 3) { G.rainWarn = true; toast(L('☁️✨ Des nuages dorés approchent… Prépare-toi !', '☁️✨ Golden clouds are coming… Get ready!')); tone(330, .6, 'sine', .05, 0, 1.5); }
     if (G.rainNext <= 0 && S.tut >= 3 && S.intro >= 3) {
-      G.rainT = RAIN_LEN; G.rainNext = 300; G.rainWarn = false; G.rainGot = 0; G.rainCnt = 0; G.rainBanner = 2.8; G.shake = 14;
+      G.rainT = RAIN_LEN; G.rainNext = G.time >= RAIN_SLOW_AFTER ? 600 : 300;   // toutes les 5 min, puis toutes les 10 min après 25 min de jeu dans la session G.rainWarn = false; G.rainGot = 0; G.rainCnt = 0; G.rainBanner = 2.8; G.shake = 14;
       sfx('rainstart'); confetti(P.x, P.y - 60, 60, ['#ffd34a', '#ffe9a0', '#f2a93b']);
     }
   }

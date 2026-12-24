@@ -114,6 +114,9 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
 - Version 1.3.0 (Playgama) : écran titre, bergerie et louveteau à nourrir.
 
+## Pluie d'or (1.5.1, 24 décembre)
+- La pluie d'or tombe toutes les 5 minutes pendant les 25 premières minutes de jeu de la session, puis toutes les 10 minutes.
+
 ## Bâtiments et graines exceptionnelles (1.5.0, 24 décembre)
 - **4 grands bâtiments** à construire dans les nouveaux territoires, 3 niveaux chacun (chantier en temps réel : 2 min, 10 min, 30 min), qui produisent tout seuls, même hors ligne (12 h de stock) : 🍰 Confiserie royale (pièces), 🏺 Caravansérail (bois et pierre), 🌙 Observatoire des Nuages (os dorés et fragments), 🏰 Palais du Festin (pièces et graines exceptionnelles). On récolte en passant devant ; fiches dans le menu Ateliers.
 - **🌠 Jardin des Merveilles** (Vergers Sucrés, tanière 14) : 4 parcelles pour la nouvelle **graine exceptionnelle**, la plus précieuse du jeu (récolte toutes les 48 h, ×22 en pièces contre ×8 pour le Jardin légendaire, + os et fragments). Graines : Palais du Festin, marchand ambulant (140 🦴), défis 15 à 30 réussis à 3 ⭐, coffres rares.
