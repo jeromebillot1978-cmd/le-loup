@@ -114,6 +114,11 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
 - Version 1.3.0 (Playgama) : écran titre, bergerie et louveteau à nourrir.
 
+## Territoires du sud agrandis et nouveaux champs (1.6.0, 24 décembre)
+- Les 4 territoires du sud sont plus grands (900 × 1500 au lieu de 900 × 900, le monde fait maintenant 5100 de haut) : deux fois plus de maisons, plus d'arbres, de buissons et de chiens, une seconde route est-ouest.
+- **Un champ régional par territoire** (6 parcelles, 3 gratuites, avec son puits) et **8 nouvelles cultures précieuses** : 🍓 Fraise d'or et 🌸 Fleur de sucre (Vergers), 🌰 Dattier et 🏵️ Safran (Désert), ☁️ Coton des nuages et 💠 Baie céleste (Nuages), 🌰 Truffe royale et 🍇 Raisin d'or (Festin).
+- Deux tanières-relais de plus : Désert des Épices et Grand Festin.
+
 ## Pluie d'or (1.5.1, 24 décembre)
 - La pluie d'or tombe toutes les 5 minutes pendant les 25 premières minutes de jeu de la session, puis toutes les 10 minutes.
 

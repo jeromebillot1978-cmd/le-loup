@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.5.1';
+const GAME_VERSION = '1.6.0';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 const PLAT_LANG = (() => { try { if (CG) return (CG.user && CG.user.systemInfo && CG.user.systemInfo.locale) || 'en'; if (BRIDGE_READY) return bridge.platform.language || 'en'; } catch (e) { } return 'en'; })();
@@ -63,7 +63,7 @@ function shade(hex, amt) {
 }
 
 /* ================= Données ================= */
-const W_WORLD = 3600, H_WORLD = 4500;   // une rangée de territoires ajoutée au sud (y 3600 à 4500)
+const W_WORLD = 3600, H_WORLD = 5100;   // une rangée de grands territoires ajoutée au sud (y 3600 à 5100)
 const DEN_MAX = 20;
 const RARITY = [
   { n: L('Commun', 'Common'), c: '#9aa5b1', w: 62 },
@@ -115,13 +115,13 @@ const ZONES = [
   { n: L('Le Volcan Gourmand', 'The Gourmet Volcano'), ico: '🌋', x: 2880, y: 2700, w: 720, h: 900, lvl: 13, tier: 6, g: '#45383a', d: [], ground: 'ash', style: 'lavarock', nb: 6, nt: 12, nbush: 3, guards: 3, rivals: ['🦎', '🐉', '🦂'], tree: 'dead', pools: 5, pool: 'lava',
     items: ['steak', 'gigot', 'drumstick', 'sausage', 'turkey'], res: { wood: 1, stone: 5, coin: 5 }, ings: ['lavapepper', 'lavapepper', 'ember'], legend: 'phoenix' },
   // ---- rangée sud (déc. 2026) : territoires de fin de partie, tanière 14 à 19 ----
-  { n: L('Les Vergers Sucrés', 'The Candy Orchards'), ico: '🍰', x: 0, y: 3600, w: 900, h: 900, lvl: 14, tier: 6, g: '#a9b86a', d: [], ground: 'meadow', style: 'house', nb: 5, nt: 20, nbush: 14, guards: 3, rivals: ['🐰', '🦋', '🐝'], tree: 'golden',
+  { n: L('Les Vergers Sucrés', 'The Candy Orchards'), ico: '🍰', x: 0, y: 3600, w: 900, h: 1500, lvl: 14, tier: 6, g: '#a9b86a', d: [], ground: 'meadow', style: 'house', nb: 10, nt: 34, nbush: 24, guards: 5, rivals: ['🐰', '🦋', '🐝'], tree: 'golden',
     items: ['strawberry', 'cherries', 'cake', 'chocolate', 'pie', 'honey', 'crystal', 'royalcake', 'flan'], res: { wood: 3, stone: 3, coin: 6 } },
-  { n: L('Le Désert des Épices', 'The Spice Desert'), ico: '🏺', x: 900, y: 3600, w: 900, h: 900, lvl: 15, tier: 6, g: '#d2b779', d: [], ground: 'sand', style: 'warehouse', nb: 5, nt: 8, nbush: 5, guards: 3, rivals: ['🦎', '🦂', '🐪'], tree: 'palm', pools: 3, pool: 'ice',
+  { n: L('Le Désert des Épices', 'The Spice Desert'), ico: '🏺', x: 900, y: 3600, w: 900, h: 1500, lvl: 15, tier: 6, g: '#d2b779', d: [], ground: 'sand', style: 'warehouse', nb: 10, nt: 14, nbush: 8, guards: 5, rivals: ['🦎', '🦂', '🐪'], tree: 'palm', pools: 5, pool: 'ice',
     items: ['sausage', 'drumstick', 'chestnut', 'pretzel', 'steak', 'amphora', 'gigot', 'turkey'], res: { wood: 1, stone: 5, coin: 6 } },
-  { n: L('La Cité des Nuages', 'The Cloud City'), ico: '☁️', x: 1800, y: 3600, w: 900, h: 900, lvl: 17, tier: 7, g: '#dfe6ef', d: [], ground: 'snow', style: 'chalet', nb: 5, nt: 14, nbush: 8, guards: 4, rivals: ['🦢', '🦉', '🦄'], tree: 'golden',
+  { n: L('La Cité des Nuages', 'The Cloud City'), ico: '☁️', x: 1800, y: 3600, w: 900, h: 1500, lvl: 17, tier: 7, g: '#dfe6ef', d: [], ground: 'snow', style: 'chalet', nb: 10, nt: 24, nbush: 14, guards: 6, rivals: ['🦢', '🦉', '🦄'], tree: 'golden',
     items: ['croissant', 'milk', 'cake', 'honey', 'oyster', 'crystal', 'royalcake', 'flan'], res: { wood: 2, stone: 4, coin: 7 } },
-  { n: L('Le Grand Festin du Roi', 'The King\'s Great Feast'), ico: '👑', x: 2700, y: 3600, w: 900, h: 900, lvl: 19, tier: 7, g: '#c9b07c', d: [], ground: 'plaza', style: 'stall', nb: 12, nt: 8, nbush: 8, guards: 4, rivals: ['🦚', '🐴', '🦁'], tree: 'golden',
+  { n: L('Le Grand Festin du Roi', 'The King\'s Great Feast'), ico: '👑', x: 2700, y: 3600, w: 900, h: 1500, lvl: 19, tier: 7, g: '#c9b07c', d: [], ground: 'plaza', style: 'stall', nb: 24, nt: 14, nbush: 14, guards: 6, rivals: ['🦚', '🐴', '🦁'], tree: 'golden',
     items: ['lobster', 'sushi', 'steak', 'cake', 'royalcake', 'gigot', 'turkey', 'oyster', 'amphora', 'flan'], res: { wood: 2, stone: 4, coin: 9 } },
 ];
 ZONES.forEach(z => { z.d = [shade(z.g, -.08), shade(z.g, .07), shade(z.g, -.16)]; });
@@ -138,11 +138,13 @@ const RELAYS = [
   { x: 2770, y: 3010, zi: 10, n: L('Neiges · Volcan', 'Snows · Volcano') },
   { x: 830, y: 4250, zi: 12, n: L('Vergers · Désert', 'Orchards · Desert') },
   { x: 2630, y: 4250, zi: 14, n: L('Nuages · Festin', 'Clouds · Feast') },
+  { x: 1350, y: 4950, zi: 13, n: L('Désert des Épices', 'Spice Desert') },
+  { x: 3250, y: 4950, zi: 15, n: L('Grand Festin', 'Great Feast') },
 ];
 RELAYS.forEach(r => { r.r = 70; r.area = { x: r.x - 90, y: r.y - 110, w: 180, h: 200 }; });
 const depots = () => [DEPOSIT, ...RELAYS.filter(r => S.den >= ZONES[r.zi].lvl)];
 const nearDepot = (x, y, d) => depots().some(p => dist(x, y, p.x, p.y) < d);
-const ROADS = [{ x1: 330, y1: 1430, x2: 3260, y2: 1430 }, { x1: 700, y1: 0, x2: 700, y2: 4500 }, { x1: 2000, y1: 0, x2: 2000, y2: 4500 }, { x1: 60, y1: 3150, x2: 3540, y2: 3150 }, { x1: 60, y1: 4050, x2: 3540, y2: 4050 }];
+const ROADS = [{ x1: 330, y1: 1430, x2: 3260, y2: 1430 }, { x1: 700, y1: 0, x2: 700, y2: 5100 }, { x1: 2000, y1: 0, x2: 2000, y2: 5100 }, { x1: 60, y1: 3150, x2: 3540, y2: 3150 }, { x1: 60, y1: 4050, x2: 3540, y2: 4050 }, { x1: 60, y1: 4760, x2: 3540, y2: 4760 }];
 // Ferme du loup et ateliers (au village, autour de la tanière)
 const FARM = { x: 30, y: 1540, w: 615, h: 245 };
 const WORKS = { x: 30, y: 940, w: 615, h: 185 };
@@ -328,7 +330,11 @@ const ING = {
   sugarcrystal: { n: L('Cristal sucré', 'Sugar crystal'), e: '💎', v: 32, r: 2 },
   sunflower: { n: L('Graines de tournesol', 'Sunflower seeds'), e: '🌻', v: 12, r: 0 }, pumpkin: { n: L('Citrouille', 'Pumpkin'), e: '🎃', v: 22, r: 1 },
   polarberry: { n: L('Baie polaire', 'Polar berry'), e: '💠', v: 28, r: 1 }, frostflower: { n: L('Fleur de givre', 'Frost flower'), e: '💮', v: 34, r: 2 },
-  firetomato: { n: L('Tomate de feu', 'Fire tomato'), e: '🍅', v: 26, r: 1 }, rareseed: { n: L('Graine rare', 'Rare seed'), e: '🔆', v: 60, r: 1 }, epicseed: { n: L('Graine épique', 'Epic seed'), e: '💠', v: 300, r: 2 }, legseed: { n: L('Graine légendaire', 'Legendary seed'), e: '🌟', v: 1500, r: 3 }, mythseed: { n: L('Graine exceptionnelle', 'Exceptional seed'), e: '🌠', v: 6000, r: 3 }, volcspice: { n: L('Épice volcanique', 'Volcanic spice'), e: '♨️', v: 42, r: 2 },
+  firetomato: { n: L('Tomate de feu', 'Fire tomato'), e: '🍅', v: 26, r: 1 }, rareseed: { n: L('Graine rare', 'Rare seed'), e: '🔆', v: 60, r: 1 }, epicseed: { n: L('Graine épique', 'Epic seed'), e: '💠', v: 300, r: 2 }, legseed: { n: L('Graine légendaire', 'Legendary seed'), e: '🌟', v: 1500, r: 3 }, mythseed: { n: L('Graine exceptionnelle', 'Exceptional seed'), e: '🌠', v: 6000, r: 3 },
+  goldberry: { n: L('Fraise d\'or', 'Golden strawberry'), e: '🍓', v: 55, r: 2 }, sugarflower: { n: L('Fleur de sucre', 'Sugar flower'), e: '🌸', v: 62, r: 2 },
+  dates: { n: L('Dattes', 'Dates'), e: '🌰', v: 60, r: 2 }, saffron: { n: L('Safran', 'Saffron'), e: '🏵️', v: 75, r: 2 },
+  cloudcotton: { n: L('Coton des nuages', 'Cloud cotton'), e: '☁️', v: 80, r: 2 }, skyberry: { n: L('Baie céleste', 'Sky berry'), e: '💠', v: 90, r: 2 },
+  kingtruffle: { n: L('Truffe royale', 'Royal truffle'), e: '🌰', v: 110, r: 2 }, goldgrape: { n: L('Raisin d\'or', 'Golden grapes'), e: '🍇', v: 100, r: 2 }, volcspice: { n: L('Épice volcanique', 'Volcanic spice'), e: '♨️', v: 42, r: 2 },
 };
 // cultures : zi = territoire d'origine (champ régional), t = durée d'un stade après arrosage
 const CROPS = [
@@ -360,11 +366,20 @@ const CROPS = [
   { id: 'frostflower', n: L('Fleur de givre', 'Frost flower'), e: '💮', zi: 10, t: 120, out: 'frostflower' },
   { id: 'hellpepper', n: L('Piment infernal', 'Infernal pepper'), e: '🌶️', zi: 11, t: 110, out: 'lavapepper' },
   { id: 'firetomato', n: L('Tomate de feu', 'Fire tomato'), e: '🍅', zi: 11, t: 100, out: 'firetomato' },
+  // ---- cultures des territoires du sud (déc. 2026) : précieuses, longues à pousser ----
+  { id: 'goldberry', n: L('Fraise d\'or', 'Golden strawberry'), e: '🍓', zi: 12, t: 115, out: 'goldberry', art: 'berrybush' },
+  { id: 'sugarflower', n: L('Fleur de sucre', 'Sugar flower'), e: '🌸', zi: 12, t: 125, out: 'sugarflower', art: 'honeyflower' },
+  { id: 'dates', n: L('Dattier', 'Date palm'), e: '🌰', zi: 13, t: 120, out: 'dates', art: 'cocoa' },
+  { id: 'saffron', n: L('Safran', 'Saffron'), e: '🏵️', zi: 13, t: 135, out: 'saffron', art: 'marshflower' },
+  { id: 'cloudcotton', n: L('Coton des nuages', 'Cloud cotton'), e: '☁️', zi: 14, t: 130, out: 'cloudcotton', art: 'edelweiss' },
+  { id: 'skyberry', n: L('Baie céleste', 'Sky berry'), e: '💠', zi: 14, t: 140, out: 'skyberry', art: 'polarberry' },
+  { id: 'kingtruffle', n: L('Truffe royale', 'Royal truffle'), e: '🌰', zi: 15, t: 150, out: 'kingtruffle', art: 'truffle' },
+  { id: 'goldgrape', n: L('Raisin d\'or', 'Golden grapes'), e: '🍇', zi: 15, t: 145, out: 'goldgrape', art: 'royalgrape' },
   { id: 'volcspice', n: L('Épice volcanique', 'Volcanic spice'), e: '♨️', zi: 11, t: 130, out: 'volcspice' },
 ];
 const CMAP = Object.fromEntries(CROPS.map(c => [c.id, c]));
 // champ régional de chaque territoire (coin haut-gauche)
-const FIELD_POS = { 2: [880, 560], 3: [880, 2380], 4: [2700, 1530], 5: [3050, 560], 6: [2300, 2380], 7: [70, 2780], 8: [790, 2780], 9: [1480, 2780], 10: [2200, 2780], 11: [2930, 2780] };
+const FIELD_POS = { 12: [80, 4440], 13: [1080, 4250], 14: [2160, 4250], 15: [2960, 4250], 2: [880, 560], 3: [880, 2380], 4: [2700, 1530], 5: [3050, 560], 6: [2300, 2380], 7: [70, 2780], 8: [790, 2780], 9: [1480, 2780], 10: [2200, 2780], 11: [2930, 2780] };
 const FIELD_N = 6, FIELD_FREE = 3;
 const FIELDS = Object.entries(FIELD_POS).map(([zi, [x, y]]) => ({ zi: +zi, rect: { x, y, w: 340, h: 180 }, well: { x: x + 276, y: y + 52, w: 50, h: 38, kind: 'well' } }));
 // petits potagers répartis sur toute la carte (2 parcelles, gratuits), générés avec le monde
@@ -1224,7 +1239,7 @@ function genScenery() {
   hill(10, 8, 120, 240, '#eef3f7'); add(10, 'snowman', 3, 26, 18); add(10, 'boulder', 8, 30, 22); add(10, 'woodpile', 2, 30, 18);
   hill(11, 8, 120, 220, '#4f4042', true); add(11, 'boulder', 12, 30, 22); add(11, 'vent', 7, 26, 18);
   // panneaux aux carrefours
-  for (const [x, y] of [[770, 1500], [2070, 1500], [770, 3220], [2070, 3220], [770, 860], [2070, 860], [770, 4120], [2070, 4120]]) props.push({ t: 'sign', x, y, zone: zoneAt(x, y), s: 1 });
+  for (const [x, y] of [[770, 1500], [2070, 1500], [770, 3220], [2070, 3220], [770, 860], [2070, 860], [770, 4120], [2070, 4120], [770, 4830], [2070, 4830]]) props.push({ t: 'sign', x, y, zone: zoneAt(x, y), s: 1 });
   props.forEach(p => { if (!p.s) p.s = 1; if (!p.f) p.f = 1; if (p.v == null) p.v = 0; if (p.ph == null) p.ph = 0; });
 }
 function blocked(x, y, r) {
@@ -3425,7 +3440,7 @@ function drawDeadPlant(cx, cy, k) {
 }
 function drawPlant(cx, cy, s, t, c) {
   if (s >= 1) {
-    const k = s === 3 ? 'c_' + c.id : ART['c_' + c.id + '_' + s] ? 'c_' + c.id + '_' + s : s === 2 ? 'youngplant' : 'sprout';
+    const ci = c.art || c.id, k = s === 3 ? 'c_' + ci : ART['c_' + ci + '_' + s] ? 'c_' + ci + '_' + s : s === 2 ? 'youngplant' : 'sprout';
     if (ART[k]) { drawArt(k, cx, cy + 4, s === 3 ? 34 : s === 2 ? 22 : 14, (cx | 0) & 1 ? 1 : -1, { shadow: false, rot: Math.sin(t * 2 + cx * .13) * (s === 3 ? .05 : .03) }); return; }
   }
   if (c.g === 'grain') return drawWheat(cx, cy, s, t, c.col);
