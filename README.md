@@ -116,7 +116,8 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 
 ## Portée de louveteaux (1.6.1, 24 décembre)
 - Un nouveau bébé loup arrive chaque fois que la série de connexion atteint encore 7 jours de suite (14, 21, 28, 35), jusqu'à **5 louveteaux**, chacun avec son bandana : rouge, bleu, vert, jaune, violet.
-- Chacun rapporte 3 os dorés par jour. Un repas de viande nourrit toute la portée pendant 2 jours ; si elle reste plus de 2 jours sans manger, toute la portée repart et revient ensemble après 7 jours de suite.
+- Chacun rapporte 3 os dorés par jour. Un repas de viande nourrit toute la portée pendant 2 jours.
+- 1.6.2 : les louveteaux ne partent plus jamais. Après 2 jours sans manger, ils sont affamés et ne rapportent plus d'os dorés jusqu'au repas suivant. Un louveteau parti dans une ancienne sauvegarde revient à la bergerie, affamé.
 
 ## Territoires du sud agrandis et nouveaux champs (1.6.0, 24 décembre)
 - Les 4 territoires du sud sont plus grands (900 × 1500 au lieu de 900 × 900, le monde fait maintenant 5100 de haut) : deux fois plus de maisons, plus d'arbres, de buissons et de chiens, une seconde route est-ouest.
