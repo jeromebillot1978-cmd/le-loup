@@ -114,6 +114,9 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
 - Version 1.3.0 (Playgama) : écran titre, bergerie et louveteau à nourrir.
 
+## Sons d'origine (1.6.5, 24 décembre)
+- Retour aux bips d'origine et à la petite musique d'ambiance du début, à la place des cordes pincées, clochettes et de la musique folk.
+
 ## Moins de messages à l'écran (1.6.4, 24 décembre)
 - Retirés : la carte « Fin de la journée » qui s'affichait à la tombée de la nuit, les messages « La nuit tombe… » et « Le jour se lève », et le grand titre du territoire au milieu de l'écran. La télémétrie `day_completed` est conservée.
 

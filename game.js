@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.6.4';
+const GAME_VERSION = '1.6.5';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -814,125 +814,67 @@ function applyMute() { setMute(!!(G.platMute || G.platPause || G.adPause || G.in
 const platformHold = () => !!(G.adPause || G.platPause || G.interOpen);
 
 /* ================= Audio =================
-   Sons composés pour le jeu : cordes pincées (Karplus-Strong), clochettes FM, bruits filtrés,
-   réverbération, et une petite musique folk écrite note par note (plus de bips). */
-let AC = null, master = null, musicGain = null, fxGain = null, revIn = null, NOISE = null;
-const KS = {};
+   Sons d'origine (bips) remis à la demande du 24/12 ; la musique folk composée a été retirée. */
+let AC = null, master = null, musicGain = null;
 function audio() {
   if (!AC) {
     try {
       AC = new (window.AudioContext || window.webkitAudioContext)();
-      const comp = AC.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(AC.destination);
-      master = AC.createGain(); master.gain.value = 1; master.connect(comp);
-      musicGain = AC.createGain(); musicGain.gain.value = .3; musicGain.connect(master);
-      fxGain = AC.createGain(); fxGain.gain.value = .85; fxGain.connect(master);
-      const len = AC.sampleRate * 1.8 | 0, ir = AC.createBuffer(2, len, AC.sampleRate);
-      for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.8); }
-      const rev = AC.createConvolver(); rev.buffer = ir; rev.connect(master);
-      revIn = AC.createGain(); revIn.gain.value = .2; revIn.connect(rev);
-      musicGain.connect(revIn); fxGain.connect(revIn);
-      NOISE = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const nd = NOISE.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+      master = AC.createGain(); master.gain.value = 1; master.connect(AC.destination);
+      musicGain = AC.createGain(); musicGain.gain.value = .5; musicGain.connect(master);
     } catch (e) { AC = null; }
   }
   if (AC && AC.state === 'suspended') AC.resume();
   return AC;
 }
 function setMute(m) { G.muted = m; if (master) master.gain.value = m ? 0 : 1; }
-const mtof = m => 440 * Math.pow(2, (m - 69) / 12), ftom = f => Math.round(69 + 12 * Math.log2(f / 440));
-function ksBuf(m) {
-  m = Math.max(28, Math.min(108, m)); if (KS[m]) return KS[m];
-  const sr = AC.sampleRate, P = Math.max(2, Math.round(sr / mtof(m))), len = sr * 1.5 | 0, b = AC.createBuffer(1, len, sr), d = b.getChannelData(0);
-  for (let i = 0; i < P; i++) d[i] = Math.random() * 2 - 1;
-  for (let k = 0; k < 2; k++) for (let i = 1; i < P; i++) d[i] = (d[i] + d[i - 1]) * .5;
-  const damp = m > 84 ? .99 : m > 72 ? .994 : .997; d[P] = d[0] * damp;
-  for (let i = P + 1; i < len; i++) d[i] = damp * .5 * (d[i - P] + d[i - P - 1]);
-  return KS[m] = b;
-}
-function pluck(m, t, v, out, cut) {
-  const s = AC.createBufferSource(); s.buffer = ksBuf(m);
-  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cut || 3800;
-  const g = AC.createGain(); g.gain.value = v; s.connect(lp).connect(g).connect(out || fxGain); s.start(t); s.stop(t + 1.5);
-}
-function bell(f, t, v) {
-  const c = AC.createOscillator(), mo = AC.createOscillator(), mg = AC.createGain(), g = AC.createGain();
-  c.frequency.value = f; mo.frequency.value = f * 3.5;
-  mg.gain.setValueAtTime(f * 2.2, t); mg.gain.exponentialRampToValueAtTime(f * .05, t + .5); mo.connect(mg).connect(c.frequency);
-  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + .8);
-  c.connect(g).connect(fxGain); c.start(t); mo.start(t); c.stop(t + .85); mo.stop(t + .85);
-}
-function nz(t, d, type, f0, f1, q, v, out) {
-  const s = AC.createBufferSource(); s.buffer = NOISE; s.loop = true;
-  const f = AC.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d);
-  const g = AC.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d);
-  s.connect(f).connect(g).connect(out || fxGain); s.start(t, Math.random() * .5); s.stop(t + d + .02);
-}
-function swp(type, f0, f1, t, d, v, out, cut) {
-  const o = AC.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + d);
-  const g = AC.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d);
-  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut || 1800;
-  o.connect(f).connect(g).connect(out || fxGain); o.start(t); o.stop(t + d + .02);
-}
-// ancien appel générique : devient une note pincée (ou un glissando doux quand le son glisse)
 function tone(f, d, type = 'square', v = .06, delay = 0, slide = 0, out) {
   if (!AC || !S.sound) return;
-  const t = AC.currentTime + delay;
-  if (slide) swp('triangle', f, f * slide, t, Math.max(.08, d), Math.min(.25, v * 3), out);
-  else pluck(ftom(f), t, Math.min(.5, v * 7), out);
+  const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, t + d);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  o.connect(g).connect(out || master); o.start(t); o.stop(t + d + .03);
 }
-function woof(t) { swp('sawtooth', 210, 120, t, .16, .28, fxGain, 900); nz(t, .12, 'bandpass', 800, 500, 2, .35); }
 function sfx(k) {
-  if (!AC || !S.sound) return;
-  const t = AC.currentTime, arp = (ms, gap, v) => ms.forEach((m, i) => pluck(m, t + i * gap, v));
+  if (!AC) return;
   switch (k) {
-    case 'pick': pluck(84, t, .42); pluck(91, t + .07, .36); break;
-    case 'coin': bell(1568, t, .16); bell(2093, t + .08, .13); break;
-    case 'rare': arp([76, 81, 88], .07, .4); bell(2637, t + .2, .1); break;
-    case 'legend': arp([72, 76, 79, 84, 88], .08, .4); bell(2093, t + .4, .14); bell(2637, t + .5, .1); break;
-    case 'deposit': arp([72, 76, 79, 84], .075, .4); bell(2093, t + .32, .13); break;
-    case 'caught': woof(t); [76, 72, 67, 64, 60].forEach((m, i) => pluck(m, t + .18 + i * .09, .36)); break;
-    case 'alert': pluck(88, t, .3); pluck(93, t + .06, .3); break;
-    case 'deal': arp([79, 83, 79, 86], .09, .36); bell(1976, t + .36, .1); break;
-    case 'level': arp([60, 64, 67, 72, 76, 79, 84], .06, .38); bell(2093, t + .45, .14); break;
-    case 'dash': nz(t, .32, 'bandpass', 500, 3200, 1.5, .35); break;
-    case 'click': swp('sine', 1700, 900, t, .05, .14); nz(t, .03, 'bandpass', 3200, 2500, 3, .1); break;
-    case 'no': pluck(50, t, .4); pluck(49, t + .1, .34); break;
-    case 'quest': arp([76, 79, 83, 88], .08, .38); bell(2637, t + .34, .1); break;
-    case 'lose': [67, 64, 60, 55].forEach((m, i) => pluck(m, t + i * .11, .34)); break;
-    case 'rainstart': arp([72, 76, 79, 84, 88, 91, 96], .07, .34); nz(t, .9, 'bandpass', 600, 4000, 1, .2); bell(2093, t + .5, .12); break;
-    case 'jackpot': arp([84, 88, 91, 96, 100], .045, .3); bell(2637, t + .25, .14); bell(3136, t + .32, .1); break;
-    case 'bark': woof(t); woof(t + .2); break;
-    case 'tree': arp([67, 71, 74, 79, 83], .1, .34); nz(t, .5, 'highpass', 1500, 5000, .7, .12); break;
+    case 'pick': tone(880, .08, 'square', .04); tone(1320, .08, 'square', .03, .05); break;
+    case 'coin': tone(1400, .06, 'square', .03); tone(2000, .1, 'square', .03, .05); break;
+    case 'rare': [660, 880, 1100].forEach((f, i) => tone(f, .12, 'triangle', .07, i * .06)); break;
+    case 'legend': [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, .25, 'triangle', .08, i * .08)); break;
+    case 'deposit': [523, 659, 784, 1046].forEach((f, i) => tone(f, .14, 'square', .045, i * .07)); break;
+    case 'caught': tone(300, .4, 'sawtooth', .08, 0, .4); break;
+    case 'alert': tone(700, .12, 'square', .05); tone(900, .12, 'square', .05, .1); break;
+    case 'deal': [784, 988, 784, 988].forEach((f, i) => tone(f, .1, 'square', .05, i * .09)); break;
+    case 'level': [392, 523, 659, 784, 1046].forEach((f, i) => tone(f, .2, 'triangle', .08, i * .09)); break;
+    case 'dash': tone(200, .2, 'sawtooth', .05, 0, 4); break;
+    case 'click': tone(600, .05, 'square', .04); break;
+    case 'no': tone(200, .15, 'square', .05, 0, .7); break;
+    case 'quest': [659, 784, 988, 1318].forEach((f, i) => tone(f, .15, 'triangle', .07, i * .08)); break;
+    case 'lose': tone(400, .3, 'triangle', .06, 0, .5); break;
+    case 'rainstart': [523, 659, 784, 1046, 1318, 1568, 2093].forEach((f, i) => { tone(f, .22, 'triangle', .07, i * .07); tone(f * 1.5, .12, 'square', .025, i * .07 + .03); }); tone(130, .8, 'sawtooth', .05, 0, 2); break;
+    case 'jackpot': [1046, 1318, 1568, 2093, 2637].forEach((f, i) => tone(f, .14, 'square', .04, i * .045)); break;
+    case 'bark': tone(260, .09, 'sawtooth', .07, 0, .6); tone(220, .12, 'sawtooth', .07, .12, .6); break;
+    case 'tree': [392, 494, 587, 784, 988].forEach((f, i) => tone(f, .3, 'sine', .07, i * .1)); break;
   }
 }
-// petite musique folk composée pour le jeu : 8 mesures, couplet et variation, s'anime pendant les poursuites
-const MCH = [[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60], [60, 64, 67], [53, 57, 60], [55, 59, 62], [60, 64, 67]];
-const MEL = [72, 0, 76, 79, 76, 0, 74, 72, 74, 0, 71, 74, 79, 0, 77, 74, 76, 0, 72, 76, 81, 0, 79, 76, 77, 76, 74, 72, 74, 0, 0, 0, 72, 0, 76, 79, 84, 0, 83, 81, 81, 0, 77, 81, 79, 0, 77, 76, 74, 76, 77, 79, 77, 76, 74, 71, 72, 0, 0, 0, 67, 0, 72, 0];
-const MEL2 = [79, 0, 0, 76, 77, 0, 79, 0, 74, 0, 0, 71, 72, 0, 74, 0, 76, 0, 0, 72, 74, 0, 76, 0, 77, 0, 76, 74, 72, 0, 0, 0, 79, 0, 0, 84, 83, 0, 79, 0, 77, 0, 0, 81, 79, 0, 77, 0, 76, 0, 74, 0, 77, 0, 74, 71, 72, 0, 0, 0, 0, 0, 0, 0];
+// petite musique d'ambiance procédurale
+const MEL = [0, 2, 4, 2, 4, 7, 4, 2, 0, -1, 0, 2, 4, -1, 2, -1, 4, 5, 7, 5, 4, 2, 0, -1, 2, 4, 2, 0, -3, -1, 0, -1];
+const BASS = [0, 0, -3, -3, -7, -7, -5, -5];
 let musicNext = 0, musicStep = 0;
-function pad(ch, t, d) {
-  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1000;
-  const g = AC.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.05, t + .35); g.gain.setValueAtTime(.05, t + d - .3); g.gain.linearRampToValueAtTime(.0001, t + d + .2);
-  f.connect(g).connect(musicGain);
-  for (const m of ch) for (const det of [-7, 7]) { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = det; o.connect(f); o.start(t); o.stop(t + d + .25); }
-}
-function bassNote(m, t) { swp('triangle', mtof(m), mtof(m) * .995, t, .5, .32, musicGain, 900); swp('sine', mtof(m), mtof(m), t, .4, .18, musicGain); }
-function musicStepAt(s, t, chase) {
-  const step = 60 / 104 / 2, bar = ((s / 8) | 0) % 8, pos = s % 8, ph = ((s / 64) | 0) % 4, ch = MCH[bar];
-  if (pos === 0) { pad(ch, t, step * 8); bassNote(ch[0] - 24, t); }
-  if (pos === 4) bassNote((bar % 2 ? ch[2] : ch[1]) - 24, t);
-  const n = (ph === 1 ? MEL2 : MEL)[bar * 8 + pos];
-  if (ph !== 2 && n) pluck(n, t, .36, musicGain, 4200);
-  if (ph >= 1) pluck(ch[(pos * 2) % 3] + 12, t, ph === 2 ? .22 : .11, musicGain, 2600);
-  if (pos % 2) nz(t, .05, 'highpass', 7000, 9000, .7, .08, musicGain);
-  if (pos === 0 || pos === 4) swp('sine', 130, 48, t, .16, .3, musicGain, 400);
-  if (chase) { pluck(ch[0] - 12 + (pos % 2 ? 7 : 0), t, .28, musicGain, 1800); nz(t + step / 2, .04, 'highpass', 6000, 8000, .7, .07, musicGain); }
-}
 function scheduleMusic() {
   if (!AC || !S.music || !S.sound || platformHold()) return;
-  const step = 60 / 104 / 2;
+  const beat = 60 / 112 / 2;
   if (musicNext < AC.currentTime) musicNext = AC.currentTime + .05;
-  const chase = guards.some(g => g.state === 'chase');
-  while (musicNext < AC.currentTime + .3) { musicStepAt(musicStep, musicNext, chase); musicNext += step; musicStep++; }
+  while (musicNext < AC.currentTime + .25) {
+    const i = musicStep % 32, delay = musicNext - AC.currentTime;
+    const n = MEL[i];
+    if (n !== -1 && (i % 4 !== 3)) tone(523.25 * Math.pow(2, n / 12), beat * 1.6, 'triangle', .035, delay, 0, musicGain);
+    if (i % 4 === 0) tone(130.8 * Math.pow(2, BASS[(i / 4) % 8] / 12), beat * 3.5, 'sine', .07, delay, 0, musicGain);
+    if (i % 2 === 1) tone(5000, .03, 'square', .006, delay, 0, musicGain);
+    musicNext += beat; musicStep++;
+  }
 }
 
 /* ================= Calque des nuages : ombres qui glissent au-dessus du monde (couche séparée du sol et des objets) ================= */
