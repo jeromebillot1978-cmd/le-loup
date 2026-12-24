@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.4.0';
+const GAME_VERSION = '1.5.0';
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 const PLAT_LANG = (() => { try { if (CG) return (CG.user && CG.user.systemInfo && CG.user.systemInfo.locale) || 'en'; if (BRIDGE_READY) return bridge.platform.language || 'en'; } catch (e) { } return 'en'; })();
 // langue choisie par le joueur dans les Réglages (prioritaire), sinon celle de la plateforme
@@ -172,8 +172,15 @@ const ORCHS = [
       { n: L('Chêne du Roi', 'King\'s Oak'), leaf: ['#a8801a', '#e2b52c', '#fff0a0'], trunk: '#5a3f22' },
       { n: L('Arbre céleste', 'Celestial Tree'), leaf: ['#9fb3c8', '#d8e4f0', '#ffffff'], trunk: '#6a6460' },
       { n: L('Arbre des étoiles', 'Star Tree'), leaf: ['#1e2f6e', '#3a56b0', '#a8c0ff'], trunk: '#2c2a3e' }] },
+  { id: 'myth', n: L('Jardin des Merveilles', 'Wonder Garden'), ico: '🌠', seed: 'mythseed', zi: 12, rect: { x: 110, y: 3690, w: 480, h: 290 }, hours: 48, mult: 22, water: 8, scale: 1.2, frag: 6, bones: 30,
+    cost: [0, 400000, 1200000, 3000000], where: L('dans les Vergers Sucrés', 'in the Candy Orchards'), col: '#ff7ac8', aura: '255,140,210', fruit: ['#ff9be0', '#a0287a'], ground: 'rgba(140,60,120,.3)',
+    pal: [
+      { n: L('Arbre-arc-en-ciel', 'Rainbow Tree'), leaf: ['#d0406a', '#f2a03a', '#f9e870'], trunk: '#5a3a46' },
+      { n: L('Arbre de sucre filé', 'Cotton Candy Tree'), leaf: ['#e07ab8', '#f7b0dc', '#fff0fa'], trunk: '#6a4a58' },
+      { n: L('Arbre-comète', 'Comet Tree'), leaf: ['#3a3f9e', '#6f7ff0', '#e4e8ff'], trunk: '#33304a' },
+      { n: L('Arbre-soleil', 'Sun Tree'), leaf: ['#d8781a', '#ffc23a', '#fff6c0'], trunk: '#5e3e1c' }] },
 ];
-const SEEDS_SP = ['rareseed', 'epicseed', 'legseed'];
+const SEEDS_SP = ['rareseed', 'epicseed', 'legseed', 'mythseed'];
 const OMAP = Object.fromEntries(ORCHS.map(o => [o.id, o]));
 ORCHS.forEach(o => {
   o.well = { x: o.rect.x + o.rect.w - 66, y: o.rect.y + 34, w: 50, h: 38, kind: 'well' };
@@ -188,7 +195,7 @@ const extraTxt = x => [x.b ? `${x.b} 🦴` : '', x.frag ? `${x.frag} 🧩` : '',
 const fmtDur = sec => { sec = Math.max(0, Math.ceil(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return h ? `${h} h ${String(m).padStart(2, '0')}` : m ? `${m} min ${String(sec % 60).padStart(2, '0')}` : `${sec} s`; };
 const DOG_DET = 150;
 const inRect = (x, y, r, pad = 0) => x > r.x - pad && x < r.x + r.w + pad && y > r.y - pad && y < r.y + r.h + pad;
-const inReserved = (x, y, pad = 0) => RELAYS.some(r => inRect(x, y, r.area, pad)) || inRect(x, y, FARM, pad) || inRect(x, y, WORKS, pad) || inRect(x, y, DECO_AREA, pad) || inRect(x, y, BERG, pad + 30) || ORCHS.some(o => inRect(x, y, o.rect, pad)) || FIELDS.some(f => inRect(x, y, f.rect, pad)) || PATCHES.some(f => inRect(x, y, f.rect, pad));
+const inReserved = (x, y, pad = 0) => RELAYS.some(r => inRect(x, y, r.area, pad)) || inRect(x, y, FARM, pad) || inRect(x, y, WORKS, pad) || inRect(x, y, DECO_AREA, pad) || inRect(x, y, BERG, pad + 30) || TBS.some(t => inRect(x, y, t.site, pad + 40)) || ORCHS.some(o => inRect(x, y, o.rect, pad)) || FIELDS.some(f => inRect(x, y, f.rect, pad)) || PATCHES.some(f => inRect(x, y, f.rect, pad));
 const WATER = { x: 3260, y: 900, w: 340, h: 900 };
 
 const UPGRADES = [
@@ -320,7 +327,7 @@ const ING = {
   sugarcrystal: { n: L('Cristal sucré', 'Sugar crystal'), e: '💎', v: 32, r: 2 },
   sunflower: { n: L('Graines de tournesol', 'Sunflower seeds'), e: '🌻', v: 12, r: 0 }, pumpkin: { n: L('Citrouille', 'Pumpkin'), e: '🎃', v: 22, r: 1 },
   polarberry: { n: L('Baie polaire', 'Polar berry'), e: '💠', v: 28, r: 1 }, frostflower: { n: L('Fleur de givre', 'Frost flower'), e: '💮', v: 34, r: 2 },
-  firetomato: { n: L('Tomate de feu', 'Fire tomato'), e: '🍅', v: 26, r: 1 }, rareseed: { n: L('Graine rare', 'Rare seed'), e: '🔆', v: 60, r: 1 }, epicseed: { n: L('Graine épique', 'Epic seed'), e: '💠', v: 300, r: 2 }, legseed: { n: L('Graine légendaire', 'Legendary seed'), e: '🌟', v: 1500, r: 3 }, volcspice: { n: L('Épice volcanique', 'Volcanic spice'), e: '♨️', v: 42, r: 2 },
+  firetomato: { n: L('Tomate de feu', 'Fire tomato'), e: '🍅', v: 26, r: 1 }, rareseed: { n: L('Graine rare', 'Rare seed'), e: '🔆', v: 60, r: 1 }, epicseed: { n: L('Graine épique', 'Epic seed'), e: '💠', v: 300, r: 2 }, legseed: { n: L('Graine légendaire', 'Legendary seed'), e: '🌟', v: 1500, r: 3 }, mythseed: { n: L('Graine exceptionnelle', 'Exceptional seed'), e: '🌠', v: 6000, r: 3 }, volcspice: { n: L('Épice volcanique', 'Volcanic spice'), e: '♨️', v: 42, r: 2 },
 };
 // cultures : zi = territoire d'origine (champ régional), t = durée d'un stade après arrosage
 const CROPS = [
@@ -520,7 +527,7 @@ const DEFAULT = () => ({
   week: { n: 0, pts: 0, got: [] }, ftut: 0, title: '', restoAcc: 0, lbSent: 0,
   homeSel: 'wheat', fields: {}, patches: {}, cropH: {}, cropSets: {}, revealed: {},
   frag: 0, decos: {}, merchant: { t: 0, offers: [] }, adCD: {}, orchards: {},
-  pup: 0, pupPet: 0, pupFed: 0, pupMeat: 0, pupGone: 0, pupRet: { last: 0, n: 0 }, defis: { st: [] }, intro: 0, uiSeen: {},   // tuto guidé (0 pomme · 1 dépôt · 2 plantation · 3 fini) et menus déjà dévoilés
+  pup: 0, pupPet: 0, pupFed: 0, pupMeat: 0, pupGone: 0, pupRet: { last: 0, n: 0 }, defis: { st: [] }, tb: {}, intro: 0, uiSeen: {},   // tuto guidé (0 pomme · 1 dépôt · 2 plantation · 3 fini) et menus déjà dévoilés
 });
 let S = DEFAULT();
 // la sauvegarde brute est lue au démarrage (Platform.loadSave) avant d'appeler load()
@@ -992,7 +999,7 @@ function rectFree(x, y, w, h, pad) {
     else if (y < r.y2 && y + h > r.y1 && x < r.x1 + 42 + pad && x + w > r.x1 - 42 - pad) return false;
   }
   if (x < DEN.x + DEN.w + 140 && x + w > DEN.x - 80 && y < DEN.y + DEN.h + 200 && y + h > DEN.y - 100) return false;
-  for (const r of [FARM, WORKS, DECO_AREA, BERG, ...ORCHS.map(o => o.rect), ...FIELDS.map(f => f.rect), ...PATCHES.map(f => f.rect), ...RELAYS.map(x => x.area)]) if (x < r.x + r.w + pad + 40 && x + w + pad + 40 > r.x && y < r.y + r.h + pad + 50 && y + h + pad > r.y - 60) return false;
+  for (const r of [FARM, WORKS, DECO_AREA, BERG, ...TBS.map(t => t.site), ...ORCHS.map(o => o.rect), ...FIELDS.map(f => f.rect), ...PATCHES.map(f => f.rect), ...RELAYS.map(x => x.area)]) if (x < r.x + r.w + pad + 40 && x + w + pad + 40 > r.x && y < r.y + r.h + pad + 50 && y + h + pad > r.y - 60) return false;
   return true;
 }
 const HOUSE_WALLS = ['#e6d8bf', '#dccab0', '#d4c4a6', '#e8d3b4', '#cfc0a8', '#e2d6c6'];
@@ -1058,6 +1065,7 @@ function genWorld() {
   BUILDINGS.forEach((b, i) => rects.push(Object.assign({ kind: 'works', id: b.id, zone: 0 }, workRect(i))));
   rects.push(WELL);
   ORCHS.forEach(o => rects.push(Object.assign({ zone: o.zi }, o.well)));
+  TBS.forEach(t => rects.push({ kind: 'tbsite', id: t.id, zone: t.zi, x: t.site.x + 24, y: t.site.y + 40, w: t.site.w - 48, h: t.site.h - 46 }));
   FIELDS.forEach(f => rects.push(Object.assign({ field: f.zi, zone: f.zi }, f.well)));
   rects.push({ x: WATER.x, y: WATER.y, w: WATER.w, h: WATER.h, kind: 'water' });
   ZONES.forEach((z, zi) => {
@@ -1594,6 +1602,102 @@ function addInv(k, n) {
   if (n > 0) { S.seen[k] = 1; if (G.offline) G.offSum[k] = (G.offSum[k] || 0) + n; }
 }
 const hasAll = m => Object.entries(m).every(([k, n]) => invQ(k) >= n);
+/* ================= Grands bâtiments des nouveaux territoires (déc. 2026) =================
+   Un chantier par territoire du sud. On le construit (3 niveaux, construction en temps réel),
+   puis il produit tout seul, même hors ligne (12 h de stock max). On récolte en passant devant. */
+const TB_LM = [0, 1, 2.2, 4], TB_CAP_H = 12, TB_TIME = [0, 120, 600, 1800];
+const TBS = [
+  { id: 'confiserie', zi: 12, n: L('Confiserie royale', 'Royal Confectionery'), e: '🍰', art: 'bakery', site: { x: 230, y: 4140, w: 230, h: 150 }, sc: 1.05,
+    d: L('Produit beaucoup de pièces', 'Produces lots of coins'), rate: lv => ({ coins: 3000 * TB_LM[lv] }) },
+  { id: 'caravane', zi: 13, n: L('Caravansérail', 'Caravanserai'), e: '🏺', art: 'warehouse', site: { x: 1160, y: 3700, w: 230, h: 150 }, sc: 1.05,
+    d: L('Produit du bois et de la pierre', 'Produces wood and stone'), rate: lv => ({ wood: 250 * TB_LM[lv], stone: 500 * TB_LM[lv] }) },
+  { id: 'observatoire', zi: 14, n: L('Observatoire des Nuages', 'Cloud Observatory'), e: '🌙', art: 'castle', site: { x: 2160, y: 3700, w: 200, h: 170 }, sc: .8,
+    d: L('Produit des os dorés et des fragments', 'Produces golden bones and fragments'), rate: lv => ({ bones: 3 * TB_LM[lv], frag: .5 * TB_LM[lv] }) },
+  { id: 'palais', zi: 15, n: L('Palais du Festin', 'Feast Palace'), e: '🏰', art: 'castle_full', site: { x: 2960, y: 3690, w: 300, h: 170 }, sc: 1.05,
+    d: L('Produit des pièces et des graines exceptionnelles 🌠', 'Produces coins and exceptional seeds 🌠'), rate: lv => ({ coins: 1500 * TB_LM[lv], mythseed: [0, 1 / 24, 1 / 16, 1 / 10][lv] }) },
+];
+const TBMAP = Object.fromEntries(TBS.map(t => [t.id, t]));
+const tbS = t => S.tb[t.id] || (S.tb[t.id] = { lv: 0, end: 0, t: 0, acc: {} });
+const tbCost = (t, lv) => { const c = denCost(ZONES[t.zi].lvl), f = [0, .6, 1.6, 4][lv]; return { c: Math.round(c.c * f / 100) * 100, w: Math.round(c.w * f * .3), s: Math.round(c.s * f * .3) }; };
+const tbFront = t => ({ x: t.site.x + t.site.w / 2, y: t.site.y + t.site.h + 26 });
+const TB_RES = { coins: '🪙', wood: '🪵', stone: '🪨', bones: '🦴', frag: '🧩', mythseed: '🌠' };
+// fin de chantier : on récolte d'abord la production de l'ancien niveau, puis le niveau monte
+function tbCheck(t, now = Date.now()) {
+  const st = tbS(t); if (!st.end || now < st.end) return;
+  if (st.lv) tbCollect(t, true);
+  st.lv++; st.end = 0; st.t = now;
+  if (G.state === 'play') { toast(L(`${t.e} ${t.n} : niveau ${st.lv} terminé !`, `${t.e} ${t.n}: level ${st.lv} done!`), 'gold', 3800); sfx('legend'); }
+}
+function tbPending(t, now = Date.now()) {
+  const st = tbS(t); if (!st.lv) return {};
+  const H = Math.min(TB_CAP_H, Math.max(0, (Math.min(now, st.end || now) - st.t) / 3.6e6)), r = t.rate(st.lv), o = {};
+  for (const k in r) o[k] = Math.floor((st.acc[k] || 0) + r[k] * H);
+  return o;
+}
+function tbCollect(t, quiet) {
+  const st = tbS(t); if (!st.lv) return false;
+  const now = Date.now(), H = Math.min(TB_CAP_H, Math.max(0, (now - st.t) / 3.6e6)), r = t.rate(st.lv), got = [];
+  for (const k in r) {
+    st.acc[k] = (st.acc[k] || 0) + r[k] * H; const n = Math.floor(st.acc[k]); st.acc[k] -= n; if (!n) continue;
+    if (k === 'coins') addCoins(n); else if (k === 'wood') S.wood += n; else if (k === 'stone') S.stone += n; else if (k === 'bones') S.bones += n; else if (k === 'frag') S.frag += n; else addInv(k, n);
+    got.push(`+${fmt(n)} ${TB_RES[k]}`);
+  }
+  st.t = now;
+  if (!quiet) {
+    const f = tbFront(t);
+    if (got.length) { floatText(f.x, f.y - 120, got.join('  '), '#ffd34a', 1.5); sfx('deposit'); confetti(f.x, f.y - 80, 26); if (got.some(g => g.includes('🌠'))) toast(L('🌠 Graine exceptionnelle ! Plante-la au Jardin des Merveilles (Vergers Sucrés).', '🌠 Exceptional seed! Plant it in the Wonder Garden (Candy Orchards).'), 'legend', 4500); }
+    else treeHint(L('⏳ Rien à récolter pour l\'instant, reviens plus tard', '⏳ Nothing to collect yet, come back later'));
+  }
+  return got.length > 0;
+}
+function tbBuild(id) {
+  const t = TBMAP[id]; if (!t || !unlocked(t.zi)) return; const st = tbS(t); if (st.end || st.lv >= 3) return;
+  const c = tbCost(t, st.lv + 1); if (S.coins < c.c || S.wood < c.w || S.stone < c.s) { sfx('no'); return; }
+  S.coins -= c.c; S.wood -= c.w; S.stone -= c.s; st.end = Date.now() + TB_TIME[st.lv + 1] * 1000;
+  sfx('level'); toast(L(`🔨 Chantier lancé : ${t.n} niveau ${st.lv + 1} (${fmtDur(TB_TIME[st.lv + 1])})`, `🔨 Construction started: ${t.n} level ${st.lv + 1} (${fmtDur(TB_TIME[st.lv + 1])})`), 'gold', 3500);
+  Tel.send('progression_started', { step_id: 'building', building: t.id, level: st.lv + 1, den_level: S.den }); save();
+}
+function tbUpdate() { const now = Date.now(); for (const t of TBS) tbCheck(t, now); }
+function drawTB(b) {
+  const t = TBMAP[b.id], st = tbS(t), s = t.site, cx = s.x + s.w / 2, bot = s.y + s.h, now = Date.now();
+  ctx.fillStyle = 'rgba(120,85,45,.28)'; ctx.beginPath(); ctx.ellipse(cx, bot - 6, s.w * .6, 34, 0, 0, TAU); ctx.fill();
+  let top = bot - 120;
+  if (st.lv) { castShadow(s.x + 10, s.y, s.w - 20, s.h, 80, .22); if (ART[t.art]) top = drawArtW(t.art, cx, bot + 6, s.w * t.sc); }
+  if (st.end) {
+    if (ART.construction) top = Math.min(top, drawArtW('construction', cx + (st.lv ? s.w * .32 : 0), bot + 8, st.lv ? 120 : s.w * .9));
+    const p = 1 - Math.max(0, st.end - now) / (TB_TIME[st.lv + 1] * 1000);
+    ctx.fillStyle = '#e6d6b5'; ctx.fillRect(cx - 60, bot + 54, 120, 8); ctx.fillStyle = '#f08a24'; ctx.fillRect(cx - 60, bot + 54, 120 * p, 8); ctx.strokeStyle = OUT; ctx.lineWidth = 1.2; ctx.strokeRect(cx - 60, bot + 54, 120, 8);
+  }
+  // panneau devant le bâtiment (toujours visible, même sous un grand toit)
+  const sy = bot + 12, label = st.end ? `🔨 ${fmtDur((st.end - now) / 1000)}` : st.lv ? '★'.repeat(st.lv) + '☆'.repeat(3 - st.lv) : unlocked(t.zi) ? L('🔨 À construire', '🔨 To build') : L(`🔒 Tanière ${ZONES[t.zi].lvl}`, `🔒 Den ${ZONES[t.zi].lvl}`);
+  ctx.fillStyle = '#e9c08a'; ctx.strokeStyle = OUT; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.roundRect(cx - 82, sy, 164, 36, 8); ctx.fill(); ctx.stroke();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#5a3315';
+  ctx.font = '900 11px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.fillText(t.n.toUpperCase(), cx, sy + 11);
+  ctx.font = '900 11px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.fillText(label.replace(EMO_RE, '').trim(), cx, sy + 25);
+  if (!st.lv && !st.end) { ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 4; for (const px of [s.x + 20, s.x + s.w - 20]) { ctx.beginPath(); ctx.moveTo(px, bot); ctx.lineTo(px, bot - 50); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(s.x + 20, bot - 40); ctx.lineTo(s.x + s.w - 20, bot - 40); ctx.stroke(); }
+  // production prête : bulle au-dessus
+  if (st.lv) { const pd = tbPending(t), k = Object.keys(pd).find(k => pd[k] > 0); if (k) { const by = Math.max(top, s.y - 120) - 10 + Math.sin(G.t * 3) * 3; ell(cx, by, 18, 18, '#fff8e6'); ctx.strokeStyle = OUT; ctx.lineWidth = 1.5; ctx.stroke(); drawEmo(TB_RES[k], 22, cx, by); } }
+}
+function tbHTML() {
+  const now = Date.now();
+  let h = L(`<div class="box" id="s-tb" style="margin-top:14px"><h2>🏗️ Grands bâtiments des territoires</h2><p class="sub">Chaque territoire du sud a son chantier. Construis-le, puis améliore-le jusqu'au niveau 3 : il produit tout seul, même quand tu n'es pas là (jusqu'à ${TB_CAP_H} h de stock). Passe devant pour récolter.</p></div>`,
+    `<div class="box" id="s-tb" style="margin-top:14px"><h2>🏗️ Great territory buildings</h2><p class="sub">Each southern territory has a building site. Build it, then upgrade it up to level 3: it produces on its own, even while you're away (up to ${TB_CAP_H} h of stock). Walk past it to collect.</p></div>`);
+  h += '<div class="grid">';
+  for (const t of TBS) {
+    const st = tbS(t), open = unlocked(t.zi), r = t.rate(Math.max(1, st.lv)), nx = st.lv + 1, c = nx <= 3 ? tbCost(t, nx) : null, z = ZONES[t.zi];
+    const prod = Object.entries(r).map(([k, v]) => k === 'mythseed' ? L(`1 🌠 / ${Math.round(1 / v)} h`, `1 🌠 / ${Math.round(1 / v)} h`) : `${fmt(Math.round(v * 10) / 10)} ${TB_RES[k]}/h`).join(' · ');
+    const pd = tbPending(t), pend = Object.entries(pd).filter(([, v]) => v > 0).map(([k, v]) => `${fmt(v)} ${TB_RES[k]}`).join(' ');
+    let act;
+    if (!open) act = `<button class="btn small" disabled>🔒 ${L('Tanière', 'Den')} ${z.lvl}</button>`;
+    else if (st.end) act = `<button class="btn small" disabled>🔨 ${fmtDur((st.end - now) / 1000)}</button>`;
+    else if (!c) act = `<button class="btn small" disabled>MAX</button>`;
+    else act = `<button class="btn small orange" data-act="tbbuild" data-id="${t.id}" ${S.coins >= c.c && S.wood >= c.w && S.stone >= c.s ? '' : 'disabled'}>${st.lv ? '⬆️' : '🔨'} ${fmt(c.c)} 🪙 · ${fmt(c.w)} 🪵 · ${fmt(c.s)} 🪨</button>`;
+    h += `<div class="ucard${open ? '' : ' locked'}" id="s-tb-${t.id}"><div class="top"><div class="ic">${t.e}</div><div><b>${t.n}</b><div class="lv">${'★'.repeat(st.lv)}${'☆'.repeat(3 - st.lv)} · ${z.ico} ${z.n}</div></div></div>
+      <p class="sub" style="margin:4px 0">${t.d}. ${L('Niveau', 'Level')} ${Math.max(1, st.lv)} : <b>${prod}</b>${st.lv ? (pend ? L(` · prêt : <b>${pend}</b>`, ` · ready: <b>${pend}</b>`) : '') : ''}</p>${act}</div>`;
+  }
+  return h + '</div>';
+}
+
 /* ================= Défis du loup (déc. 2026) =================
    30 défis chronométrés, débloqués dans l'ordre (1 étoile au précédent + niveau de tanière requis).
    Objectif calculé au lancement selon le sac et les territoires du joueur ; 1 ★ à l'objectif, 2 ★ à ×1,5, 3 ★ à ×2.
@@ -1647,13 +1751,14 @@ function defiEnd(why) {
   if (st > old) S.defis.st[d.i] = st;
   const coins = gain ? Math.round(denCost(D.req).c * .2 * gain) : 0, bones = gain;
   if (coins) addCoins(coins); if (bones) S.bones += bones;
+  const myth = st === 3 && old < 3 && d.i >= 14 ? 1 : 0; if (myth) addInv('mythseed', 1);
   Tel.send(st ? 'progression_completed' : 'progression_failed', { step_id: 'challenge', challenge: d.i + 1, stars: st, den_level: S.den });
   const stars = '⭐'.repeat(st) + '☆'.repeat(3 - st);
   if (st) {
     sfx('legend'); confetti(P.x, P.y - 30, 40);
     const nxt = DEFIS[d.i + 1], nxtTxt = nxt && old === 0 ? (S.den >= nxt.req ? L(`<p>Défi ${d.i + 2} débloqué !</p>`, `<p>Challenge ${d.i + 2} unlocked!</p>`) : L(`<p class="sub">Défi ${d.i + 2} : tanière niv ${nxt.req} requise.</p>`, `<p class="sub">Challenge ${d.i + 2}: den level ${nxt.req} required.</p>`)) : '';
-    popup(L(`<div class="big-e">🏅</div><h2>Défi ${d.i + 1} réussi !</h2><h2>${stars}</h2><p>${fmt(Math.floor(d.p))} / ${fmt(d.goal)} (★★ à ${fmt(Math.ceil(d.goal * 1.5))}, ★★★ à ${fmt(d.goal * 2)})</p>${gain ? `<p><b>+${fmt(coins)} 🪙 · +${bones} 🦴</b></p>` : '<p class="sub">Pas de nouvelle étoile cette fois.</p>'}${nxtTxt}`,
-      `<div class="big-e">🏅</div><h2>Challenge ${d.i + 1} cleared!</h2><h2>${stars}</h2><p>${fmt(Math.floor(d.p))} / ${fmt(d.goal)} (★★ at ${fmt(Math.ceil(d.goal * 1.5))}, ★★★ at ${fmt(d.goal * 2)})</p>${gain ? `<p><b>+${fmt(coins)} 🪙 · +${bones} 🦴</b></p>` : '<p class="sub">No new star this time.</p>'}${nxtTxt}`), [{ label: L('Super !', 'Great!'), cls: 'orange' }]);
+    popup(L(`<div class="big-e">🏅</div><h2>Défi ${d.i + 1} réussi !</h2><h2>${stars}</h2><p>${fmt(Math.floor(d.p))} / ${fmt(d.goal)} (★★ à ${fmt(Math.ceil(d.goal * 1.5))}, ★★★ à ${fmt(d.goal * 2)})</p>${gain ? `<p><b>+${fmt(coins)} 🪙 · +${bones} 🦴${myth ? ' · +1 🌠 Graine exceptionnelle' : ''}</b></p>` : '<p class="sub">Pas de nouvelle étoile cette fois.</p>'}${nxtTxt}`,
+      `<div class="big-e">🏅</div><h2>Challenge ${d.i + 1} cleared!</h2><h2>${stars}</h2><p>${fmt(Math.floor(d.p))} / ${fmt(d.goal)} (★★ at ${fmt(Math.ceil(d.goal * 1.5))}, ★★★ at ${fmt(d.goal * 2)})</p>${gain ? `<p><b>+${fmt(coins)} 🪙 · +${bones} 🦴${myth ? ' · +1 🌠 Exceptional seed' : ''}</b></p>` : '<p class="sub">No new star this time.</p>'}${nxtTxt}`), [{ label: L('Super !', 'Great!'), cls: 'orange' }]);
   } else {
     sfx('caught');
     popup(L(`<div class="big-e">⏳</div><h2>Défi ${d.i + 1} raté</h2><p>${why || 'Temps écoulé !'} ${fmt(Math.floor(d.p))} / ${fmt(d.goal)}</p><p class="sub">Retente-le depuis le menu 🏅 Défis.</p>`,
@@ -1857,6 +1962,8 @@ function farmUpdate(dt) {
   let ctxT = null, seedF = null;
   BUILDINGS.forEach((b, i) => { const r = workRect(i); if (dist(P.x, P.y, r.x + r.w / 2, r.y + r.h + 22) < 52) ctxT = b; });
   let orch = ctxT ? null : ORCHS.find(o => unlocked(o.zi) && dist(P.x, P.y, o.sign.x, o.sign.y + 20) < 75);
+  const tbN = ctxT || orch ? null : TBS.find(t => unlocked(t.zi) && dist(P.x, P.y, tbFront(t).x, tbFront(t).y) < 90);
+  if (tbN) { const st = tbS(tbN), pd = tbPending(tbN), any = Object.values(pd).some(v => v > 0); const txt = st.lv && any ? L(`${tbN.e} Récolter : ${tbN.n}`, `${tbN.e} Collect: ${tbN.n}`) : st.end ? L(`🔨 ${tbN.n} : chantier en cours`, `🔨 ${tbN.n}: under construction`) : st.lv ? L(`${tbN.e} ${tbN.n} ▸ améliorer`, `${tbN.e} ${tbN.n} ▸ upgrade`) : L(`🔨 ${tbN.n} : construire`, `🔨 ${tbN.n}: build`); if (btn0().textContent !== txt) btn0().textContent = txt; btn0().dataset.kind = 'tb'; btn0().dataset.id = tbN.id; btn0().classList.remove('hidden'); return; }
   let merch = !ctxT && !orch && dist(P.x, P.y, MERCHANT.x, MERCHANT.y) < 70, garden = !ctxT && !merch && inRect(P.x, P.y, DECO_AREA);
   // pendant les deux premières étapes du tuto (pomme, dépôt), pas de bouton de semence : il cachait la consigne sur mobile
   if (!ctxT && !orch && !merch && !garden && S.intro >= 2) for (const f of FL) { if (f.patch) continue; const sx = f.id === 'home' ? f.rect.x + 300 : f.rect.x + f.rect.w / 2; if (dist(P.x, P.y, sx, f.rect.y + 14) < 70) seedF = f; }
@@ -1869,8 +1976,10 @@ function farmUpdate(dt) {
   else if (seedF) { const c = CMAP[seedF.sel] || CMAP.wheat, txt = L(`🌱 Semence : ${c.e} ${c.n} ▸ changer`, `🌱 Seeds: ${c.e} ${c.n} ▸ change`); if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.id = seedF.id; btn.dataset.kind = 'seed'; btn.classList.remove('hidden'); }
   else btn.classList.add('hidden');
 }
+const btn0 = () => $('#ctx-btn');
 function ctxAction() {
   const btn = $('#ctx-btn'); audio();
+  if (btn.dataset.kind === 'tb') { const t = TBMAP[btn.dataset.id]; if (!t) return; const st = tbS(t); if (st.lv && Object.values(tbPending(t)).some(v => v > 0)) { tbCollect(t); updateHUD(); save(); } else { G.focusSec = 's-tb-' + t.id; openPanel('works'); } return; }
   if (btn.dataset.kind === 'pup') { feedPup(); return; }
   if (btn.dataset.kind === 'orchard') { G.focusSec = 's-orch-' + btn.dataset.id; openPanel('farm'); return; }
   if (btn.dataset.kind === 'merchant' || btn.dataset.kind === 'decos') { openPanel(btn.dataset.kind); return; }
@@ -1886,9 +1995,9 @@ function orchardHTML() {
   const now = Date.now();
   let h = L(`<div class="box" id="s-orch" style="margin-top:14px"><h2>🌳 Vergers magiques</h2>
     <p class="sub">Chaque graine spéciale se plante dans son verger et devient un arbre magnifique. Arrose-le, attends, puis reviens réclamer sa récolte. À chaque récolte, l'arbre grandit et rapporte plus (jusqu'au niveau ${TREE_MAX}). Plus la graine est rare, plus l'attente est longue et plus la récompense est grosse.</p>
-    <p class="sub">Graines : 🔆 <b>${invQ('rareseed')}</b> rare${invQ('rareseed') > 1 ? 's' : ''} · 💠 <b>${invQ('epicseed')}</b> épique${invQ('epicseed') > 1 ? 's' : ''} · 🌟 <b>${invQ('legseed')}</b> légendaire${invQ('legseed') > 1 ? 's' : ''}. On les achète au <b>marchand ambulant</b> 🦡 (Garde-manger) ; on en trouve aussi dans les cadeaux.</p>`, `<div class="box" id="s-orch" style="margin-top:14px"><h2>🌳 Magic orchards</h2>
+    <p class="sub">Graines : 🔆 <b>${invQ('rareseed')}</b> rare${invQ('rareseed') > 1 ? 's' : ''} · 💠 <b>${invQ('epicseed')}</b> épique${invQ('epicseed') > 1 ? 's' : ''} · 🌟 <b>${invQ('legseed')}</b> légendaire${invQ('legseed') > 1 ? 's' : ''} · 🌠 <b>${invQ('mythseed')}</b> exceptionnelle${invQ('mythseed') > 1 ? 's' : ''} (Palais du Festin, défis, marchand). On les achète au <b>marchand ambulant</b> 🦡 (Garde-manger) ; on en trouve aussi dans les cadeaux.</p>`, `<div class="box" id="s-orch" style="margin-top:14px"><h2>🌳 Magic orchards</h2>
     <p class="sub">Each special seed is planted in its own orchard and grows into a magnificent tree. Water it, wait, then come back to claim its harvest. With each harvest, the tree grows and yields more (up to level ${TREE_MAX}). The rarer the seed, the longer the wait and the bigger the reward.</p>
-    <p class="sub">Seeds: 🔆 <b>${invQ('rareseed')}</b> rare · 💠 <b>${invQ('epicseed')}</b> epic · 🌟 <b>${invQ('legseed')}</b> legendary. Buy them from the <b>traveling merchant</b> 🦡 (Pantry); you can also find them in gifts.</p>`);
+    <p class="sub">Seeds: 🔆 <b>${invQ('rareseed')}</b> rare · 💠 <b>${invQ('epicseed')}</b> epic · 🌟 <b>${invQ('legseed')}</b> legendary · 🌠 <b>${invQ('mythseed')}</b> exceptional (Feast Palace, challenges, merchant). Buy them from the <b>traveling merchant</b> 🦡 (Pantry); you can also find them in gifts.</p>`);
   for (const o of ORCHS) {
     const O = orchS(o), sd = info(o.seed), nb = invQ(o.seed), open = unlocked(o.zi), ex = treeExtra(o, 1);
     h += L(`<div class="box" id="s-orch-${o.id}" style="border-left:4px solid ${o.col}"><h3>${o.ico} ${o.n} <span class="cost">${sd.e} ${sd.n}</span></h3>
@@ -2074,6 +2183,7 @@ function openGift(boost) {
   const r = giftRewards(tier, boost), lines = [];
   if (tier >= 6 && unlocked(OMAP.epic.zi) && R() < (boost ? .45 : .2)) r.items.epicseed = (r.items.epicseed || 0) + 1;
   if (tier === 7 && unlocked(OMAP.leg.zi) && R() < (boost ? .12 : .04)) r.items.legseed = (r.items.legseed || 0) + 1;
+  if (tier === 7 && unlocked(OMAP.myth.zi) && R() < (boost ? .05 : .015)) r.items.mythseed = (r.items.mythseed || 0) + 1;
   addCoins(r.c); S.bones += r.b; S.frag += r.frag; addInv('rareseed', r.seed); weekPts(r.tickets);
   for (const [k, n] of Object.entries(r.items)) { addInv(k, n); if (ING[k] && ING[k].leg) track('legres'); lines.push(`<span class="cost">${info(k).e} ${n} ${info(k).n}</span>`); }
   if (r.seed) lines.push(L(`<span class="cost">🔆 ${r.seed} Graine${r.seed > 1 ? 's' : ''} rare${r.seed > 1 ? 's' : ''}</span>`, `<span class="cost">🔆 ${r.seed} Rare seed${r.seed > 1 ? 's' : ''}</span>`));
@@ -2141,7 +2251,8 @@ function genMerchant() {
   const f = 1 + .4 * (S.den - 1), offers = [];
   const n1 = 1 + Math.floor(R() * 3); offers.push({ k: 'rareseed', n: n1, price: Math.round(350 * n1 * f), cur: 'c' });
   const k2 = pick(pool), n2 = 3 + Math.floor(R() * 3); offers.push({ k: k2, n: n2, price: Math.round(info(k2).v * n2 * 2.2 * f), cur: 'c' });
-  if (S.den >= ZONES[OMAP.leg.zi].lvl && R() < .3) offers.push({ k: 'legseed', n: 1, price: 45, cur: 'b' });
+  if (unlocked(OMAP.myth.zi) && R() < .25) offers.push({ k: 'mythseed', n: 1, price: 140, cur: 'b' });
+  else if (S.den >= ZONES[OMAP.leg.zi].lvl && R() < .3) offers.push({ k: 'legseed', n: 1, price: 45, cur: 'b' });
   else if (S.den >= ZONES[OMAP.epic.zi].lvl && R() < .6) offers.push({ k: 'epicseed', n: 1, price: Math.round(2500 * f), cur: 'c' });
   if (R() < .35 && S.den >= 4) { const k3 = pick(LEG_RES.slice(0, 2)); offers.push({ k: k3, n: 1, price: 12, cur: 'b' }); }
   else { const k3 = pick(pool), n3 = 5 + Math.floor(R() * 4); offers.push({ k: k3, n: n3, price: Math.round(info(k3).v * n3 * 1.8 * f), cur: 'c' }); }
@@ -2248,7 +2359,7 @@ const kh = k => document.body.classList.contains('touch') ? '' : ` (${k})`;
 function update(dt) {
   G.time += dt; S.playTime += dt;
   Tel.heistTick();
-  updatePlayer(dt); farmUpdate(dt); updatePup(dt); defiTick(dt); updateGuards(dt); updateRivals(dt); updateItems(dt); updateDeal(dt); updateEvents(dt); updateOrder(dt); updateCombo(dt);
+  updatePlayer(dt); farmUpdate(dt); updatePup(dt); defiTick(dt); if ((G.tbT = (G.tbT || 0) - dt) <= 0) { G.tbT = 1; tbUpdate(); } updateGuards(dt); updateRivals(dt); updateItems(dt); updateDeal(dt); updateEvents(dt); updateOrder(dt); updateCombo(dt);
   // revenu passif du garde-manger
   G.incomeAcc += denIncome() / 60 * dt;
   if (G.incomeAcc >= 1) { const a = Math.floor(G.incomeAcc); G.incomeAcc -= a; addCoins(a); }
@@ -3106,6 +3217,7 @@ function drawBuilding(b) {
   ctx.lineWidth = 1.6; ctx.strokeStyle = OUT; ctx.lineJoin = 'round';
   const SH = { den: 90, castle: 170, works: 70, well: 40, igloo: 50, lavarock: 40, stall: 50, mill: 110, barn: 80, warehouse: 70, house: 70, cabin: 60 }[b.kind];
   if (SH && b.kind !== 'castle') castShadow(x, y, w, h, SH, b.kind === 'lavarock' ? .3 : .22);
+  if (b.kind === 'tbsite') return drawTB(b);
   const ba = BLD_ART[b.kind];
   if (ba && ART[ba] && !b.noArt) { const narrow = b.kind === 'mill'; drawArtW(ba, x + w / 2, y + h + 6, w * (narrow ? .95 : 1.18), (Math.floor(x) & 1) ? 1 : -1); return; }
   if (b.kind === 'den') return drawDen(b);
@@ -4838,6 +4950,7 @@ function renderPanel() {
       }
     }
   }
+  if (curPanel === 'works') h += tbHTML();
   if (curPanel === 'pantry') {
     const keys = Object.keys(S.inv).filter(k => S.inv[k] > 0);
     const ings = keys.filter(k => !RMAP[k]).sort((a, b) => info(a).r - info(b).r), prods = keys.filter(k => RMAP[k]);
@@ -5034,6 +5147,7 @@ $('#panel-content').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
   const act = b.dataset.act, id = b.dataset.id;
   if (act === 'den') upgradeDen();
+  if (act === 'tbbuild') { tbBuild(id); }
   if (act === 'defi') { defiStart(+id); closeModal(true); return; }
   if (act === 'defiquit') { if (G.defi) { G.defi.fail = true; defiEnd(L('Abandonné.', 'Given up.')); } }
   if (act === 'tab') { if (TAB_ALIAS[id]) { G.focusSec = TAB_ALIAS[id][1]; curPanel = TAB_ALIAS[id][0]; } else curPanel = id; G.lastPanel = null; }
