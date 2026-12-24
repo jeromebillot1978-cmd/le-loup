@@ -114,6 +114,13 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
 - Version 1.3.0 (Playgama) : écran titre, bergerie et louveteau à nourrir.
 
+## Audit avant Playgama (1.6.3, 24 décembre)
+- Bridge SDK 2.5.1 → **2.5.3** (paquet officiel @playgama/bridge).
+- Sur Playgama, plus aucune écriture ni lecture dans localStorage : sauvegarde et langue choisie passent uniquement par le stockage de la Bridge, lus en un seul appel au démarrage (exigences 3.2.1 et étape obligatoire 4). La copie de secours navigateur reste seulement hors Playgama.
+- Pubs interstitielles : le jeu ne minute plus lui-même les pubs sur Playgama (étape obligatoire 7) ; le délai minimal (180 s) est dans `playgama-bridge-config.json`. Le jeu choisit toujours les moments (fermeture d'un menu, niveau de tanière), jamais pendant le tutoriel.
+- Territoires du sud : densité d'arbres et de buissons ramenée à celle des autres territoires (fluidité sur téléphone presque doublée).
+- Emoji sans dessin remplacés (animaux rivaux, titre des grands bâtiments) ; bulle d'aide plus étroite en paysage sur téléphone.
+
 ## Portée de louveteaux (1.6.1, 24 décembre)
 - Un nouveau bébé loup arrive chaque fois que la série de connexion atteint encore 7 jours de suite (14, 21, 28, 35), jusqu'à **5 louveteaux**, chacun avec son bandana : rouge, bleu, vert, jaune, violet.
 - Chacun rapporte 3 os dorés par jour. Un repas de viande nourrit toute la portée pendant 2 jours.

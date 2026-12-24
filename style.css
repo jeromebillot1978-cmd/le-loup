@@ -570,7 +570,7 @@ body.touch .res span:has(#h-frag){display:none}
   body.touch .menu-btns button{width:32px;height:32px}
   body.touch .menu-btns button img.emo,body.touch .menu-btns button img.ico{width:22px;height:22px}
   body.touch #minimap{width:74px;height:74px;border-width:3px}
-  body.touch #hud-top{max-width:30vw}
+  body.touch #hud-top{max-width:26vw}
   body.touch #hint{font-size:10px;padding:3px 8px}
   body.touch #order{width:min(230px,24vw)}
   body.touch .pw{width:40px;height:40px}body.touch .pw.big{width:50px;height:50px}

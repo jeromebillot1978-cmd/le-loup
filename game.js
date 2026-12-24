@@ -4,13 +4,15 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.6.2';
+const GAME_VERSION = '1.6.3';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
+// Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
+const PG_PRE = BRIDGE_READY ? await (async () => { for (let i = 0; i < 3; i++) { try { const d = await bridge.storage.get(['loup-lang', 'save']); return Array.isArray(d) ? d : [d && d['loup-lang'], d && d.save]; } catch (e) { console.warn('storage.get', e); await new Promise(r => setTimeout(r, 600 * (i + 1))); } } return null; })() : null;
 const PLAT_LANG = (() => { try { if (CG) return (CG.user && CG.user.systemInfo && CG.user.systemInfo.locale) || 'en'; if (BRIDGE_READY) return bridge.platform.language || 'en'; } catch (e) { } return 'en'; })();
 // langue choisie par le joueur dans les Réglages (prioritaire), sinon celle de la plateforme
 const LANG_KEY = 'loup-lang';
-const LANG_PICK = (() => { try { const v = localStorage.getItem(LANG_KEY); return v === 'fr' || v === 'en' ? v : null; } catch (e) { return null; } })();
+const LANG_PICK = (() => { try { const v = BRIDGE_READY ? (PG_PRE && PG_PRE[0]) : localStorage.getItem(LANG_KEY); return v === 'fr' || v === 'en' ? v : null; } catch (e) { return null; } })();
 const LANG = LANG_PICK || (String(PLAT_LANG).toLowerCase().startsWith('fr') ? 'fr' : 'en');
 const L = (fr, en) => LANG === 'fr' ? fr : en;
 document.documentElement.lang = LANG;
@@ -115,13 +117,13 @@ const ZONES = [
   { n: L('Le Volcan Gourmand', 'The Gourmet Volcano'), ico: '🌋', x: 2880, y: 2700, w: 720, h: 900, lvl: 13, tier: 6, g: '#45383a', d: [], ground: 'ash', style: 'lavarock', nb: 6, nt: 12, nbush: 3, guards: 3, rivals: ['🦎', '🐉', '🦂'], tree: 'dead', pools: 5, pool: 'lava',
     items: ['steak', 'gigot', 'drumstick', 'sausage', 'turkey'], res: { wood: 1, stone: 5, coin: 5 }, ings: ['lavapepper', 'lavapepper', 'ember'], legend: 'phoenix' },
   // ---- rangée sud (déc. 2026) : territoires de fin de partie, tanière 14 à 19 ----
-  { n: L('Les Vergers Sucrés', 'The Candy Orchards'), ico: '🍰', x: 0, y: 3600, w: 900, h: 1500, lvl: 14, tier: 6, g: '#a9b86a', d: [], ground: 'meadow', style: 'house', nb: 10, nt: 34, nbush: 24, guards: 5, rivals: ['🐰', '🦋', '🐝'], tree: 'golden',
+  { n: L('Les Vergers Sucrés', 'The Candy Orchards'), ico: '🍰', x: 0, y: 3600, w: 900, h: 1500, lvl: 14, tier: 6, g: '#a9b86a', d: [], ground: 'meadow', style: 'house', nb: 10, nt: 20, nbush: 14, guards: 5, rivals: ['🐰', '🦋', '🐝'], tree: 'golden',
     items: ['strawberry', 'cherries', 'cake', 'chocolate', 'pie', 'honey', 'crystal', 'royalcake', 'flan'], res: { wood: 3, stone: 3, coin: 6 } },
-  { n: L('Le Désert des Épices', 'The Spice Desert'), ico: '🏺', x: 900, y: 3600, w: 900, h: 1500, lvl: 15, tier: 6, g: '#d2b779', d: [], ground: 'sand', style: 'warehouse', nb: 10, nt: 14, nbush: 8, guards: 5, rivals: ['🦎', '🦂', '🐪'], tree: 'palm', pools: 5, pool: 'ice',
+  { n: L('Le Désert des Épices', 'The Spice Desert'), ico: '🏺', x: 900, y: 3600, w: 900, h: 1500, lvl: 15, tier: 6, g: '#d2b779', d: [], ground: 'sand', style: 'warehouse', nb: 10, nt: 8, nbush: 5, guards: 5, rivals: ['🦎', '🦂', '🦅'], tree: 'palm', pools: 5, pool: 'ice',
     items: ['sausage', 'drumstick', 'chestnut', 'pretzel', 'steak', 'amphora', 'gigot', 'turkey'], res: { wood: 1, stone: 5, coin: 6 } },
-  { n: L('La Cité des Nuages', 'The Cloud City'), ico: '☁️', x: 1800, y: 3600, w: 900, h: 1500, lvl: 17, tier: 7, g: '#dfe6ef', d: [], ground: 'snow', style: 'chalet', nb: 10, nt: 24, nbush: 14, guards: 6, rivals: ['🦢', '🦉', '🦄'], tree: 'golden',
+  { n: L('La Cité des Nuages', 'The Cloud City'), ico: '☁️', x: 1800, y: 3600, w: 900, h: 1500, lvl: 17, tier: 7, g: '#dfe6ef', d: [], ground: 'snow', style: 'chalet', nb: 10, nt: 14, nbush: 8, guards: 6, rivals: ['🦢', '🦉', '🦅'], tree: 'golden',
     items: ['croissant', 'milk', 'cake', 'honey', 'oyster', 'crystal', 'royalcake', 'flan'], res: { wood: 2, stone: 4, coin: 7 } },
-  { n: L('Le Grand Festin du Roi', 'The King\'s Great Feast'), ico: '👑', x: 2700, y: 3600, w: 900, h: 1500, lvl: 19, tier: 7, g: '#c9b07c', d: [], ground: 'plaza', style: 'stall', nb: 24, nt: 14, nbush: 14, guards: 6, rivals: ['🦚', '🐴', '🦁'], tree: 'golden',
+  { n: L('Le Grand Festin du Roi', 'The King\'s Great Feast'), ico: '👑', x: 2700, y: 3600, w: 900, h: 1500, lvl: 19, tier: 7, g: '#c9b07c', d: [], ground: 'plaza', style: 'stall', nb: 24, nt: 8, nbush: 8, guards: 6, rivals: ['🦚', '🐴', '🦁'], tree: 'golden',
     items: ['lobster', 'sushi', 'steak', 'cake', 'royalcake', 'gigot', 'turkey', 'oyster', 'amphora', 'flan'], res: { wood: 2, stone: 4, coin: 9 } },
 ];
 ZONES.forEach(z => { z.d = [shade(z.g, -.08), shade(z.g, .07), shade(z.g, -.16)]; });
@@ -641,14 +643,15 @@ const Platform = {
   async loadSave() {
     const cands = [];
     if (this.cg) { try { const v = CG.data.getItem(SAVE_STORE_KEY); if (v) cands.push(v); } catch (e) { console.warn('data.getItem', e); } }
-    if (this.pg) {
+    if (this.pg && PG_PRE) { const v = PG_PRE[1]; if (v) cands.push(typeof v === 'string' ? v : JSON.stringify(v)); this.readOK = true; }
+    else if (this.pg) {
       for (let i = 0; i < 4; i++) {
         try { const d = await bridge.storage.get([SAVE_STORE_KEY]); const v = Array.isArray(d) ? d[0] : d && d[SAVE_STORE_KEY]; if (v) cands.push(typeof v === 'string' ? v : JSON.stringify(v)); this.readOK = true; break; }
         catch (e) { console.warn('storage.get', e); await new Promise(r => setTimeout(r, 800 * (i + 1))); }
       }
     }
-    try { const v = localStorage.getItem(BACKUP_KEY); if (v) cands.push(v); } catch (e) { }
-    try { const v = localStorage.getItem(SAVE_KEY); if (v) cands.push(v); } catch (e) { }
+    // hors Playgama seulement : copie de secours du navigateur (Playgama exige que tout passe par le stockage de la Bridge)
+    if (!this.pg) { try { const v = localStorage.getItem(BACKUP_KEY); if (v) cands.push(v); } catch (e) { } try { const v = localStorage.getItem(SAVE_KEY); if (v) cands.push(v); } catch (e) { } }
     let best = null, bs = -1;
     for (const raw of cands) { try { const d = JSON.parse(raw), sc = saveScore(d); if (sc > bs) { bs = sc; best = raw; } } catch (e) { } }
     return best;
@@ -656,7 +659,7 @@ const Platform = {
   // écriture groupée : au plus toutes les 20 s (Playgama) ou 5 s (CrazyGames), immédiate quand on quitte ou met en pause
   store(json, now) {
     // copie de secours écrite tout de suite dans le navigateur (synchrone : elle survit à une mise en veille brutale)
-    try { localStorage.setItem(BACKUP_KEY, json); } catch (e) { }
+    if (!this.pg) try { localStorage.setItem(BACKUP_KEY, json); } catch (e) { }
     this.pending = json;
     if (!this.ok) { try { localStorage.setItem(SAVE_KEY, json); } catch (e) { } this.pending = null; return; }
     const wait = now ? 0 : Math.max(0, (this.cg ? 5000 : 20000) - (Date.now() - this.lastWrite));
@@ -674,7 +677,7 @@ const Platform = {
       return Promise.resolve(bridge.storage.get([SAVE_STORE_KEY])).then(d => {
         const r = Array.isArray(d) ? d[0] : d && d[SAVE_STORE_KEY]; let sc = -1;
         try { sc = r ? saveScore(typeof r === 'string' ? JSON.parse(r) : r) : -1; } catch (e) { }
-        if (sc > saveScore(JSON.parse(v))) { G.wiping = true; try { localStorage.setItem(BACKUP_KEY, typeof r === 'string' ? r : JSON.stringify(r)); } catch (e) { } location.reload(); return; }
+        if (sc > saveScore(JSON.parse(v))) { G.wiping = true; location.reload(); return; }
         this.pending = v; return this.flush();
       }).catch(() => { this.readOK = false; this.pending = this.pending || v; });
     }
@@ -690,7 +693,7 @@ const Platform = {
   async wipe() {
     if (this.cg) { try { CG.data.removeItem(SAVE_STORE_KEY); } catch (e) { } }
     if (this.pg) { try { await bridge.storage.delete([SAVE_STORE_KEY]); } catch (e) { } }
-    try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(BACKUP_KEY); } catch (e) { }
+    if (!this.pg) try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(BACKUP_KEY); } catch (e) { }
   },
   msg(m) { try { if (this.pg) bridge.platform.sendMessage(m); } catch (e) { } },
   ready() { this.msg('game_ready'); },
@@ -743,9 +746,9 @@ const Platform = {
   // jamais dans les 3 premières minutes de jeu, puis au plus une toutes les 4 minutes (une pub récompensée compte aussi).
   lastAd: 0, sessionStart: Date.now(),
   adGapOK() { const n = Date.now(); return n - this.sessionStart >= 180000 && n - this.lastAd >= 240000; },
+  // Playgama : la Bridge décide seule de la fréquence (minimumDelayBetweenInterstitial dans playgama-bridge-config.json) ; le jeu choisit seulement les moments
   interstitial() {
-    if (!this.adGapOK()) return;
-    this.lastAd = Date.now();
+    if (!this.pg) { if (!this.adGapOK()) return; this.lastAd = Date.now(); }
     if (this.cg) {
       if (G.adBusy || !this.cgAds) return;
       const wasPlaying = this.playing;
@@ -1698,8 +1701,8 @@ function drawTB(b) {
 }
 function tbHTML() {
   const now = Date.now();
-  let h = L(`<div class="box" id="s-tb" style="margin-top:14px"><h2>🏗️ Grands bâtiments des territoires</h2><p class="sub">Chaque territoire du sud a son chantier. Construis-le, puis améliore-le jusqu'au niveau 3 : il produit tout seul, même quand tu n'es pas là (jusqu'à ${TB_CAP_H} h de stock). Passe devant pour récolter.</p></div>`,
-    `<div class="box" id="s-tb" style="margin-top:14px"><h2>🏗️ Great territory buildings</h2><p class="sub">Each southern territory has a building site. Build it, then upgrade it up to level 3: it produces on its own, even while you're away (up to ${TB_CAP_H} h of stock). Walk past it to collect.</p></div>`);
+  let h = L(`<div class="box" id="s-tb" style="margin-top:14px"><h2>🔨 Grands bâtiments des territoires</h2><p class="sub">Chaque territoire du sud a son chantier. Construis-le, puis améliore-le jusqu'au niveau 3 : il produit tout seul, même quand tu n'es pas là (jusqu'à ${TB_CAP_H} h de stock). Passe devant pour récolter.</p></div>`,
+    `<div class="box" id="s-tb" style="margin-top:14px"><h2>🔨 Great territory buildings</h2><p class="sub">Each southern territory has a building site. Build it, then upgrade it up to level 3: it produces on its own, even while you're away (up to ${TB_CAP_H} h of stock). Walk past it to collect.</p></div>`);
   h += '<div class="grid">';
   for (const t of TBS) {
     const st = tbS(t), open = unlocked(t.zi), r = t.rate(Math.max(1, st.lv)), nx = st.lv + 1, c = nx <= 3 ? tbCost(t, nx) : null, z = ZONES[t.zi];
@@ -2942,7 +2945,7 @@ const EMO_EXTRA = {
   '🦁': 'i_ach', '🧊': 'icefruit', '🫘': 'oddroot', '♨️': 'soupe', '🥣': 'soupe', '🍲': 'soupe', '🌕': 'moonflower', '🧑': 'i_tuto', '👨': 'i_tuto', '🧾': 'scroll', '🪶': 'eagle', '🧂': 'peaksalt', '🧲': 'net', '🎨': 'd_banner', '🏴': 'banner', '🚩': 'banner', '🎋': 'reeds', '☠️': 'hat_pirate', '🥷': 'hat_ninja',
   '🌀': 'ico:swirl', '🔒': 'ico:lock', '🔓': 'ico:unlock', '💧': 'ico:drop', '🚿': 'wateringcan', '✅': 'ico:check', '⭐': 'ico:star', '🌟': 'ico:star', '🌠': 'ico:star', '✨': 'ico:sparkle', '🧩': 'ico:puzzle', '🧰': 'ico:toolbox', '👑': 'ico:crown',
   '📅': 'ico:calendar', '❓': 'ico:question', '❔': 'ico:question', '💡': 'ico:bulb', '🧪': 'ico:potion', '🔨': 'ico:hammer', '⏩': 'ico:fast', '⏭': 'ico:fast', '⏭️': 'ico:fast', '🔜': 'ico:fast', '⚡': 'ico:bolt', '⏳': 'ico:hourglass', '⌛': 'ico:hourglass',
-  '⏱': 'ico:clock', '⏱️': 'ico:clock', '🗺️': 'ico:map', '⬆️': 'ico:up', '🌙': 'ico:moon', '🌑': 'ico:moon', '⚠️': 'ico:warning', '🎟️': 'ico:ticket', '📢': 'ico:megaphone', '🔄': 'ico:refresh', '🥇': 'ico:medal', '🏅': 'ico:medal', '🎖️': 'ico:medal',
+  '😤': 'ico:warning', '💤': 'ico:moon', '⬜': 'ico:lock', '⏱': 'ico:clock', '⏱️': 'ico:clock', '🗺️': 'ico:map', '⬆️': 'ico:up', '🌙': 'ico:moon', '🌑': 'ico:moon', '⚠️': 'ico:warning', '🎟️': 'ico:ticket', '📢': 'ico:megaphone', '🔄': 'ico:refresh', '🥇': 'ico:medal', '🏅': 'ico:medal', '🎖️': 'ico:medal',
   '☁️': 'ico:cloud', '🌫️': 'ico:cloud', '🌧️': 'ico:rain', '⛈️': 'ico:rain', '🌤️': 'ico:sun', '🌅': 'ico:sun', '🌈': 'ico:sun', '💜': 'ico:heart', '📍': 'ico:pin', '🗑️': 'ico:trash', '🔊': 'ico:speaker', '🎵': 'ico:note', '🌍': 'ico:globe', '🌐': 'ico:globe',
   '⚙️': 'ico:gear', '⌨️': 'ico:keyboard', '🕹️': 'ico:joystick', '🎉': 'ico:party', '🏛️': 'ico:building', '👀': 'ico:eyes', '🔎': 'ico:eyes', '💥': 'ico:sparkle', '☄️': 'ico:fire', '🪐': 'ico:globe', '🔷': 'ico:diamond', '▶': 'ico:fast', '▶️': 'ico:fast', '👟': 'i_sprint', '🍳': 'kitchen', '🏴‍☠️': 'hat_pirate', '🛍️': 'bag', '🧑‍🌾': 'hat_straw', '👨‍🍳': 'hat_toque', '🫓': 'pain', '🍔': 'sandwich', '😎': 'ico:smile', '😋': 'ico:smile', '🤤': 'ico:smile', '🤑': 'ico:coin', '👏': 'ico:sparkle', '🙈': 'ico:eyes'
 };
@@ -5224,6 +5227,7 @@ $('#panel-content').addEventListener('click', e => {
   if (act === 'lang') {
     const lg = b.dataset.id === 'fr' ? 'fr' : 'en'; if (lg === LANG) return;
     S.lang = lg; let ok = false;
+    if (Platform.pg) { save(true); document.querySelectorAll('[data-act=lang]').forEach(x => x.disabled = true); Promise.resolve(bridge.storage.set([LANG_KEY], [lg])).catch(() => { }).then(() => Platform.saveNow()).then(() => setTimeout(() => location.reload(), 300)); return; }
     try { localStorage.setItem(LANG_KEY, lg); ok = localStorage.getItem(LANG_KEY) === lg; } catch (e) { }
     save(true);
     if (ok) { document.querySelectorAll('[data-act=lang]').forEach(x => x.disabled = true); Platform.saveNow().then(() => setTimeout(() => location.reload(), 300)); }
