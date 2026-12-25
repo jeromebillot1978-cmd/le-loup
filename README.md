@@ -114,6 +114,10 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
 - Version 1.3.0 (Playgama) : écran titre, bergerie et louveteau à nourrir.
 
+## Magasin de troc (1.7.0, 25 décembre)
+- Nouvel onglet « 🔄 Troc » (aussi depuis le Garde-manger) : on échange n'importe quel produit (bois, pierre, œufs, farine, récoltes, recettes…) contre un autre selon sa valeur, le troqueur gardant 20 %.
+- Valeur de nécessité : 3 produits recherchés par jour valent +50 % quand on les donne (et coûtent autant de plus à obtenir, pour éviter les échanges en boucle) ; un produit dont on a plus de 200 vaut 20 % de moins. Les graines rares et le blé d'or ne s'obtiennent pas au troc.
+
 ## Pluie magique et nouveaux joueurs (1.6.9, 25 décembre)
 - Dans un champ, quand au moins 2 parcelles ont soif, le jeu propose « 🌧️ Tout arroser ▶ pub » (pub récompensée, au plus toutes les 3 min ; aussi dans le menu Ferme) : toutes les parcelles assoiffées sont arrosées d'un coup.
 - Nouveaux joueurs : la première récolte du tutoriel pousse 4 fois plus vite (blé en 3 min 30), puis tout pousse 2 fois plus vite jusqu'à la tanière niveau 4.

@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.6.9';
+const GAME_VERSION = '1.7.0';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -1652,6 +1652,60 @@ function tbHTML() {
       <p class="sub" style="margin:4px 0">${t.d}. ${L('Niveau', 'Level')} ${Math.max(1, st.lv)} : <b>${prod}</b>${st.lv ? (pend ? L(` · prêt : <b>${pend}</b>`, ` · ready: <b>${pend}</b>`) : '') : ''}</p>${act}</div>`;
   }
   return h + '</div>';
+}
+
+/* ================= Magasin de troc (25/12) =================
+   On échange n'importe quel produit contre un autre selon sa valeur.
+   « Valeur de nécessité » : le troqueur recherche 3 produits par jour (+50 % quand on les donne),
+   un produit dont on a énormément vaut un peu moins, et il prend une petite marge sur ce qu'il donne. */
+const TROC_RES = { wood: { n: L('Bois', 'Wood'), e: '🪵', v: 8 }, stone: { n: L('Pierre', 'Stone'), e: '🪨', v: 12 } };
+const trocInfo = k => TROC_RES[k] || info(k);
+const trocQ = k => k === 'wood' ? S.wood : k === 'stone' ? S.stone : invQ(k);
+function trocAdd(k, n) { if (k === 'wood') S.wood += n; else if (k === 'stone') S.stone += n; else addInv(k, n); }
+const trocVal = k => Math.max(1, trocInfo(k).v || 1);
+const TROC_NO_GET = new Set([...SEEDS_SP, 'goldwheat']);   // les graines rares et le blé d'or ne s'obtiennent pas au troc
+function trocWanted() {
+  const pool = [...new Set(['wood', 'stone', ...Object.keys(S.inv).filter(k => info(k).v > 0 && !TROC_NO_GET.has(k))])].sort();
+  const r = mulberry32(dayNum() * 7919), out = [];
+  while (out.length < Math.min(3, pool.length)) { const k = pool[Math.floor(r() * pool.length)]; if (!out.includes(k)) out.push(k); }
+  return out;
+}
+// valeur d'un produit donné : +50 % s'il est recherché, -20 % si on en a plus de 200 (le troqueur en a déjà plein)
+const trocGiveVal = (k, W) => trocVal(k) * (W.includes(k) ? 1.5 : 1) * (trocQ(k) > 200 ? .8 : 1);
+const trocGetCost = (k, W = []) => trocVal(k) * 1.2 * (W.includes(k) ? 1.5 : 1);   // ce qui est recherché coûte aussi plus cher à obtenir (pas de boucle d'échanges gagnante)
+const trocOut = (give, get, n, W) => Math.floor(n * trocGiveVal(give, W) / trocGetCost(get, W));
+function trocHTML() {
+  const W = trocWanted(), T = G.troc || (G.troc = { give: null, get: null, n: 1 });
+  const giveList = [...new Set(['wood', 'stone', ...Object.keys(S.inv)])].filter(k => trocQ(k) > 0 && trocInfo(k).v > 0);
+  const getList = [...new Set(['wood', 'stone', ...Object.keys(S.inv), ...CROPS.filter(cropAvail).map(c => c.out)])].filter(k => trocInfo(k).v > 0 && !TROC_NO_GET.has(k));
+  if (T.give && !giveList.includes(T.give)) T.give = null;
+  const maxN = T.give ? trocQ(T.give) : 0; T.n = Math.max(1, Math.min(T.n, maxN || 1));
+  const chip = (k, sel, act, q) => { const d = trocInfo(k); return `<button class="seed ${sel ? 'on' : ''}" data-act="${act}" data-id="${k}" title="${d.n}">${d.e}<small>${q !== undefined ? fmt(q) : d.n}</small>${W.includes(k) && act === 'trocgive' ? '<b class="tw">+50%</b>' : ''}</button>`; };
+  let h = L(`<div class="box" id="s-troc"><h2>🔄 Magasin de troc</h2><p class="sub">Échange n'importe quel produit contre un autre selon sa valeur. Le troqueur garde une petite part (20 %). Ce qu'il <b>recherche aujourd'hui</b> vaut <b>+50 %</b> quand tu le donnes (et coûte plus cher à obtenir) : ${W.map(k => `${trocInfo(k).e} ${trocInfo(k).n}`).join(', ')}. Un produit dont tu as plus de 200 vaut un peu moins.</p></div>`,
+    `<div class="box" id="s-troc"><h2>🔄 Barter shop</h2><p class="sub">Trade any product for another based on its value. The trader keeps a small share (20%). What he <b>wants today</b> is worth <b>+50%</b> when you give it (and costs more to get): ${W.map(k => `${trocInfo(k).e} ${trocInfo(k).n}`).join(', ')}. A product you have more than 200 of is worth a bit less.</p></div>`);
+  h += `<div class="box"><h3>${L('1. Tu donnes', '1. You give')}</h3><div class="row troc">${giveList.length ? giveList.map(k => chip(k, T.give === k, 'trocgive', trocQ(k))).join('') : L('<p class="sub">Rien à échanger pour l\'instant.</p>', '<p class="sub">Nothing to trade yet.</p>')}</div></div>`;
+  h += `<div class="box"><h3>${L('2. Tu reçois', '2. You get')}</h3><div class="row troc">${getList.filter(k => k !== T.give).map(k => chip(k, T.get === k, 'trocget')).join('')}</div></div>`;
+  if (T.give && T.get) {
+    const out = trocOut(T.give, T.get, T.n, W), need1 = Math.ceil(trocGetCost(T.get, W) / trocGiveVal(T.give, W)), dg = trocInfo(T.give), dr = trocInfo(T.get);
+    h += `<div class="box troc-deal"><h3>${L('3. L\'échange', '3. The deal')}</h3>
+      <div class="row">${[-10, -1, 1, 10].map(d => `<button class="btn small" data-act="trocn" data-id="${d}">${d > 0 ? '+' : ''}${d}</button>`).join('')}<button class="btn small" data-act="trocn" data-id="max">Max</button></div>
+      <p style="font-size:18px;margin:10px 0"><b>${fmt(T.n)} ${dg.e}</b> ${dg.n} ➜ <b>${fmt(out)} ${dr.e}</b> ${dr.n}</p>
+      <p class="sub">${L(`Il faut ${need1} ${dg.e} pour 1 ${dr.e}.`, `It takes ${need1} ${dg.e} for 1 ${dr.e}.`)}</p>
+      <button class="btn orange" data-act="trocgo" ${out >= 1 ? '' : 'disabled'}>🔄 ${L('Échanger', 'Trade')}</button></div>`;
+  }
+  return h;
+}
+function trocAct(act, id) {
+  const T = G.troc || (G.troc = { give: null, get: null, n: 1 }), W = trocWanted();
+  if (act === 'trocgive') { T.give = id; if (T.get === id) T.get = null; T.n = Math.min(Math.max(T.n, 1), trocQ(id)); }
+  if (act === 'trocget') T.get = id;
+  if (act === 'trocn') { const mx = T.give ? trocQ(T.give) : 1; T.n = id === 'max' ? mx : Math.max(1, Math.min(mx, T.n + Number(id))); }
+  if (act === 'trocgo' && T.give && T.get && T.n <= trocQ(T.give)) {
+    const out = trocOut(T.give, T.get, T.n, W); if (out < 1) { sfx('no'); return; }
+    trocAdd(T.give, -T.n); trocAdd(T.get, out); sfx('coin'); track('troc');
+    toast(L(`🔄 Échange : ${fmt(T.n)} ${trocInfo(T.give).e} ➜ ${fmt(out)} ${trocInfo(T.get).e}`, `🔄 Trade: ${fmt(T.n)} ${trocInfo(T.give).e} ➜ ${fmt(out)} ${trocInfo(T.get).e}`), 'gold');
+    T.n = Math.min(T.n, trocQ(T.give)) || 1; updateHUD(); save();
+  }
 }
 
 /* ================= Défis du loup (déc. 2026) =================
@@ -4503,7 +4557,7 @@ const UI_RULES = [
   ['#h-water', () => S.intro >= 3, null, true], ['#h-wheat', () => S.intro >= 3, null, true],
   ['#h-bones', () => S.intro >= 3 && (S.bones > 0 || S.den >= 3), null, true], ['#h-frag', () => (S.frag || 0) > 0, null, true],
 ];
-const TAB_RULE = { guide: 1, den: 0, farm: 2, works: 3, book: 4, quests: 5, defis: 8, wardrobe: 6, ach: 7, cauldron: 4, pantry: 3, decos: 6 };
+const TAB_RULE = { guide: 1, den: 0, farm: 2, works: 3, book: 4, quests: 5, defis: 8, wardrobe: 6, ach: 7, cauldron: 4, pantry: 3, troc: 3, decos: 6 };
 const tabOn = id => TAB_RULE[id] === undefined || UI_RULES[TAB_RULE[id]][1]();
 function applyUI() {
   for (const [sel, ok, name, inSpan] of UI_RULES) {
@@ -4578,7 +4632,7 @@ function promptToast(txt, label, fn, cls = 'gold') {
 }
 
 /* ================= Panneaux ================= */
-const TABS = [['guide', L('❓ Tuto', '❓ Tutorial')], ['den', L('🏠 Tanière', '🏠 Den')], ['farm', L('🌾 Ferme', '🌾 Farm')], ['works', L('🏭 Ateliers', '🏭 Workshops')], ['cauldron', L('🧪 Chaudron', '🧪 Cauldron')], ['pantry', L('🧺 Garde-manger', '🧺 Pantry')], ['book', L('📕 Livre', '📕 Book')], ['quests', L('📜 Quêtes', '📜 Quests')], ['defis', L('🏅 Défis', '🏅 Challenges')], ['wardrobe', L('🎩 Garde-robe', '🎩 Wardrobe')], ['decos', L('🏛️ Décos', '🏛️ Decor')], ['ach', L('🏆 Succès', '🏆 Achievements')], ['settings', L('⚙️ Options', '⚙️ Settings')]];
+const TABS = [['guide', L('❓ Tuto', '❓ Tutorial')], ['den', L('🏠 Tanière', '🏠 Den')], ['farm', L('🌾 Ferme', '🌾 Farm')], ['works', L('🏭 Ateliers', '🏭 Workshops')], ['cauldron', L('🧪 Chaudron', '🧪 Cauldron')], ['pantry', L('🧺 Garde-manger', '🧺 Pantry')], ['troc', L('🔄 Troc', '🔄 Barter')], ['book', L('📕 Livre', '📕 Book')], ['quests', L('📜 Quêtes', '📜 Quests')], ['defis', L('🏅 Défis', '🏅 Challenges')], ['wardrobe', L('🎩 Garde-robe', '🎩 Wardrobe')], ['decos', L('🏛️ Décos', '🏛️ Decor')], ['ach', L('🏆 Succès', '🏆 Achievements')], ['settings', L('⚙️ Options', '⚙️ Settings')]];
 // anciens onglets fusionnés : on ouvre l'onglet parent à la bonne section
 const TAB_ALIAS = { collection: ['book', 's-coll'], rank: ['ach', 's-rank'], merchant: ['pantry', 's-merch'], orchard: ['farm', 's-orch'] };
 let curPanel = 'den';
@@ -4626,6 +4680,7 @@ function renderPanel() {
     h += `</div>`;
   }
   if (curPanel === 'defis') h += defiPanel();
+  if (curPanel === 'troc') h += trocHTML();
   if (curPanel === 'quests') {
     h += L(`<div class="event-card">🎉 Événement du jour : ${EV.n}<small>${EV.d}</small></div>`, `<div class="event-card">🎉 Event of the day: ${EV.n}<small>${EV.d}</small></div>`);
     const daysLeft = 7 - ((dayNum() + 3) % 7);
@@ -4952,6 +5007,7 @@ function renderPanel() {
   }
   if (curPanel === 'pantry') {
     checkMerchant();
+    h += L(`<button class="btn purple small" data-act="tab" data-id="troc" style="margin:0 0 10px">🔄 Magasin de troc : échange tes produits</button>`, `<button class="btn purple small" data-act="tab" data-id="troc" style="margin:0 0 10px">🔄 Barter shop: trade your products</button>`);
     const left = Math.max(0, (S.merchant.t - Date.now()) / 1000);
     h += L(`<div class="box den-head" id="s-merch" style="margin-top:18px"><div class="den-ico">🦡</div><div style="flex:1"><h2>Marchand ambulant</h2><p class="sub">Achète-lui des ingrédients rares et des graines spéciales : <b>rares 🔆</b>, <b>épiques 💠</b> et <b>légendaires 🌟</b>. Chacune se plante dans son verger magique et devient un arbre qui donne des pièces. Il se trouve à côté du Jardin du Royaume.</p>
       <p class="sub">Nouvelles offres dans <b>${fmtT(left)}</b>.</p></div></div>
@@ -5135,6 +5191,7 @@ $('#panel-content').addEventListener('click', e => {
   const act = b.dataset.act, id = b.dataset.id;
   if (act === 'den') upgradeDen();
   if (act === 'tbbuild') { tbBuild(id); }
+  if (act && act.startsWith('troc')) trocAct(act, id);
   if (act === 'defi') { defiStart(+id); closeModal(true); return; }
   if (act === 'defiquit') { if (G.defi) { G.defi.fail = true; defiEnd(L('Abandonné.', 'Given up.')); } }
   if (act === 'tab') { if (TAB_ALIAS[id]) { G.focusSec = TAB_ALIAS[id][1]; curPanel = TAB_ALIAS[id][0]; } else curPanel = id; G.lastPanel = null; }

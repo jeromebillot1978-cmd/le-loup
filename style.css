@@ -592,3 +592,7 @@ body.touch .res span:has(#h-frag){display:none}
 body.touch #defi{left:max(6px,env(safe-area-inset-left));transform:none;top:calc(max(6px,env(safe-area-inset-top)) + 46px);width:min(200px,54vw);padding:3px 7px 4px}
 body.touch #defi b{font-size:10px}body.touch #defi small{font-size:9px}body.touch #defi .o-top>i{font-size:14px}body.touch #defi .o-top>span{font-size:11px}
 @media (orientation:landscape){body.touch #defi{width:min(230px,24vw)}}
+/* ---- Magasin de troc ---- */
+.row.troc{display:flex;flex-wrap:wrap;gap:6px}
+.row.troc .seed .tw{position:absolute;top:-6px;right:-6px;background:#2fa84f;color:#fff;font-size:9px;border-radius:8px;padding:1px 4px}
+.troc-deal{border-left:4px solid #ffb21e}
