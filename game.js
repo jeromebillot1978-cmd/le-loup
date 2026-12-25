@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.6.8';
+const GAME_VERSION = '1.6.9';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -1759,7 +1759,8 @@ const denBoost = () => 1 + .05 * Math.max(0, S.den - 10) + (S.den >= 12 ? .1 : 0
 const cropOf = p => CMAP[p.c] || CMAP.wheat;
 const cropAvail = c => c.home || unlocked(c.zi);
 const GROW_MULT = 6; // temps de pousse doublé le 25/12 (blé : 4 min 30 par stade, 13 min 30 en tout) ; un seul arrosage suffit pour toute la pousse
-const growMult = () => S.ftut < 3 ? GROW_MULT / 2 : GROW_MULT;   // la toute première récolte du tutoriel garde l'ancien rythme
+// nouveaux joueurs : la première récolte du tutoriel pousse 4 fois plus vite, puis 2 fois plus vite jusqu'à la tanière niv 4
+const growMult = () => S.ftut < 3 ? GROW_MULT / 4 : S.den < 4 ? GROW_MULT / 2 : GROW_MULT;
 const growTime = (c = CMAP.wheat) => c.t * growMult() / (1 + .1 * S.fupg.grow) / (WEV.grow || 1) / denBoost();
 const fieldPlotCost = (zi, own) => Math.round(300 * Math.pow(1.6, own - FIELD_FREE) * (1 + ZONES[zi].tier * .5));
 function fieldList(all) {
@@ -2326,7 +2327,7 @@ const kh = k => document.body.classList.contains('touch') ? '' : ` (${k})`;
 function update(dt) {
   G.time += dt; S.playTime += dt;
   Tel.heistTick();
-  updatePlayer(dt); farmUpdate(dt); updatePup(dt); defiTick(dt); if ((G.tbT = (G.tbT || 0) - dt) <= 0) { G.tbT = 1; tbUpdate(); } updateGuards(dt); updateRivals(dt); updateItems(dt); updateDeal(dt); updateEvents(dt); updateOrder(dt); updateCombo(dt);
+  updatePlayer(dt); farmUpdate(dt); updatePup(dt); defiTick(dt); if ((G.rainT = (G.rainT || 0) - dt) <= 0) { G.rainT = 1; rainPrompt(); } if ((G.tbT = (G.tbT || 0) - dt) <= 0) { G.tbT = 1; tbUpdate(); } updateGuards(dt); updateRivals(dt); updateItems(dt); updateDeal(dt); updateEvents(dt); updateOrder(dt); updateCombo(dt);
   // revenu passif du garde-manger
   G.incomeAcc += denIncome() / 60 * dt;
   if (G.incomeAcc >= 1) { const a = Math.floor(G.incomeAcc); G.incomeAcc -= a; addCoins(a); }
@@ -4554,6 +4555,20 @@ function toast(txt, cls = '', dur = 2800) {
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, dur);
   return el;
 }
+// pub « pluie magique » : arrose d'un coup toutes les parcelles assoiffées
+const thirstyN = () => fieldList().reduce((n, f) => n + f.plots.slice(0, f.own).filter(p => p.s >= 0 && p.s < 3 && !p.w).length, 0);
+function doRain() {
+  G.lastRainAd = G.time;
+  Platform.rewarded(() => { let n = 0; for (const f of fieldList()) for (let i = 0; i < f.own; i++) if (waterPlot(f.plots[i], true)) n++; toast(L(`🌧️ Pluie magique : ${n} parcelle${n > 1 ? 's' : ''} arrosée${n > 1 ? 's' : ''} !`, `🌧️ Magic rain: ${n} plot${n > 1 ? 's' : ''} watered!`), 'gold'); if (curPanel) renderPanel(); });
+}
+// quand le loup est dans un champ et que plusieurs parcelles ont soif, on propose la pluie (au plus toutes les 2 min 30)
+function rainPrompt() {
+  if (!Platform.adsOK() || S.intro < 3 || G.time - (G.lastRainAd || -999) < 180 || G.time - (G.lastRainPrompt || -999) < 150) return;
+  if (!fieldList().some(f => inRect(P.x, P.y, { x: f.rect.x - 20, y: f.rect.y - 30, w: f.rect.w + 40, h: f.rect.h + 50 }))) return;
+  const n = thirstyN(); if (n < 2) return;
+  G.lastRainPrompt = G.time;
+  promptToast(L(`💧 ${n} parcelles ont soif`, `💧 ${n} plots are thirsty`), L('🌧️ Tout arroser ▶ pub', '🌧️ Water all ▶ ad'), doRain, '');
+}
 function promptToast(txt, label, fn, cls = 'gold') {
   if (!Platform.adsOK()) { toast(txt, cls); return; }
   const el = toast(txt, cls, 6500);
@@ -4825,7 +4840,7 @@ function renderPanel() {
       <p class="sub">Marche sur une parcelle : elle est plantée, arrosée ou récoltée. Choisis la semence de chaque champ ci-dessous. Culture locale dans un champ régional = <b>+1 par récolte</b>.</p>
       <p class="sub">⏳ Une récolte mûre ne t'attend pas indéfiniment : si tu ne la ramasses pas, elle fane au bout de <b>7 minutes</b> (⚠️ dans les 2 dernières minutes). Une culture fanée ne rapporte rien et doit être arrachée avant de replanter. Le hérisson de la ferme récolte et arrache les cultures fanées pour toi.</p>
       <p class="sub">🌱 <b>${fieldList().filter(f => f.patch).length} petits potagers</b> sont ouverts dans tes régions (2 parcelles gratuites chacun) : récolte-les en passant pendant tes vols. Approche-toi de leur panneau pour changer de graine.</p></div></div>
-      <div class="row" style="margin-top:10px"><button class="btn purple small" data-act="rain" ${thirsty && G.time - (G.lastRainAd || -999) > 300 ? '' : 'disabled'}>🌧️ Pluie magique sur tous les champs ▶ pub</button>
+      <div class="row" style="margin-top:10px"><button class="btn purple small" data-act="rain" ${thirsty && G.time - (G.lastRainAd || -999) > 180 ? '' : 'disabled'}>🌧️ Pluie magique sur tous les champs ▶ pub</button>
       <button class="btn purple small" data-act="grow10" ${allP.some(p => p.s >= 0 && p.s < 3) && G.time - (G.lastGrowAd || -999) > 180 ? '' : 'disabled'}>⏩ Avancer toutes les cultures de 10 min ▶ pub</button>
       <button class="btn purple small" data-act="seedad" ${G.time - (G.lastSeedAd || -999) > 300 ? '' : 'disabled'}>🔆 Graine rare gratuite ▶ pub</button>
       <button class="btn small" data-act="jump" data-id="s-orch">🌳 Vergers magiques</button></div>`, `<div class="box den-head"><div class="den-ico">🌾</div><div style="flex:1"><h2>Farm & fields</h2>
@@ -4833,7 +4848,7 @@ function renderPanel() {
       <p class="sub">Walk on a plot: it gets planted, watered or harvested. Choose each field's seeds below. Local crop in a regional field = <b>+1 per harvest</b>.</p>
       <p class="sub">⏳ A ripe harvest won't wait forever: if you don't pick it up, it wilts after <b>7 minutes</b> (⚠️ in the last 2 minutes). A wilted crop gives nothing and must be pulled up before replanting. The farm hedgehog harvests and pulls up wilted crops for you.</p>
       <p class="sub">🌱 <b>${fieldList().filter(f => f.patch).length} small gardens</b> are open in your regions (2 free plots each): harvest them as you pass by during your raids. Walk up to their sign to change seeds.</p></div></div>
-      <div class="row" style="margin-top:10px"><button class="btn purple small" data-act="rain" ${thirsty && G.time - (G.lastRainAd || -999) > 300 ? '' : 'disabled'}>🌧️ Magic rain on all fields ▶ ad</button>
+      <div class="row" style="margin-top:10px"><button class="btn purple small" data-act="rain" ${thirsty && G.time - (G.lastRainAd || -999) > 180 ? '' : 'disabled'}>🌧️ Magic rain on all fields ▶ ad</button>
       <button class="btn purple small" data-act="grow10" ${allP.some(p => p.s >= 0 && p.s < 3) && G.time - (G.lastGrowAd || -999) > 180 ? '' : 'disabled'}>⏩ Speed up all crops by 10 min ▶ ad</button>
       <button class="btn purple small" data-act="seedad" ${G.time - (G.lastSeedAd || -999) > 300 ? '' : 'disabled'}>🔆 Free rare seed ▶ ad</button>
       <button class="btn small" data-act="jump" data-id="s-orch">🌳 Magic orchards</button></div>`);
@@ -5130,7 +5145,7 @@ $('#panel-content').addEventListener('click', e => {
     else { const st = S.fields[id], c2 = fieldPlotCost(+id, st.own); if (S.coins >= c2 && st.own < FIELD_N) { S.coins -= c2; st.own++; sfx('level'); toast(L(`🌾 Nouvelle parcelle au ${ZONES[+id].n} !`, `🌾 New plot in ${ZONES[+id].n}!`), 'gold'); } }
   }
   if (act === 'seed') { const [fid, cid] = id.split(':'); if (fid === 'home') { if (cropAvail(CMAP[cid])) S.homeSel = cid; } else S.fields[fid].sel = cid; sfx('click'); }
-  if (act === 'rain') { G.lastRainAd = G.time; Platform.rewarded(() => { for (const f of fieldList()) for (let i = 0; i < f.own; i++) waterPlot(f.plots[i], true); toast(L('🌧️ Pluie magique : tous les champs sont arrosés !', '🌧️ Magic rain: all fields are watered!'), 'gold'); renderPanel(); }); }
+  if (act === 'rain') doRain();
   if (act === 'fupg') { const u = FARM_UPG.find(x => x.id === id), cst = fupgCost(u, S.fupg[id]); if (S.coins >= cst && S.fupg[id] < u.max) { S.coins -= cst; S.fupg[id]++; sfx('level'); } }
   if (act === 'helper') { const hp = HELPERS.find(x => x.id === id), n = S.helpers[id] || 0, cst = helperCost(hp, n); if (S.coins >= cst && n < hp.max && S.den >= hp.den) { S.coins -= cst; S.helpers[id] = n + 1; sfx('level'); toast(L(`${hp.e} ${hp.n} rejoint la ferme !`, `${hp.e} ${hp.n} joins the farm!`), 'gold'); checkAch(); } }
   if (act === 'build') { const bd = BMAP[id]; if (S.coins >= bd.c && S.wood >= bd.w && S.stone >= bd.s && S.den >= bd.den && !S.works[id]) { S.coins -= bd.c; S.wood -= bd.w; S.stone -= bd.s; S.works[id] = { lvl: 1, jobs: [], build: buildTime(id, 0) }; sfx('level'); toast(L(`🔨 Construction de ${bd.e} ${bd.n} lancée (${fmtT(buildTime(id, 0))}) : attends ou termine-la tout de suite avec une pub`, `🔨 Building ${bd.e} ${bd.n} started (${fmtT(buildTime(id, 0))}): wait, or finish it right away with an ad`), 'legend', 4500); const r = workRect(BUILDINGS.indexOf(bd)); confetti(r.x + 43, r.y, 50); } }
