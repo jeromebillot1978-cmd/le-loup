@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.7.2';
+const GAME_VERSION = '1.7.3';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -1778,8 +1778,8 @@ function defiEnd(why) {
 }
 function renderDefi() {
   const el = $('#defi'); if (!el) return; const d = G.defi;
-  if (!d || G.state !== 'play') { el.classList.add('hidden'); return; }
-  el.classList.remove('hidden');
+  if (!d || G.state !== 'play') { clsT(el, 'hidden', true); return; }
+  clsT(el, 'hidden', false);
   const ty = DEFI_TYPES[d.type], pct = Math.min(100, d.p / (d.goal * 2) * 100), st = d.p >= d.goal * 2 ? 3 : d.p >= d.goal * 1.5 ? 2 : d.p >= d.goal ? 1 : 0;
   const html = `<div class="o-top"><i>🏅</i><div><b>${L('Défi', 'Challenge')} ${d.i + 1} · ${ty.d(d.goal, d.zone)}</b><small>${fmt(Math.floor(d.p))}/${fmt(d.goal)} · ${'⭐'.repeat(st)}${'☆'.repeat(3 - st)}</small></div><span class="${d.t < 15 ? 'urg' : ''}">${Math.ceil(d.t)}s</span></div><div class="o-bar"><i style="width:${pct}%"></i><u style="left:50%"></u><u style="left:75%"></u></div>`;
   if (el._h !== html) { el._h = html; el.innerHTML = html; }
@@ -1985,19 +1985,22 @@ function farmUpdate(dt) {
   BUILDINGS.forEach((b, i) => { const r = workRect(i); if (dist(P.x, P.y, r.x + r.w / 2, r.y + r.h + 22) < 52) ctxT = b; });
   let orch = ctxT ? null : ORCHS.find(o => unlocked(o.zi) && dist(P.x, P.y, o.sign.x, o.sign.y + 20) < 75);
   const tbN = ctxT || orch ? null : TBS.find(t => unlocked(t.zi) && dist(P.x, P.y, tbFront(t).x, tbFront(t).y) < 90);
-  if (tbN) { const st = tbS(tbN), pd = tbPending(tbN), any = Object.values(pd).some(v => v > 0); const txt = st.lv && any ? L(`${tbN.e} Récolter : ${tbN.n}`, `${tbN.e} Collect: ${tbN.n}`) : st.end ? L(`🔨 ${tbN.n} : chantier en cours`, `🔨 ${tbN.n}: under construction`) : st.lv ? L(`${tbN.e} ${tbN.n} ▸ améliorer`, `${tbN.e} ${tbN.n} ▸ upgrade`) : L(`🔨 ${tbN.n} : construire`, `🔨 ${tbN.n}: build`); if (btn0().textContent !== txt) btn0().textContent = txt; btn0().dataset.kind = 'tb'; btn0().dataset.id = tbN.id; btn0().classList.remove('hidden'); return; }
+  if (tbN) { const st = tbS(tbN), pd = tbPending(tbN), any = Object.values(pd).some(v => v > 0); const txt = st.lv && any ? L(`${tbN.e} Récolter : ${tbN.n}`, `${tbN.e} Collect: ${tbN.n}`) : st.end ? L(`🔨 ${tbN.n} : chantier en cours`, `🔨 ${tbN.n}: under construction`) : st.lv ? L(`${tbN.e} ${tbN.n} ▸ améliorer`, `${tbN.e} ${tbN.n} ▸ upgrade`) : L(`🔨 ${tbN.n} : construire`, `🔨 ${tbN.n}: build`); if (btn0()._t !== txt) { btn0()._t = txt; btn0().textContent = txt; } dsT(btn0(), 'kind', 'tb'); dsT(btn0(), 'id', tbN.id); clsT(btn0(), 'hidden', false); return; }
   let merch = !ctxT && !orch && dist(P.x, P.y, MERCHANT.x, MERCHANT.y) < 70, garden = !ctxT && !merch && inRect(P.x, P.y, DECO_AREA);
   // pendant les deux premières étapes du tuto (pomme, dépôt), pas de bouton de semence : il cachait la consigne sur mobile
   if (!ctxT && !orch && !merch && !garden && S.intro >= 2) for (const f of FL) { const sx = f.id === 'home' ? f.rect.x + 300 : f.rect.x + f.rect.w / 2, sy = f.patch ? f.rect.y + 2 : f.rect.y + 14; if (dist(P.x, P.y, sx, sy) < (f.patch ? 55 : 70)) seedF = f; }
   const btn = $('#ctx-btn');
-  if (ctxT) { const txt = S.works[ctxT.id] ? L(`${ctxT.e} Entrer : ${ctxT.n}`, `${ctxT.e} Enter: ${ctxT.n}`) : L(`🔨 ${ctxT.n} : construire`, `🔨 ${ctxT.n}: build`); if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.id = ctxT.id; btn.dataset.kind = 'work'; btn.classList.remove('hidden'); }
-  else if (orch) { const txt = `🌳 ${orch.n}`; if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.kind = 'orchard'; btn.dataset.id = orch.id; btn.classList.remove('hidden'); }
-  else if (merch) { const txt = L('🛒 Voir le marchand ambulant', '🛒 See the traveling merchant'); if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.kind = 'merchant'; btn.classList.remove('hidden'); }
-  else if (S.pup && inRect(P.x, P.y, { x: BERG.x, y: BERG.y + 20, w: BERG.w, h: BERG.h })) { const txt = L(`Nourrir le louveteau (viande : ${S.pupMeat})`, `Feed the pup (meat: ${S.pupMeat})`); if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.kind = 'pup'; btn.classList.remove('hidden'); }
-  else if (garden) { const txt = L('🏛️ Décorations du royaume', '🏛️ Realm decorations'); if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.kind = 'decos'; btn.classList.remove('hidden'); }
-  else if (seedF) { const c = CMAP[seedF.sel] || CMAP.wheat, txt = L(`🌱 Semence : ${c.e} ${c.n} ▸ changer`, `🌱 Seeds: ${c.e} ${c.n} ▸ change`); if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.id = seedF.id; btn.dataset.kind = 'seed'; btn.classList.remove('hidden'); }
-  else btn.classList.add('hidden');
+  if (ctxT) { const txt = S.works[ctxT.id] ? L(`${ctxT.e} Entrer : ${ctxT.n}`, `${ctxT.e} Enter: ${ctxT.n}`) : L(`🔨 ${ctxT.n} : construire`, `🔨 ${ctxT.n}: build`); if (btn._t !== txt) { btn._t = txt; btn.textContent = txt; } dsT(btn, 'id', ctxT.id); dsT(btn, 'kind', 'work'); clsT(btn, 'hidden', false); }
+  else if (orch) { const txt = `🌳 ${orch.n}`; if (btn._t !== txt) { btn._t = txt; btn.textContent = txt; } dsT(btn, 'kind', 'orchard'); dsT(btn, 'id', orch.id); clsT(btn, 'hidden', false); }
+  else if (merch) { const txt = L('🛒 Voir le marchand ambulant', '🛒 See the traveling merchant'); if (btn._t !== txt) { btn._t = txt; btn.textContent = txt; } dsT(btn, 'kind', 'merchant'); clsT(btn, 'hidden', false); }
+  else if (S.pup && inRect(P.x, P.y, { x: BERG.x, y: BERG.y + 20, w: BERG.w, h: BERG.h })) { const txt = L(`Nourrir le louveteau (viande : ${S.pupMeat})`, `Feed the pup (meat: ${S.pupMeat})`); if (btn._t !== txt) { btn._t = txt; btn.textContent = txt; } dsT(btn, 'kind', 'pup'); clsT(btn, 'hidden', false); }
+  else if (garden) { const txt = L('🏛️ Décorations du royaume', '🏛️ Realm decorations'); if (btn._t !== txt) { btn._t = txt; btn.textContent = txt; } dsT(btn, 'kind', 'decos'); clsT(btn, 'hidden', false); }
+  else if (seedF) { const c = CMAP[seedF.sel] || CMAP.wheat, txt = L(`🌱 Semence : ${c.e} ${c.n} ▸ changer`, `🌱 Seeds: ${c.e} ${c.n} ▸ change`); if (btn._t !== txt) { btn._t = txt; btn.textContent = txt; } dsT(btn, 'id', seedF.id); dsT(btn, 'kind', 'seed'); clsT(btn, 'hidden', false); }
+  else clsT(btn, 'hidden', true);
 }
+function clsT(e, c, on) { if (e && e.classList.contains(c) !== on) e.classList.toggle(c, on); }   // ne touche le DOM que si ça change
+function dsT(e, k, v) { v = String(v); if (e.dataset[k] !== v) e.dataset[k] = v; }
+function txT(sel, v) { const e = $(sel); if (e && e._t !== v) { e._t = v; e.textContent = v; } }
 const btn0 = () => $('#ctx-btn');
 function ctxAction() {
   const btn = $('#ctx-btn'); audio();
@@ -2008,7 +2011,7 @@ function ctxAction() {
   if (btn.dataset.kind === 'seed') {
     const f = fieldList().find(x => String(x.id) === btn.dataset.id); if (!f) return;
     const cs = fieldCrops(f), i = cs.findIndex(c => c.id === f.sel), nx = cs[(i + 1) % cs.length];
-    setSel(f, nx.id); sfx('click'); floatText(P.x, P.y - 60, `🌱 ${nx.e} ${nx.n}`, '#8fe36a'); btn.textContent = '';
+    setSel(f, nx.id); sfx('click'); floatText(P.x, P.y - 60, `🌱 ${nx.e} ${nx.n}`, '#8fe36a'); btn._t = null; btn.textContent = '';
     return;
   }
   openWorks(btn.dataset.id);
@@ -2155,7 +2158,7 @@ function onAdReward() {
   if (WEV.adIng) { const rares = pool.filter(k => info(k).r >= 1); const k = pick(rares.length ? rares : pool); addInv(k, 1); toast(L(`🧺 Bonus d'événement : ${info(k).e} ${info(k).n}`, `🧺 Event bonus: ${info(k).e} ${info(k).n}`), 'gold'); }
   if (WEV.adChest) { const c = 80 + S.den * 40; addCoins(c); const k = pick(pool); addInv(k, 2); toast(L(`🧰 Coffre événementiel : +${fmt(c)} 🪙 + 2 ${info(k).e}`, `🧰 Event chest: +${fmt(c)} 🪙 + 2 ${info(k).e}`), 'gold'); weekPts(3); }
   if (WEV.adRecipe && R() < .06) revealRandomSecret();
-  if (G.state === 'play') { const btn = $('#h-frag'); if (btn) btn.textContent = fmt(S.frag); }
+  if (G.state === 'play') txT('#h-frag', fmt(S.frag));
 }
 function revealRandomSecret() {
   const list = RECIPES.filter(r => r.tier === 2 && !S.book[r.id] && !S.revealed[r.id]);
@@ -2639,12 +2642,12 @@ function updateOrder(dt) {
 }
 function renderOrder() {
   const el = $('#order'), o = G.order;
-  if (!o || G.state !== 'play') { el.classList.add('hidden'); return; }
-  el.classList.remove('hidden');
+  if (!o || G.state !== 'play') { clsT(el, 'hidden', true); return; }
+  clsT(el, 'hidden', false);
   const done = orderNeed(o), ok = done >= o.n, urg = o.t < 15;
   const html = `<div class="o-top"><i>${o.e}</i><div><b>${orderText(o)}</b><small>${ok ? L(`✅ Prête : livre-la à ${o.name}`, `✅ Ready: deliver it to ${o.name}`) : `${done}/${o.n} · ${o.name}`} · ${fmt(Math.round(o.coins * ordMul()))} 🪙${ordMul() > 1 ? ` <em>×${ordMul()}</em>` : ''}</small></div><span class="${urg ? 'urg' : ''}">${Math.ceil(o.t)} s</span></div><div class="o-bar"><i style="width:${Math.max(0, o.t / o.max * 100)}%"></i></div>`;
   if (el._h !== html) { el._h = html; el.innerHTML = html; }
-  el.classList.toggle('ready', ok); el.classList.toggle('urgent', urg);
+  clsT(el, 'ready', ok); clsT(el, 'urgent', urg);
 }
 function drawClient(o) {
   light(o.x, o.y - 30, 100, '255,200,110');
@@ -2793,11 +2796,11 @@ function updateTutorial(dt) {
   if (S.intro < 3) {
     if (S.intro === 0 && !G.items.some(i => i.tut)) introStart();
     const tip = INTRO[S.intro]();
-    if (h.textContent !== tip) h.textContent = tip;
-    h.classList.remove('hidden'); h.classList.add('intro'); skip.classList.remove('hidden');
+    if (h._t !== tip) { h._t = tip; h.textContent = tip; }
+    clsT(h, 'hidden', false); clsT(h, 'intro', true); clsT(skip, 'hidden', false);
     return;
   }
-  h.classList.remove('intro'); skip.classList.add('hidden');
+  clsT(h, 'intro', false); clsT(skip, 'hidden', true);
   // calendrier de connexion : pour une nouvelle partie, après 3 minutes de jeu (jamais au premier lancement)
   if (G.calPending && S.playTime >= 180 && $('#popup').classList.contains('hidden') && $('#modal').classList.contains('hidden')) { G.calPending = false; showDaily(); }
   let tip = null;
@@ -2807,8 +2810,8 @@ function updateTutorial(dt) {
   else if (S.ftut < FTUTO.length) tip = FTUTO[S.ftut]();
   else if (S.tut < TUTO.length) tip = TUTO[S.tut]();
   if (!tip && S.bag.length >= bagCap()) tip = L('🎒 Sac plein ! Rapporte ton butin à la tanière', '🎒 Bag full! Bring your loot back to the den');
-  if (!tip) { h.classList.add('hidden'); G.hintKey = null; return; }
-  if (G.hintKey !== tip) { G.hintKey = tip; G.hintSince = G.t; h.textContent = tip; }
+  if (!tip) { clsT(h, 'hidden', true); G.hintKey = null; return; }
+  if (G.hintKey !== tip) { G.hintKey = tip; G.hintSince = G.t; h._t = tip; h.textContent = tip; }
   // sur téléphone, un conseil ne reste affiché que 7 s, puis revient 7 s chaque minute tant qu'il est utile (l'écran reste dégagé)
   const age = G.t - (G.hintSince || 0), quiet = document.body.classList.contains('touch') && age > 7 && (age % 60) > 7;
   h.classList.toggle('hidden', quiet);
@@ -4575,12 +4578,12 @@ function applyUI() {
 function updateHUD() {
   applyUI();
   renderOrder(); renderDefi();
-  $('#h-lvl').textContent = L('Niv ', 'Lv ') + S.lvl;
+  txT('#h-lvl', L('Niv ', 'Lv ') + S.lvl);
   $('#h-xp').style.width = (S.xp / xpNeed(S.lvl) * 100) + '%';
-  $('#h-coins').textContent = fmt(S.coins); $('#h-wood').textContent = fmt(S.wood); $('#h-stone').textContent = fmt(S.stone); $('#h-bones').textContent = fmt(S.bones);
-  $('#h-water').textContent = `${S.water}/${canCap()}`; $('#h-frag').textContent = fmt(S.frag || 0); $('#h-wheat').textContent = fmt(invQ('wheat'));
-  $('#h-title').textContent = S.title ? '· ' + S.title : '';
-  const cap = bagCap(); $('#h-bag').style.width = Math.min(100, S.bag.length / cap * 100) + '%'; $('#h-bagtxt').textContent = `${S.bag.length}/${cap}`;
+  txT('#h-coins', fmt(S.coins)); txT('#h-wood', fmt(S.wood)); txT('#h-stone', fmt(S.stone)); txT('#h-bones', fmt(S.bones));
+  txT('#h-water', `${S.water}/${canCap()}`); txT('#h-frag', fmt(S.frag || 0)); txT('#h-wheat', fmt(invQ('wheat')));
+  txT('#h-title', S.title ? '· ' + S.title : '');
+  const cap = bagCap(); $('#h-bag').style.width = Math.min(100, S.bag.length / cap * 100) + '%'; txT('#h-bagtxt', `${S.bag.length}/${cap}`);
   $('#h-bagcard').classList.toggle('full', S.bag.length >= cap);
   const st = $('#stamina'); st.querySelector('i').style.width = P.stamina + '%'; st.classList.toggle('low', P.stamina < 25); st.style.opacity = P.stamina >= 100 ? .25 : 1;
   const cd = (id, v, max, own) => { const el = $(id); el.querySelector('.cd').style.setProperty('--cd', own ? v / max : 1); el.classList.toggle('locked', !own); };
@@ -4590,17 +4593,17 @@ function updateHUD() {
 }
 function updateBadges() {
   const c = denCost(S.den);
-  $('#b-den').textContent = S.den < DEN_MAX && S.coins >= c.c && S.wood >= c.w && S.stone >= c.s ? '!' : '';
+  txT('#b-den', S.den < DEN_MAX && S.coins >= c.c && S.wood >= c.w && S.stone >= c.s ? '!' : '');
   const q = S.quests.list.filter(q => q.done && !q.claimed).length + (S.daily.claimed !== dayNum() ? 1 : 0);
-  $('#b-quests').textContent = q ? q : '';
+  txT('#b-quests', q ? q : '');
   const w = COSTUMES.some(c => !S.costumes[c.id] && c.cost > 0 && S.bones >= c.cost) || POWERS.some(p => !S.powers[p.id] && S.bones >= p.cost) || SKINS.some(k => !S.skins[k.id] && k.cost > 0 && S.bones >= k.cost);
-  $('#b-wardrobe').textContent = w ? '!' : '';
+  txT('#b-wardrobe', w ? '!' : '');
   const wq = WEEK_TIERS.filter((t, i) => S.week.pts >= t.g && !S.week.got.includes(i)).length;
-  if (wq) $('#b-quests').textContent = (+$('#b-quests').textContent || 0) + wq;
+  if (wq) txT('#b-quests', (+$('#b-quests').textContent || 0) + wq);
   const bk = BOOK_REW.filter(r => bookPct() >= r.p && !S.bookRew[r.p]).length;
-  $('#b-book').textContent = bk ? '!' : '';
+  txT('#b-book', bk ? '!' : '');
   const idle = BUILDINGS.filter(b => S.works[b.id] && !(S.works[b.id].build > 0) && !S.works[b.id].jobs.length && b.id !== 'restaurant').length;
-  $('#b-farm').textContent = idle ? idle : '';
+  txT('#b-farm', idle ? idle : '');
 }
 function showZoneTitle(z) { return;   // plus de grand titre au milieu de l'écran à l'entrée d'un territoire
  const el = $('#zone-title'); el.textContent = `${z.ico} ${z.n}`; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }

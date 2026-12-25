@@ -114,6 +114,9 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
 - Version 1.3.0 (Playgama) : écran titre, bergerie et louveteau à nourrir.
 
+## Fluidité (1.7.3, 25 décembre)
+- Le bouton d'action, la consigne et le HUD étaient réécrits à chaque image (~330 modifications de page par seconde, les icônes recréées à chaque fois). Ils ne sont maintenant mis à jour que quand leur contenu change (~7 par seconde).
+
 ## Bouton Troc (1.7.2, 25 décembre)
 - Icône 🔄 Troc ajoutée aux boutons du menu à l'écran (apparaît avec les Ateliers).
 
