@@ -114,6 +114,9 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
 - Version 1.3.0 (Playgama) : écran titre, bergerie et louveteau à nourrir.
 
+## Troc : compteur (1.7.7, 25 décembre)
+- Le compteur d'échange repart de 1 après chaque échange, quand on choisit un autre produit à donner et quand on rouvre le troc.
+
 ## Fanage (1.7.6, 25 décembre)
 - Une récolte mûre fane au bout de 4 heures au lieu de 7 minutes (⚠️ pendant les 30 dernières minutes).
 

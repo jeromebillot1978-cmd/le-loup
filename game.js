@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.7.6';
+const GAME_VERSION = '1.7.7';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -1697,14 +1697,14 @@ function trocHTML() {
 }
 function trocAct(act, id) {
   const T = G.troc || (G.troc = { give: null, get: null, n: 1 }), W = trocWanted();
-  if (act === 'trocgive') { T.give = id; if (T.get === id) T.get = null; T.n = Math.min(Math.max(T.n, 1), trocQ(id)); }
+  if (act === 'trocgive') { if (T.give !== id) T.n = 1; T.give = id; if (T.get === id) T.get = null; T.n = Math.min(Math.max(T.n, 1), trocQ(id)) || 1; }
   if (act === 'trocget') T.get = id;
   if (act === 'trocn') { const mx = T.give ? trocQ(T.give) : 1; T.n = id === 'max' ? mx : Math.max(1, Math.min(mx, T.n + Number(id))); }
   if (act === 'trocgo' && T.give && T.get && T.n <= trocQ(T.give)) {
     const out = trocOut(T.give, T.get, T.n, W); if (out < 1) { sfx('no'); return; }
     trocAdd(T.give, -T.n); trocAdd(T.get, out); sfx('coin'); track('troc');
     toast(L(`🔄 Échange : ${fmt(T.n)} ${trocInfo(T.give).e} ➜ ${fmt(out)} ${trocInfo(T.get).e}`, `🔄 Trade: ${fmt(T.n)} ${trocInfo(T.give).e} ➜ ${fmt(out)} ${trocInfo(T.get).e}`), 'gold');
-    T.n = Math.min(T.n, trocQ(T.give)) || 1; updateHUD(); save();
+    T.n = 1; updateHUD(); save();   // le compteur repart de 1 après chaque échange
   }
 }
 
@@ -4645,6 +4645,7 @@ let curPanel = 'den';
 function openPanel(p) {
   if (G.state !== 'play') return;
   if (TAB_ALIAS[p]) { G.focusSec = TAB_ALIAS[p][1]; p = TAB_ALIAS[p][0]; }
+  if (p === 'troc' && G.troc) G.troc.n = 1;   // nouveau troc : le compteur repart de 1
   curPanel = p; G.paused = true; $('#modal').classList.remove('hidden'); sfx('click'); renderPanel();
 }
 function closeModal(noAd) {
