@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.7.0';
+const GAME_VERSION = '1.7.1';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -2381,7 +2381,7 @@ const kh = k => document.body.classList.contains('touch') ? '' : ` (${k})`;
 function update(dt) {
   G.time += dt; S.playTime += dt;
   Tel.heistTick();
-  updatePlayer(dt); farmUpdate(dt); updatePup(dt); defiTick(dt); if ((G.rainT = (G.rainT || 0) - dt) <= 0) { G.rainT = 1; rainPrompt(); } if ((G.tbT = (G.tbT || 0) - dt) <= 0) { G.tbT = 1; tbUpdate(); } updateGuards(dt); updateRivals(dt); updateItems(dt); updateDeal(dt); updateEvents(dt); updateOrder(dt); updateCombo(dt);
+  updatePlayer(dt); farmUpdate(dt); updatePup(dt); defiTick(dt); if ((G.waterPT = (G.waterPT || 0) - dt) <= 0) { G.waterPT = 1; rainPrompt(); } if ((G.tbT = (G.tbT || 0) - dt) <= 0) { G.tbT = 1; tbUpdate(); } updateGuards(dt); updateRivals(dt); updateItems(dt); updateDeal(dt); updateEvents(dt); updateOrder(dt); updateCombo(dt);
   // revenu passif du garde-manger
   G.incomeAcc += denIncome() / 60 * dt;
   if (G.incomeAcc >= 1) { const a = Math.floor(G.incomeAcc); G.incomeAcc -= a; addCoins(a); }

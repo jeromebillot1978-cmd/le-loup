@@ -114,6 +114,9 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
 - Version 1.3.0 (Playgama) : écran titre, bergerie et louveteau à nourrir.
 
+## Correctif pluie d'or (1.7.1, 25 décembre)
+- La pluie d'or ne s'arrêtait plus depuis la 1.6.9 : le minuteur de la bulle « Tout arroser » utilisait le même nom que celui de la pluie d'or. Corrigé.
+
 ## Magasin de troc (1.7.0, 25 décembre)
 - Nouvel onglet « 🔄 Troc » (aussi depuis le Garde-manger) : on échange n'importe quel produit (bois, pierre, œufs, farine, récoltes, recettes…) contre un autre selon sa valeur, le troqueur gardant 20 %.
 - Valeur de nécessité : 3 produits recherchés par jour valent +50 % quand on les donne (et coûtent autant de plus à obtenir, pour éviter les échanges en boucle) ; un produit dont on a plus de 200 vaut 20 % de moins. Les graines rares et le blé d'or ne s'obtiennent pas au troc.
