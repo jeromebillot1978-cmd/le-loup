@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.7.3';
+const GAME_VERSION = '1.7.4';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -2701,7 +2701,7 @@ function drawCombo() {
 function updateEvents(dt) {
   { const t0 = (G.dayT || 0) % DAY_CYCLE; G.dayT = (G.dayT || 0) + dt; const t1 = G.dayT % DAY_CYCLE;
     if (t0 < DUSK && t1 >= DUSK) showDaySummary();
-    if (t1 < t0) newDay();
+    if (t1 < t0) { newDay(); G.adOwed = true; }
   }
   if (!G.offline && G.time - (G.rotToastT || -9) > 2) {
     if (G.witherN) { toast(L(`🥀 ${G.witherN} culture${G.witherN > 1 ? 's ont' : ' a'} fané faute d'être récoltée${G.witherN > 1 ? 's' : ''}. Passe dessus pour ${G.witherN > 1 ? 'les' : "l'"}arracher, puis replante.`, `🥀 ${G.witherN} crop${G.witherN > 1 ? 's' : ''} wilted because ${G.witherN > 1 ? 'they were' : 'it was'} not harvested. Walk over ${G.witherN > 1 ? 'them' : 'it'} to pull ${G.witherN > 1 ? 'them' : 'it'} up, then replant.`), 'bad', 4500); G.witherN = 0; G.wiltN = 0; G.rotToastT = G.time; }
@@ -4648,8 +4648,9 @@ function openPanel(p) {
 function closeModal(noAd) {
   const wasOpen = !$('#modal').classList.contains('hidden');
   $('#modal').classList.add('hidden'); G.paused = !$('#popup').classList.contains('hidden'); save();
-  // pub entre deux moments : en sortant d'un menu (pause naturelle), jamais pendant le tuto ; rythme limité dans Platform.interstitial
-  if (wasOpen && noAd !== true && G.state === 'play' && S.tut >= 5) Platform.interstitial();
+  // pub entre deux moments : une seule pub « due » par journée de jeu (10 min) ou par niveau de tanière,
+  // montrée à la fermeture d'un menu suivante (pause naturelle), jamais pendant le tuto. Plus de pub à chaque fermeture.
+  if (wasOpen && noAd !== true && G.state === 'play' && S.tut >= 5 && G.adOwed) { G.adOwed = false; Platform.interstitial(); }
 }
 function costChip(e, need, have) { return `<span class="cost ${have < need ? 'miss' : ''}">${e} ${fmt(need)}</span>`; }
 function renderPanel() {
@@ -5274,7 +5275,7 @@ function upgradeDen() {
   if (!ZONES.some(z => z.lvl === S.den) && S.den > 10) setTimeout(() => toast(L(`✨ Bonus global de la tanière : +${Math.round((denBoost() - 1) * 100)} % production et cultures !`, `✨ Den global bonus: +${Math.round((denBoost() - 1) * 100)}% production and crops!`), 'legend', 4000), 600);
   checkAch(); save(); Platform.happy();
   Tel.send('progression_completed', { step_id: 'den', step_index: S.den, den_level: S.den, play_min: Math.round(S.playTime / 60) });
-  setTimeout(() => Platform.interstitial(), 800);
+  G.adOwed = true;   // pub à la prochaine fermeture de menu
 }
 
 /* ================= Popups (quotidien / hors ligne) ================= */
