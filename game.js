@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.6.6';
+const GAME_VERSION = '1.6.7';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -3549,6 +3549,8 @@ function drawFields(vx0, vy0, vx1, vy1) {
       if (p.s === 4) for (let row = 0; row < 2; row++) for (let col = 0; col < 3; col++) drawDeadPlant(r.x + 14 + col * 22, r.y + 22 + row * 24, col + row);
       else if (p.s >= 0) for (let row = 0; row < 2; row++) for (let col = 0; col < 3; col++) drawPlant(r.x + 14 + col * 22, r.y + 22 + row * 24, p.s, G.t, c);
       if (rot > WILT) { ctx.fillStyle = `rgba(120,80,30,${(rot - WILT) / (1 - WILT) * .5})`; ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 8); ctx.fill(); }
+      // pastille de la culture semée (les jeunes pousses se ressemblent toutes)
+      if (p.s >= 0 && p.s <= 3 && c) { ctx.fillStyle = 'rgba(255,248,230,.92)'; ctx.strokeStyle = 'rgba(90,55,20,.7)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(r.x + 11, r.y + 11, 10, 0, TAU); ctx.fill(); ctx.stroke(); drawEmo(c.e, 13, r.x + 11, r.y + 11); }
       const by = r.y - 10 + Math.sin(G.t * 5 + i) * 3;
       if (p.s === -1) { ctx.globalAlpha = .6; drawEmo(sel.e, 16, r.x + r.w / 2, r.y + r.h / 2); ctx.globalAlpha = 1; }
       else if (p.s === 4) { drawEmo('🥀', 15, r.x + r.w / 2, by); }
