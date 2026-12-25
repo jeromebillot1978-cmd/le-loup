@@ -116,6 +116,7 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 
 ## Culture semée visible (1.6.7, 25 décembre)
 - Chaque parcelle semée affiche une pastille avec l'icône de la culture (en haut à gauche), de la graine jusqu'à la récolte : les jeunes pousses se ressemblaient toutes.
+- Les petits potagers des régions permettent maintenant de changer de graine : approche-toi de leur panneau, le bouton « Semence ▸ changer » propose la culture locale et toutes les graines débloquées à la ferme.
 
 ## Limites des animaux aides (1.6.6, 25 décembre)
 - Les animaux aides ne produisent plus à l'infini : poules, ruches, vaches et chèvres s'arrêtent à 50 en stock ; le hibou ne rapporte plus un ingrédient déjà à 50 ; le hérisson ne récolte plus une culture au-delà de 100 en stock ; l'écureuil meunier s'arrête à 20 farines (en stock ou en cours) et garde toujours 20 blés.

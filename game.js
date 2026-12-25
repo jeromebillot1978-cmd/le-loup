@@ -1772,12 +1772,13 @@ function fieldList(all) {
     if (!all && !unlocked(f.zi)) continue;
     const st = S.patches[f.id] || (S.patches[f.id] = { plots: [] });
     while (st.plots.length < PATCH_N) st.plots.push({ s: -1, w: false, p: 0, c: f.crop });
-    FLS.push({ id: f.id, zi: f.zi, patch: true, name: L('Potager', 'Garden'), plots: st.plots, own: PATCH_N, sel: f.crop, rect: f.rect, pr: i => patchPlotRect(f, i), well: null });
+    FLS.push({ id: f.id, zi: f.zi, patch: true, name: L('Potager', 'Garden'), plots: st.plots, own: PATCH_N, sel: st.sel || f.crop, rect: f.rect, pr: i => patchPlotRect(f, i), well: null });
   }
   return FLS;
 }
-const fieldCrops = f => f.id === 'home' ? CROPS.filter(cropAvail) : CROPS.filter(c => c.zi === f.zi);
-function setSel(f, cid) { if (f.patch) return; if (f.id === 'home') S.homeSel = cid; else S.fields[f.id].sel = cid; }
+// potagers : culture locale + toutes les graines déjà débloquées à la ferme (on peut désormais changer de graine)
+const fieldCrops = f => f.id === 'home' ? CROPS.filter(cropAvail) : f.patch ? CROPS.filter(c => c.zi === f.zi || cropAvail(c)) : CROPS.filter(c => c.zi === f.zi);
+function setSel(f, cid) { if (f.patch) { (S.patches[f.id] || (S.patches[f.id] = { plots: [] })).sel = cid; return; } if (f.id === 'home') S.homeSel = cid; else S.fields[f.id].sel = cid; }
 function plant(f, i, cid) { const p = f.plots[i]; p.c = cid || f.sel || 'wheat'; p.s = 0; p.w = false; p.p = 0; p.age = 0; }
 // une récolte mûre qui n'est pas ramassée fane au bout de 7 minutes
 const ROT_TIME = 7 * 60, rotTime = c => ROT_TIME;
@@ -1931,7 +1932,7 @@ function farmUpdate(dt) {
   if (tbN) { const st = tbS(tbN), pd = tbPending(tbN), any = Object.values(pd).some(v => v > 0); const txt = st.lv && any ? L(`${tbN.e} Récolter : ${tbN.n}`, `${tbN.e} Collect: ${tbN.n}`) : st.end ? L(`🔨 ${tbN.n} : chantier en cours`, `🔨 ${tbN.n}: under construction`) : st.lv ? L(`${tbN.e} ${tbN.n} ▸ améliorer`, `${tbN.e} ${tbN.n} ▸ upgrade`) : L(`🔨 ${tbN.n} : construire`, `🔨 ${tbN.n}: build`); if (btn0().textContent !== txt) btn0().textContent = txt; btn0().dataset.kind = 'tb'; btn0().dataset.id = tbN.id; btn0().classList.remove('hidden'); return; }
   let merch = !ctxT && !orch && dist(P.x, P.y, MERCHANT.x, MERCHANT.y) < 70, garden = !ctxT && !merch && inRect(P.x, P.y, DECO_AREA);
   // pendant les deux premières étapes du tuto (pomme, dépôt), pas de bouton de semence : il cachait la consigne sur mobile
-  if (!ctxT && !orch && !merch && !garden && S.intro >= 2) for (const f of FL) { if (f.patch) continue; const sx = f.id === 'home' ? f.rect.x + 300 : f.rect.x + f.rect.w / 2; if (dist(P.x, P.y, sx, f.rect.y + 14) < 70) seedF = f; }
+  if (!ctxT && !orch && !merch && !garden && S.intro >= 2) for (const f of FL) { const sx = f.id === 'home' ? f.rect.x + 300 : f.rect.x + f.rect.w / 2, sy = f.patch ? f.rect.y + 2 : f.rect.y + 14; if (dist(P.x, P.y, sx, sy) < (f.patch ? 55 : 70)) seedF = f; }
   const btn = $('#ctx-btn');
   if (ctxT) { const txt = S.works[ctxT.id] ? L(`${ctxT.e} Entrer : ${ctxT.n}`, `${ctxT.e} Enter: ${ctxT.n}`) : L(`🔨 ${ctxT.n} : construire`, `🔨 ${ctxT.n}: build`); if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.id = ctxT.id; btn.dataset.kind = 'work'; btn.classList.remove('hidden'); }
   else if (orch) { const txt = `🌳 ${orch.n}`; if (btn.textContent !== txt) btn.textContent = txt; btn.dataset.kind = 'orchard'; btn.dataset.id = orch.id; btn.classList.remove('hidden'); }
@@ -4822,7 +4823,7 @@ function renderPanel() {
       <p class="sub">💧 ${S.water}/${canCap()} · ${thirsty} parcelle${thirsty > 1 ? 's' : ''} assoiffée${thirsty > 1 ? 's' : ''} · ${ready} prête${ready > 1 ? 's' : ''} à récolter${wilt ? ` · <b style="color:#c0502e">⚠️ ${wilt} en train de faner</b>` : ''}${dead ? ` · <b style="color:#8a6a3a">🥀 ${dead} fanée${dead > 1 ? 's' : ''} à arracher</b>` : ''} · ${Object.keys(S.cropH).length}/${CROPS.length} cultures découvertes</p>
       <p class="sub">Marche sur une parcelle : elle est plantée, arrosée ou récoltée. Choisis la semence de chaque champ ci-dessous. Culture locale dans un champ régional = <b>+1 par récolte</b>.</p>
       <p class="sub">⏳ Une récolte mûre ne t'attend pas indéfiniment : si tu ne la ramasses pas, elle fane au bout de <b>7 minutes</b> (⚠️ dans les 2 dernières minutes). Une culture fanée ne rapporte rien et doit être arrachée avant de replanter. Le hérisson de la ferme récolte et arrache les cultures fanées pour toi.</p>
-      <p class="sub">🌱 <b>${fieldList().filter(f => f.patch).length} petits potagers</b> sont ouverts dans tes régions (2 parcelles gratuites chacun, culture locale) : récolte-les en passant pendant tes vols.</p></div></div>
+      <p class="sub">🌱 <b>${fieldList().filter(f => f.patch).length} petits potagers</b> sont ouverts dans tes régions (2 parcelles gratuites chacun) : récolte-les en passant pendant tes vols. Approche-toi de leur panneau pour changer de graine.</p></div></div>
       <div class="row" style="margin-top:10px"><button class="btn purple small" data-act="rain" ${thirsty && G.time - (G.lastRainAd || -999) > 300 ? '' : 'disabled'}>🌧️ Pluie magique sur tous les champs ▶ pub</button>
       <button class="btn purple small" data-act="grow10" ${allP.some(p => p.s >= 0 && p.s < 3) && G.time - (G.lastGrowAd || -999) > 180 ? '' : 'disabled'}>⏩ Avancer toutes les cultures de 10 min ▶ pub</button>
       <button class="btn purple small" data-act="seedad" ${G.time - (G.lastSeedAd || -999) > 300 ? '' : 'disabled'}>🔆 Graine rare gratuite ▶ pub</button>
@@ -4830,7 +4831,7 @@ function renderPanel() {
       <p class="sub">💧 ${S.water}/${canCap()} · ${thirsty} thirsty plot${thirsty > 1 ? 's' : ''} · ${ready} ready to harvest${wilt ? ` · <b style="color:#c0502e">⚠️ ${wilt} wilting</b>` : ''}${dead ? ` · <b style="color:#8a6a3a">🥀 ${dead} wilted, to pull up</b>` : ''} · ${Object.keys(S.cropH).length}/${CROPS.length} crops discovered</p>
       <p class="sub">Walk on a plot: it gets planted, watered or harvested. Choose each field's seeds below. Local crop in a regional field = <b>+1 per harvest</b>.</p>
       <p class="sub">⏳ A ripe harvest won't wait forever: if you don't pick it up, it wilts after <b>7 minutes</b> (⚠️ in the last 2 minutes). A wilted crop gives nothing and must be pulled up before replanting. The farm hedgehog harvests and pulls up wilted crops for you.</p>
-      <p class="sub">🌱 <b>${fieldList().filter(f => f.patch).length} small gardens</b> are open in your regions (2 free plots each, local crop): harvest them as you pass by during your raids.</p></div></div>
+      <p class="sub">🌱 <b>${fieldList().filter(f => f.patch).length} small gardens</b> are open in your regions (2 free plots each): harvest them as you pass by during your raids. Walk up to their sign to change seeds.</p></div></div>
       <div class="row" style="margin-top:10px"><button class="btn purple small" data-act="rain" ${thirsty && G.time - (G.lastRainAd || -999) > 300 ? '' : 'disabled'}>🌧️ Magic rain on all fields ▶ ad</button>
       <button class="btn purple small" data-act="grow10" ${allP.some(p => p.s >= 0 && p.s < 3) && G.time - (G.lastGrowAd || -999) > 180 ? '' : 'disabled'}>⏩ Speed up all crops by 10 min ▶ ad</button>
       <button class="btn purple small" data-act="seedad" ${G.time - (G.lastSeedAd || -999) > 300 ? '' : 'disabled'}>🔆 Free rare seed ▶ ad</button>
