@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.7.8';
+const GAME_VERSION = '1.7.9';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -1336,7 +1336,7 @@ function spawnItem(zi, x, y, kind) {
     kind = roll < 7 ? rollItem(zi) : roll < 7 + z.res.wood ? 'wood' : roll < 7 + z.res.wood + z.res.stone ? 'stone' : roll < 7 + z.res.wood + z.res.stone + z.res.coin ? 'coin' : pick(z.ings);
     if (ING[kind] && ING[kind].r >= 2 && !WEV.ing && R() < .4) kind = z.ings[0];
     if (z.legend && R() < .006) kind = z.legend;
-    if (R() < .005 * (1 + deco('disc'))) { const sec = RECIPES.find(r => r.tier === 2 && r.zone === zi && !S.book[r.id] && !S.revealed[r.id]); if (sec && !G.items.some(o => o.k === 'scroll' && o.rid === sec.id)) { kind = 'scroll'; G.nextRid = sec.id; } }
+    if (R() < .02 * (1 + deco('disc'))) { const sec = RECIPES.find(r => r.tier === 2 && r.zone === zi && !S.book[r.id] && !S.revealed[r.id]); if (sec && !G.items.some(o => o.k === 'scroll' && o.rid === sec.id)) { kind = 'scroll'; G.nextRid = sec.id; } }
   }
   const it = { x, y, k: kind, zone: zi, ph: R() * TAU, drop: 0 };
   if (kind === 'scroll') it.rid = G.nextRid;
@@ -1836,8 +1836,8 @@ function fieldList(all) {
 const fieldCrops = f => f.id === 'home' ? CROPS.filter(cropAvail) : f.patch ? CROPS.filter(c => c.zi === f.zi || cropAvail(c)) : CROPS.filter(c => c.zi === f.zi);
 function setSel(f, cid) { if (f.patch) { (S.patches[f.id] || (S.patches[f.id] = { plots: [] })).sel = cid; return; } if (f.id === 'home') S.homeSel = cid; else S.fields[f.id].sel = cid; }
 function plant(f, i, cid) { const p = f.plots[i]; p.c = cid || f.sel || 'wheat'; p.s = 0; p.w = false; p.p = 0; p.age = 0; }
-// une récolte mûre qui n'est pas ramassée fane au bout de 4 heures (7 minutes avant le 25/12)
-const ROT_TIME = 4 * 3600, rotTime = c => ROT_TIME;
+// une récolte mûre qui n'est pas ramassée fane au bout de 15 heures (7 minutes avant le 25/12)
+const ROT_TIME = 15 * 3600, rotTime = c => ROT_TIME;
 const WILT = 1 - 1800 / ROT_TIME; // avertissement ⚠️ pendant les 30 dernières minutes
 // un seul arrosage pour toute la pousse, mais il coûte 3 doses : l'arrosoir se vide au même rythme qu'avant (1 dose par stade)
 const waterCost = () => S.ftut < 3 ? 1 : 3;   // tuto : 1 dose
@@ -4638,7 +4638,7 @@ function promptToast(txt, label, fn, cls = 'gold') {
 }
 
 /* ================= Panneaux ================= */
-const TABS = [['guide', L('❓ Tuto', '❓ Tutorial')], ['den', L('🏠 Tanière', '🏠 Den')], ['farm', L('🌾 Ferme', '🌾 Farm')], ['works', L('🏭 Ateliers', '🏭 Workshops')], ['cauldron', L('🧪 Chaudron', '🧪 Cauldron')], ['pantry', L('🧺 Garde-manger', '🧺 Pantry')], ['troc', L('🔄 Troc', '🔄 Barter')], ['book', L('📕 Livre', '📕 Book')], ['quests', L('📜 Quêtes', '📜 Quests')], ['defis', L('🏅 Défis', '🏅 Challenges')], ['wardrobe', L('🎩 Garde-robe', '🎩 Wardrobe')], ['decos', L('🏛️ Décos', '🏛️ Decor')], ['ach', L('🏆 Succès', '🏆 Achievements')], ['settings', L('⚙️ Options', '⚙️ Settings')]];
+const TABS = [['guide', L('❓ Tuto', '❓ Tutorial')], ['den', L('🏠 Tanière', '🏠 Den')], ['farm', L('🌾 Ferme', '🌾 Farm')], ['works', L('🏭 Ateliers', '🏭 Workshops')], ['pantry', L('🧺 Garde-manger', '🧺 Pantry')], ['troc', L('🔄 Troc', '🔄 Barter')], ['book', L('📕 Livre', '📕 Book')], ['quests', L('📜 Quêtes', '📜 Quests')], ['defis', L('🏅 Défis', '🏅 Challenges')], ['wardrobe', L('🎩 Garde-robe', '🎩 Wardrobe')], ['decos', L('🏛️ Décos', '🏛️ Decor')], ['ach', L('🏆 Succès', '🏆 Achievements')], ['settings', L('⚙️ Options', '⚙️ Settings')]];
 // anciens onglets fusionnés : on ouvre l'onglet parent à la bonne section
 const TAB_ALIAS = { collection: ['book', 's-coll'], rank: ['ach', 's-rank'], merchant: ['pantry', 's-merch'], orchard: ['farm', 's-orch'] };
 let curPanel = 'den';
@@ -4790,25 +4790,25 @@ function renderPanel() {
       <table class="gtab"><tr><th>Territory</th><th>Crops (total growth time)</th></tr>${[...new Set(CROPS.map(c => c.zi))].map(zi => `<tr class="${unlocked(zi) ? '' : 'lockrow'}"><td>${ZONES[zi].ico} ${ZONES[zi].n}${unlocked(zi) ? '' : ' 🔒' + ZONES[zi].lvl}</td><td>${CROPS.filter(c => c.zi === zi).map(c => `${c.e} ${c.n} <small>${fmtT(growTime(c) * 3)}</small>${S.cropH[c.id] ? ' ✅' : ''}`).join(' · ')}</td></tr>`).join('')}</table></div>`);
     h += L(`<h3 id="g3">🏭 3. Les ateliers</h3><div class="box gstep">
       <p class="sub">Les ateliers sont alignés <b>au-dessus de la tanière</b>. Approche-toi de leur porte et clique sur le bouton qui apparaît (ou Entrée), ou ouvre l'onglet <b>🏭 Ateliers</b> depuis n'importe où.</p>
-      ${BUILDINGS.map(b => `<p>${ck(S.works[b.id])} ${b.e} <b>${b.n}</b> — tanière niv ${b.den} · ${fmt(b.c)} 🪙 ${b.w} 🪵${b.s ? ' ' + b.s + ' 🪨' : ''} · ${{ moulin: 'blé → farine', boulangerie: 'pains, bretzels, croissants', patisserie: 'biscuits, gâteaux, tartes, donuts', cuisine: 'sandwichs, pizzas, burgers', restaurant: 'vend tes recettes tout seul à 160 % de leur prix', atelier: 'chaudron + recettes secrètes' }[b.id]}</p>`).join('')}
+      ${BUILDINGS.map(b => `<p>${ck(S.works[b.id])} ${b.e} <b>${b.n}</b> — tanière niv ${b.den} · ${fmt(b.c)} 🪙 ${b.w} 🪵${b.s ? ' ' + b.s + ' 🪨' : ''} · ${{ moulin: 'blé → farine', boulangerie: 'pains, bretzels, croissants', patisserie: 'biscuits, gâteaux, tartes, donuts', cuisine: 'sandwichs, pizzas, burgers', restaurant: 'vend tes recettes tout seul à 160 % de leur prix', atelier: 'recettes secrètes et légendaires' }[b.id]}</p>`).join('')}
       <p>💡 Choisis une recette et clique sur <b>Lancer</b> : les ingrédients sont pris dans le garde-manger, la recette cuit pendant que tu joues (et même hors ligne, 8 h max), puis arrive dans le garde-manger.</p>
       <p>💡 Plusieurs recettes peuvent attendre dans la file. Améliorer un atelier le rend plus rapide et allonge sa file.</p></div>`, `<h3 id="g3">🏭 3. The workshops</h3><div class="box gstep">
       <p class="sub">The workshops are lined up <b>above the den</b>. Walk up to their door and click the button that appears (or Enter), or open the <b>🏭 Workshops</b> tab from anywhere.</p>
-      ${BUILDINGS.map(b => `<p>${ck(S.works[b.id])} ${b.e} <b>${b.n}</b> — den level ${b.den} · ${fmt(b.c)} 🪙 ${b.w} 🪵${b.s ? ' ' + b.s + ' 🪨' : ''} · ${{ moulin: 'wheat → flour', boulangerie: 'breads, pretzels, croissants', patisserie: 'cookies, cakes, tarts, donuts', cuisine: 'sandwiches, pizzas, burgers', restaurant: 'sells your recipes on its own at 160% of their price', atelier: 'cauldron + secret recipes' }[b.id]}</p>`).join('')}
+      ${BUILDINGS.map(b => `<p>${ck(S.works[b.id])} ${b.e} <b>${b.n}</b> — den level ${b.den} · ${fmt(b.c)} 🪙 ${b.w} 🪵${b.s ? ' ' + b.s + ' 🪨' : ''} · ${{ moulin: 'wheat → flour', boulangerie: 'breads, pretzels, croissants', patisserie: 'cookies, cakes, tarts, donuts', cuisine: 'sandwiches, pizzas, burgers', restaurant: 'sells your recipes on its own at 160% of their price', atelier: 'secret and legendary recipes' }[b.id]}</p>`).join('')}
       <p>💡 Pick a recipe and click <b>Start</b>: the ingredients are taken from the pantry, the recipe cooks while you play (even offline, 8 h max), then arrives in the pantry.</p>
       <p>💡 Several recipes can wait in the queue. Upgrading a workshop makes it faster and lengthens its queue.</p></div>`);
     h += L(`<h3 id="g4">📕 4. Les recettes</h3><div class="box gstep"><p class="sub">Toutes les recettes sont dans le <b>📕 Livre</b>. Une recette s'y inscrit la première fois que tu la prépares.</p>
       <p class="sub"><b>Chaîne de production</b> : récolte ➜ atelier ➜ produit transformé ➜ vente, restaurant ou nouvelle recette. Ex. : 🌾 Blé ➜ 🥣 Farine ➜ 🍞 Pain ➜ 🥪 Sandwich · 🌽 Maïs ➜ 🍿 Pop-corn · 🫘 Cacao ➜ 🍫 Chocolat ➜ ☕ Chocolat chaud · 🫐 Baies ➜ 🥫 Confiture.</p>
       <table class="gtab"><tr><th>Recette</th><th>Ingrédients</th><th>Atelier</th></tr>${RECIPES.filter(r => r.tier < 2).map(r => `<tr class="${S.book[r.id] ? 'ok' : ''}"><td>${r.e} ${r.n}${r.tier === 1 ? ' <small>⭐ rare · parchemin ' + fmt(r.cost) + ' 🪙 · tanière ' + r.den + '</small>' : ''}</td><td>${Object.entries(r.in).map(([k, n]) => `${info(k).e} ${n > 1 ? n + '× ' : ''}${info(k).n}`).join(' + ')}</td><td>${BMAP[r.b].e} ${BMAP[r.b].n}</td></tr>`).join('')}</table>
       <p>⭐ <b>Recettes avancées</b> : achète leur parchemin dans le Livre (bouton « 📜 Parchemin »), puis prépare-les dans leur atelier.</p>
-      <p>🔮 <b>Recettes secrètes</b> (8) : elles sont cachées. Dans l'onglet <b>🧪 Chaudron</b> (Atelier légendaire), mets 2 à 4 ingrédients ou recettes et clique sur « Mélanger ». Le chaudron te dit si tu chauffes 🔥 ou si c'est froid ❄️. Les indices du Livre apparaissent quand tu as trouvé un ingrédient rare lié à la recette.</p>
+      <p>🔮 <b>Recettes secrètes</b> (8) : elles sont cachées. Chacune se cache dans un territoire : en l'explorant, tu finiras par trouver un <b>📜 parchemin violet</b> qui te la révèle. Les indices du Livre apparaissent quand tu as trouvé un ingrédient rare lié à la recette.</p>
       <p>👑 <b>Recettes légendaires</b> (5) : elles demandent des ingrédients de plusieurs régions et se préparent à l'Atelier légendaire : ${RECIPES.filter(r => r.tier === 3).map(r => `${r.e} ${r.n} (tanière ${r.den})`).join(', ')}.</p>
       <p>📜 Les recettes secrètes peuvent aussi se trouver en <b>explorant</b> : un parchemin violet apparaît parfois dans la région liée à la recette.</p>
       <p>🏆 Livre à 25 / 50 / 75 / 100 % = récompenses exclusives (skins, Toque d'or, titre de Grand Chef du Royaume).</p></div>`, `<h3 id="g4">📕 4. Recipes</h3><div class="box gstep"><p class="sub">All recipes are in the <b>📕 Book</b>. A recipe is written in it the first time you cook it.</p>
       <p class="sub"><b>Production chain</b>: harvest ➜ workshop ➜ processed product ➜ sale, restaurant or new recipe. E.g.: 🌾 Wheat ➜ 🥣 Flour ➜ 🍞 Bread ➜ 🥪 Sandwich · 🌽 Corn ➜ 🍿 Popcorn · 🫘 Cocoa ➜ 🍫 Chocolate ➜ ☕ Hot chocolate · 🫐 Berries ➜ 🥫 Jam.</p>
       <table class="gtab"><tr><th>Recipe</th><th>Ingredients</th><th>Workshop</th></tr>${RECIPES.filter(r => r.tier < 2).map(r => `<tr class="${S.book[r.id] ? 'ok' : ''}"><td>${r.e} ${r.n}${r.tier === 1 ? ' <small>⭐ rare · scroll ' + fmt(r.cost) + ' 🪙 · den ' + r.den + '</small>' : ''}</td><td>${Object.entries(r.in).map(([k, n]) => `${info(k).e} ${n > 1 ? n + '× ' : ''}${info(k).n}`).join(' + ')}</td><td>${BMAP[r.b].e} ${BMAP[r.b].n}</td></tr>`).join('')}</table>
       <p>⭐ <b>Advanced recipes</b>: buy their scroll in the Book ("📜 Scroll" button), then cook them in their workshop.</p>
-      <p>🔮 <b>Secret recipes</b> (8): they are hidden. In the <b>🧪 Cauldron</b> tab (Legendary workshop), put in 2 to 4 ingredients or recipes and click "Mix". The cauldron tells you if you're getting hot 🔥 or cold ❄️. The Book's hints appear once you have found a rare ingredient linked to the recipe.</p>
+      <p>🔮 <b>Secret recipes</b> (8): they are hidden. Each one hides in a territory: explore it and you'll eventually find a <b>📜 purple scroll</b> that reveals it. The Book's hints appear once you have found a rare ingredient linked to the recipe.</p>
       <p>👑 <b>Legendary recipes</b> (5): they need ingredients from several regions and are cooked in the Legendary workshop: ${RECIPES.filter(r => r.tier === 3).map(r => `${r.e} ${r.n} (den ${r.den})`).join(', ')}.</p>
       <p>📜 Secret recipes can also be found by <b>exploring</b>: a purple scroll sometimes appears in the region linked to the recipe.</p>
       <p>🏆 Book at 25 / 50 / 75 / 100% = exclusive rewards (skins, Golden toque, Grand Chef of the Realm title).</p></div>`);
@@ -4901,7 +4901,7 @@ function renderPanel() {
     h += L(`<div class="box den-head"><div class="den-ico">🌾</div><div style="flex:1"><h2>Ferme & champs</h2>
       <p class="sub">💧 ${S.water}/${canCap()} · ${thirsty} parcelle${thirsty > 1 ? 's' : ''} assoiffée${thirsty > 1 ? 's' : ''} · ${ready} prête${ready > 1 ? 's' : ''} à récolter${wilt ? ` · <b style="color:#c0502e">⚠️ ${wilt} en train de faner</b>` : ''}${dead ? ` · <b style="color:#8a6a3a">🥀 ${dead} fanée${dead > 1 ? 's' : ''} à arracher</b>` : ''} · ${Object.keys(S.cropH).length}/${CROPS.length} cultures découvertes</p>
       <p class="sub">Marche sur une parcelle : elle est plantée, arrosée ou récoltée. Choisis la semence de chaque champ ci-dessous. Culture locale dans un champ régional = <b>+1 par récolte</b>.</p>
-      <p class="sub">⏳ Une récolte mûre ne t'attend pas indéfiniment : si tu ne la ramasses pas, elle fane au bout de <b>4 heures</b> (⚠️ pendant les 30 dernières minutes). Une culture fanée ne rapporte rien et doit être arrachée avant de replanter. Le hérisson de la ferme récolte et arrache les cultures fanées pour toi.</p>
+      <p class="sub">⏳ Une récolte mûre ne t'attend pas indéfiniment : si tu ne la ramasses pas, elle fane au bout de <b>15 heures</b> (⚠️ pendant les 30 dernières minutes). Une culture fanée ne rapporte rien et doit être arrachée avant de replanter. Le hérisson de la ferme récolte et arrache les cultures fanées pour toi.</p>
       <p class="sub">🌱 <b>${fieldList().filter(f => f.patch).length} petits potagers</b> sont ouverts dans tes régions (2 parcelles gratuites chacun) : récolte-les en passant pendant tes vols. Approche-toi de leur panneau pour changer de graine.</p></div></div>
       <div class="row" style="margin-top:10px"><button class="btn purple small" data-act="rain" ${thirsty && G.time - (G.lastRainAd || -999) > 180 ? '' : 'disabled'}>🌧️ Pluie magique sur tous les champs ▶ pub</button>
       <button class="btn purple small" data-act="grow10" ${allP.some(p => p.s >= 0 && p.s < 3) && G.time - (G.lastGrowAd || -999) > 180 ? '' : 'disabled'}>⏩ Avancer toutes les cultures de 10 min ▶ pub</button>
@@ -4909,7 +4909,7 @@ function renderPanel() {
       <button class="btn small" data-act="jump" data-id="s-orch">🌳 Vergers magiques</button></div>`, `<div class="box den-head"><div class="den-ico">🌾</div><div style="flex:1"><h2>Farm & fields</h2>
       <p class="sub">💧 ${S.water}/${canCap()} · ${thirsty} thirsty plot${thirsty > 1 ? 's' : ''} · ${ready} ready to harvest${wilt ? ` · <b style="color:#c0502e">⚠️ ${wilt} wilting</b>` : ''}${dead ? ` · <b style="color:#8a6a3a">🥀 ${dead} wilted, to pull up</b>` : ''} · ${Object.keys(S.cropH).length}/${CROPS.length} crops discovered</p>
       <p class="sub">Walk on a plot: it gets planted, watered or harvested. Choose each field's seeds below. Local crop in a regional field = <b>+1 per harvest</b>.</p>
-      <p class="sub">⏳ A ripe harvest won't wait forever: if you don't pick it up, it wilts after <b>4 hours</b> (⚠️ in the last 30 minutes). A wilted crop gives nothing and must be pulled up before replanting. The farm hedgehog harvests and pulls up wilted crops for you.</p>
+      <p class="sub">⏳ A ripe harvest won't wait forever: if you don't pick it up, it wilts after <b>15 hours</b> (⚠️ in the last 30 minutes). A wilted crop gives nothing and must be pulled up before replanting. The farm hedgehog harvests and pulls up wilted crops for you.</p>
       <p class="sub">🌱 <b>${fieldList().filter(f => f.patch).length} small gardens</b> are open in your regions (2 free plots each): harvest them as you pass by during your raids. Walk up to their sign to change seeds.</p></div></div>
       <div class="row" style="margin-top:10px"><button class="btn purple small" data-act="rain" ${thirsty && G.time - (G.lastRainAd || -999) > 180 ? '' : 'disabled'}>🌧️ Magic rain on all fields ▶ ad</button>
       <button class="btn purple small" data-act="grow10" ${allP.some(p => p.s >= 0 && p.s < 3) && G.time - (G.lastGrowAd || -999) > 180 ? '' : 'disabled'}>⏩ Speed up all crops by 10 min ▶ ad</button>
@@ -4959,7 +4959,6 @@ function renderPanel() {
           w.jobs.forEach((j, ji) => { const r = RMAP[j.r]; h += `<div class="job">${r.e}<small style="min-width:110px">${ji ? L('En attente', 'Waiting') : r.n}${j.auto ? ' 🐿️' : ''}</small><div class="pbar"><i data-jobbar="${b.id}-${ji}" style="width:${ji ? 0 : Math.min(100, j.p / r.t * 100)}%"></i></div>${ji === 0 && r.t - j.p > 15 ? L(`<button class="btn purple small" data-act="speed" data-id="${b.id}">⏩ Finir ▶ pub</button>`, `<button class="btn purple small" data-act="speed" data-id="${b.id}">⏩ Finish ▶ ad</button>`) : ''}</div>`; });
           h += `</div>`;
         }
-        if (b.id === 'atelier') h += L(`<button class="btn purple small" data-act="tab" data-id="cauldron" style="margin:4px 0 8px">🧪 Ouvrir le chaudron pour découvrir des recettes secrètes</button>`, `<button class="btn purple small" data-act="tab" data-id="cauldron" style="margin:4px 0 8px">🧪 Open the cauldron to discover secret recipes</button>`);
         const full = w.jobs.length >= workQueue(b.id), soon = [], scrolls = [];
         let secrets = 0;
         for (const r of RECIPES.filter(x => x.b === b.id)) {
@@ -4979,7 +4978,7 @@ function renderPanel() {
         }
         if (scrolls.length) h += L(`<div class="soonbox">📜 <b>À débloquer avec un parchemin</b> (onglet 📕 Livre) : ${scrolls.map(r => `<span class="soon">${r.e} ${r.n} <small>${fmt(r.cost)} 🪙</small></span>`).join(' ')}</div>`, `<div class="soonbox">📜 <b>Unlock with a scroll</b> (📕 Book tab): ${scrolls.map(r => `<span class="soon">${r.e} ${r.n} <small>${fmt(r.cost)} 🪙</small></span>`).join(' ')}</div>`);
         if (soon.length) h += L(`<div class="soonbox">🔜 <b>Plus tard</b> : ${soon.join(' ')}</div>`, `<div class="soonbox">🔜 <b>Later</b>: ${soon.join(' ')}</div>`);
-        if (secrets) h += L(`<div class="soonbox">❓ <b>${secrets} recette${secrets > 1 ? 's' : ''} secrète${secrets > 1 ? 's' : ''}</b> à découvrir au chaudron ou avec des parchemins cachés.</div>`, `<div class="soonbox">❓ <b>${secrets} secret recipe${secrets > 1 ? 's' : ''}</b> to discover in the cauldron or with hidden scrolls.</div>`);
+        if (secrets) h += L(`<div class="soonbox">❓ <b>${secrets} recette${secrets > 1 ? 's' : ''} secrète${secrets > 1 ? 's' : ''}</b> à découvrir avec les parchemins violets cachés dans les territoires.</div>`, `<div class="soonbox">❓ <b>${secrets} secret recipe${secrets > 1 ? 's' : ''}</b> to discover with the purple scrolls hidden in the territories.</div>`);
       }
       if (w.up > 0) h += L(`<div class="buildbar">⬆️ Amélioration vers le niveau ${w.lvl + 1} : <b>${fmtT(w.up)}</b> (la production continue) <button class="btn small purple" data-act="buildad" data-id="${b.id}">⚡ Terminer ▶ pub</button></div>`, `<div class="buildbar">⬆️ Upgrading to level ${w.lvl + 1}: <b>${fmtT(w.up)}</b> (production continues) <button class="btn small purple" data-act="buildad" data-id="${b.id}">⚡ Finish ▶ ad</button></div>`);
       else if (w.lvl < 5) {
@@ -5172,11 +5171,11 @@ function guideNext() {
   const leg = RECIPES.find(r => r.tier === 3 && !S.book[r.id] && S.den >= r.den && S.works.atelier);
   if (leg) return { e: '👑', t: L(`Prépare la recette légendaire ${leg.e} ${leg.n}`, `Cook the legendary recipe ${leg.e} ${leg.n}`), d: L('Ingrédients : ', 'Ingredients: ') + Object.entries(leg.in).map(([k, n]) => `${info(k).e}×${n}`).join(' '), tab: 'works' };
   const secN = RECIPES.filter(r => r.tier === 2 && S.book[r.id]).length;
-  if (S.works.atelier && secN < 9 && S.tried.length < 5) return { e: '🧪', t: L(`Découvre les recettes secrètes (${secN}/9)`, `Discover the secret recipes (${secN}/9)`), d: L('Mélange au chaudron, lis les indices du Livre, ou trouve les parchemins violets cachés dans les territoires.', 'Mix in the cauldron, read the Book\'s hints, or find the purple scrolls hidden in the territories.'), tab: 'cauldron' };
+  if (S.works.atelier && secN < 9 && RECIPES.some(r => r.tier === 2 && !S.book[r.id] && !S.revealed[r.id] && unlocked(r.zone))) return { e: '🧪', t: L(`Découvre les recettes secrètes (${secN}/9)`, `Discover the secret recipes (${secN}/9)`), d: L('Trouve les parchemins violets 📜 cachés dans les territoires, puis prépare-les à l\'Atelier légendaire.', 'Find the purple scrolls 📜 hidden in the territories, then cook them at the Legendary workshop.'), tab: 'book' };
   const nz = ZONES.find((z, i) => !unlocked(i));
   if (nz) return { e: nz.ico, t: L(`Agrandis la tanière au niveau ${nz.lvl} pour débloquer ${nz.n}`, `Expand the den to level ${nz.lvl} to unlock ${nz.n}`), d: CROPS.filter(x => x.zi === ZONES.indexOf(nz)).length ? L('Nouvelles cultures : ', 'New crops: ') + CROPS.filter(x => x.zi === ZONES.indexOf(nz)).map(x => x.e + ' ' + x.n).join(', ') : '', tab: 'den' };
   if (S.den < DEN_MAX) return { e: '🏠', t: L(`Agrandis la tanière au niveau ${S.den + 1} (bonus global de production)`, `Expand the den to level ${S.den + 1} (global production bonus)`), tab: 'den' };
-  if (secN < 9) return { e: '🧪', t: L(`Découvre les dernières recettes secrètes (${secN}/9)`, `Discover the last secret recipes (${secN}/9)`), tab: 'cauldron' };
+  if (secN < 9) return { e: '🧪', t: L(`Découvre les dernières recettes secrètes (${secN}/9)`, `Discover the last secret recipes (${secN}/9)`), d: L('Explore les territoires : des parchemins violets 📜 les révèlent.', 'Explore the territories: purple scrolls 📜 reveal them.'), tab: 'book' };
   if (bookPct() < 100) return { e: '📕', t: L(`Complète le Livre des Recettes (${bookPct()} %)`, `Complete the Recipe Book (${bookPct()}%)`), tab: 'book' };
   if (Object.keys(S.cropH).length < CROPS.length) return { e: '🌿', t: L(`Complète l'herbier (${Object.keys(S.cropH).length}/${CROPS.length} cultures)`, `Complete the herbarium (${Object.keys(S.cropH).length}/${CROPS.length} crops)`), tab: 'book' };
   return { e: '👑', t: L('Tu es le Grand Chef du Royaume ! Grimpe au classement', 'You are the Grand Chef of the Realm! Climb the leaderboard'), tab: 'ach' };

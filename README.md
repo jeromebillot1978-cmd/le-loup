@@ -26,7 +26,7 @@ Ouvrir `index.html` dans un navigateur, ou déployer le dossier tel quel (Vercel
 - **11 champs** : la ferme du village (4 à 18 parcelles, toutes cultures débloquées) et 10 champs régionaux (3 à 6 parcelles, bonus terroir +1, puits sur place).
 - **29 cultures**, **32 aliments** à collectionner, **ingrédients rares** par zone et **3 ressources légendaires**.
 - **6 ateliers** (Moulin, Boulangerie, Pâtisserie, Cuisine, Restaurant, Atelier légendaire) avec temps de construction, niveaux 1 à 5 et production hors ligne (8 h max).
-- **Livre des recettes : 45 recettes** (15 communes, 15 rares à parchemin, 9 secrètes au chaudron ou par parchemin caché, 5 légendaires multi-régions), avec récompenses à 25 / 50 / 75 / 100 %.
+- **Livre des recettes : 45 recettes** (15 communes, 15 rares à parchemin, 9 secrètes par parchemin caché dans les territoires, 5 légendaires multi-régions), avec récompenses à 25 / 50 / 75 / 100 %.
 - **28 chiens de garde, plus 1 tous les 2 niveaux de tanière** (jusqu'à 35), plus agressifs (repérage plus large, poursuite plus longue, aboiements qui appellent les chiens voisins), buissons pour se cacher, 4 pouvoirs, 6 améliorations du loup.
 - **Vergers magiques** (4 emplacements chacun, arbres jusqu'au niveau 5) : graine rare 🔆 au **Verger magique** (Village, 24 h, pièces) ; graine épique 💠 au **Bosquet épique** (Forêt Profonde, 48 h, environ 3 fois plus de pièces + os) ; graine légendaire 🌟 au **Jardin légendaire** (pied du Château, 72 h, environ 8 fois plus de pièces + os, fragments et une graine rare). On arrose, on attend, on réclame. Graines au marchand (épiques en pièces, légendaires en os) et dans les cadeaux.
 - **Commandes express** : toutes les 45 à 75 s, un client apparaît près d'un point de dépôt avec une commande chronométrée (voler des objets, voler dans une zone, apporter des récoltes ou des plats). Une livraison à temps rapporte une prime en pièces et en os, et fait monter la série (×1,5 → ×3). Un échec remet juste la série à zéro.
@@ -113,6 +113,10 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Télémétrie : `pup_unlocked`, `pup_fed`, `pup_lost`, `pup_returned`.
 - Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
 - Version 1.3.0 (Playgama) : écran titre, bergerie et louveteau à nourrir.
+
+## Chaudron retiré, fanage 15 h (1.7.9, 25 décembre)
+- Le chaudron est retiré : les 9 recettes secrètes se découvrent uniquement avec les parchemins violets cachés dans les territoires (4 fois plus fréquents).
+- Une récolte mûre fane au bout de 15 heures (⚠️ pendant les 30 dernières minutes).
 
 ## Arrosoir plus grand (1.7.8, 25 décembre)
 - L'arrosoir contient 15 gouttes (au lieu de 6), +6 par niveau de Grand arrosoir (au lieu de +3) : 5 cultures par plein à 3 gouttes.
