@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.7.7';
+const GAME_VERSION = '1.7.8';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -469,7 +469,7 @@ const HELPERS = [
   { id: 'owl', n: L('Hibou explorateur', 'Explorer owl'), e: '🦉', d: L('Rapporte des ingrédients des territoires débloqués', 'Brings back ingredients from unlocked territories'), max: 4, c: 6000, den: 5, int: 300 },
 ];
 const FARM_UPG = [
-  { id: 'can', n: L('Grand arrosoir', 'Big watering can'), e: '🚿', d: l => L(`${6 + 3 * l} gouttes d'eau`, `${6 + 3 * l} water drops`), base: 80, max: 10 },
+  { id: 'can', n: L('Grand arrosoir', 'Big watering can'), e: '🚿', d: l => L(`${15 + 6 * l} gouttes d'eau`, `${15 + 6 * l} water drops`), base: 80, max: 10 },
   { id: 'grow', n: L('Engrais du loup', 'Wolf fertilizer'), e: '🧪', d: l => L(`Croissance +${l * 10}%`, `Growth +${l * 10}%`), base: 150, max: 10 },
   { id: 'yield', n: L('Faux affûtée', 'Sharpened scythe'), e: '🌾', d: l => L(`+${l} blé par récolte`, `+${l} per harvest`), base: 250, max: 8 },
 ];
@@ -540,7 +540,7 @@ const DEFAULT = () => ({
   stats: { pick: 0, pickRare: 0, legend: 0, deal: 0, escape: 0, caught: 0, wood: 0, stone: 0, dash: 0, lure: 0, coinsEarned: 0, quests: 0, deposits: 0, depositValue: 0, regionHarvest: 0, legendCraft: 0, orders: 0, harvest: 0, water: 0, craft: 0, secret: 0, restoSold: 0, chest: 0, legres: 0, experiment: 0 },
   daily: { last: 0, streak: 0, claimed: 0 }, quests: { day: 0, list: [], bonus: false }, ord: { streak: 0, best: 0, done: 0 }, comboBest: 0,
   tut: 0, lastSeen: Date.now(), sound: true, music: true, px: 300, py: 1500, playTime: 0,
-  inv: {}, keep: {}, water: 6, plotsOwned: 4, plots: [], works: {}, recipesKnown: {}, book: {}, tried: [], seen: {},
+  inv: {}, keep: {}, water: 15, plotsOwned: 4, plots: [], works: {}, recipesKnown: {}, book: {}, tried: [], seen: {},
   helpers: {}, hacc: {}, fupg: { can: 0, grow: 0, yield: 0 }, skin: 'grey', skins: { grey: true }, bookRew: {},
   week: { n: 0, pts: 0, got: [] }, ftut: 0, title: '', restoAcc: 0, lbSent: 0,
   homeSel: 'wheat', fields: {}, patches: {}, cropH: {}, cropSets: {}, revealed: {},
@@ -1541,7 +1541,7 @@ function sparkle(x, y, c, n) { for (let i = 0; i < n; i++) { const a = R() * TAU
 function floatText(x, y, txt, c = '#fff', size = 1) { G.floats.push({ x, y: y - 20, txt, c, t: 0, size }); }
 
 /* ================= Ferme & économie ================= */
-const canCap = () => Math.floor((6 + 3 * S.fupg.can) * (1 + deco('storage')));
+const canCap = () => Math.floor((15 + 6 * S.fupg.can) * (1 + deco('storage')));   // 15 gouttes (5 cultures à 3 gouttes), +6 par amélioration
 const plotCost = n => Math.round(120 * Math.pow(1.45, n - 4));
 const fupgCost = (u, l) => Math.round(u.base * Math.pow(1.7, l));
 const helperCost = (h, n) => Math.round(h.c * Math.pow(2.1, n));

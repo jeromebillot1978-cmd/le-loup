@@ -114,6 +114,9 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
 - Version 1.3.0 (Playgama) : écran titre, bergerie et louveteau à nourrir.
 
+## Arrosoir plus grand (1.7.8, 25 décembre)
+- L'arrosoir contient 15 gouttes (au lieu de 6), +6 par niveau de Grand arrosoir (au lieu de +3) : 5 cultures par plein à 3 gouttes.
+
 ## Troc : compteur (1.7.7, 25 décembre)
 - Le compteur d'échange repart de 1 après chaque échange, quand on choisit un autre produit à donner et quand on rouvre le troc.
 
