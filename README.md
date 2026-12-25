@@ -114,6 +114,9 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
 - Version 1.3.0 (Playgama) : écran titre, bergerie et louveteau à nourrir.
 
+## Pubs toutes les 20 min (1.8.0, 25 décembre)
+- Une pub à la fermeture d'un menu au maximum toutes les 2 journées de jeu (20 min), plus après chaque agrandissement de la tanière.
+
 ## Chaudron retiré, fanage 15 h (1.7.9, 25 décembre)
 - Le chaudron est retiré : les 9 recettes secrètes se découvrent uniquement avec les parchemins violets cachés dans les territoires (4 fois plus fréquents).
 - Une récolte mûre fane au bout de 15 heures (⚠️ pendant les 30 dernières minutes).
