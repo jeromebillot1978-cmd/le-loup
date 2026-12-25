@@ -114,6 +114,10 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
 - Version 1.3.0 (Playgama) : écran titre, bergerie et louveteau à nourrir.
 
+## Démarrage direct et tanière 2 (1.8.2, 26 décembre)
+- Nouveau joueur : la partie démarre directement, sans écran titre (6 joueurs sur 10 n'appuyaient pas sur Jouer). L'écran titre reste pour les joueurs qui reviennent.
+- Premier agrandissement de la tanière moins cher (60 🪙 et 4 🪵 au lieu de 80 et 6), objectif affiché avec la progression, flèche vers la tanière quand c'est possible.
+
 ## Vergers et quantités (1.8.1, 25 décembre)
 - Vergers magiques (graines rares, épiques, légendaires, exceptionnelles) : 8 emplacements au lieu de 4 (2e rangée en quinconce). Après sa récolte, l'arbre meurt : il faut replanter une graine.
 - Troc et vente au Garde-manger : champ pour taper la quantité, jamais plus que le stock.

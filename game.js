@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.8.1';
+const GAME_VERSION = '1.8.2';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -562,6 +562,7 @@ function load() {
       if (d.intro === undefined) { S.intro = 3; G.uiQuiet = true; }
     }
   } catch (e) { S = DEFAULT(); }
+  G.newPlayer = !RAW_SAVE || (S.intro === 0 && !(S.playTime > 0));   // nouvelle partie : on entre directement dans le jeu
   if (S.pup && !S.pupFed) S.pupFed = Date.now();
   if ((S.pup || S.pupGone) && !S.pupN) S.pupN = 1;
   if (!S.pup && S.pupGone) { S.pup = S.pupGone; S.pupGone = 0; S.pupFed = Date.now() - PUP_HUNGER - 1; }   // plus de départ : le louveteau parti est de retour, mais affamé   // ancienne sauvegarde : un seul louveteau
@@ -1315,7 +1316,8 @@ const UPG_CAP = 15;
 const upgCapAt = d => d <= 8 ? Math.min(10, d + 2) : Math.min(UPG_CAP, 10 + Math.floor((d - 10) / 2) + 1);
 const upgMax = () => upgCapAt(S.den);
 const upgDenNeed = lv => { for (let d = 1; d <= DEN_MAX; d++) if (upgCapAt(d) >= lv) return d; return DEN_MAX; };
-function denCost(l) { return { c: Math.round(80 * Math.pow(1.85, l - 1)), w: Math.round(6 * Math.pow(1.5, l - 1)), s: l >= 2 ? Math.round(8 * Math.pow(1.65, l - 2)) : 0 }; }
+function denCost(l) { if (l === 1) return { c: 60, w: 4, s: 0 };   // 1er agrandissement plus facile (presque aucun joueur n'y arrivait)
+  return { c: Math.round(80 * Math.pow(1.85, l - 1)), w: Math.round(6 * Math.pow(1.5, l - 1)), s: l >= 2 ? Math.round(8 * Math.pow(1.65, l - 2)) : 0 }; }
 const discCount = () => ITEM_KEYS.filter(k => S.disc[k]).length;
 
 /* ================= Objets au sol ================= */
@@ -2812,6 +2814,7 @@ function updateTutorial(dt) {
   else if (S.tut < 3) tip = TUTO[S.tut]();
   else if (S.ftut < FTUTO.length) tip = FTUTO[S.ftut]();
   else if (S.tut < TUTO.length) tip = TUTO[S.tut]();
+  if (!tip && S.den === 1) tip = L(`🏠 Objectif : agrandir ta tanière pour ouvrir Le Marché (${fmt(Math.min(S.coins, dc.c))}/${dc.c} 🪙 · ${Math.min(S.wood, dc.w)}/${dc.w} 🪵)`, `🏠 Goal: expand your den to open The Market (${fmt(Math.min(S.coins, dc.c))}/${dc.c} 🪙 · ${Math.min(S.wood, dc.w)}/${dc.w} 🪵)`);
   if (!tip && S.bag.length >= bagCap()) tip = L('🎒 Sac plein ! Rapporte ton butin à la tanière', '🎒 Bag full! Bring your loot back to the den');
   if (!tip) { clsT(h, 'hidden', true); G.hintKey = null; return; }
   if (G.hintKey !== tip) { G.hintKey = tip; G.hintSince = G.t; h._t = tip; h.textContent = tip; }
@@ -4406,6 +4409,7 @@ function render() {
       else if (S.ftut === 1 && S.water < waterCost()) pointer(WELL.x + 25, WELL.y + 20, '#6bd4ff', '💧', '');
       else if (S.ftut === 3) { const r = workRect(0); pointer(r.x + 43, r.y + 40, '#ffb43a', '🌀', ''); }
     }
+    { const dc = denCost(1); if (S.intro >= 3 && S.den === 1 && S.coins >= dc.c && S.wood >= dc.w) pointer(DEN.x + DEN.w / 2, DEN.y + DEN.h / 2, '#ffd34a', '🏠', ''); }
     if (S.intro >= 3 && (S.bag.length >= bagCap() || S.tut === 2 || (S.bag.length >= bagCap() * .7))) { const dp = depots().reduce((a, b) => dist(P.x, P.y, a.x, a.y) < dist(P.x, P.y, b.x, b.y) ? a : b); pointer(dp.x, dp.y, '#8fe36a', '🏠', ''); }
   }
   if (G.state === 'play') drawCombo();
@@ -5608,7 +5612,7 @@ async function init() {
   Platform.progress(100);
   // 3. première image jouable à l'écran : on prévient la plateforme, puis le joueur entre directement dans le jeu
   //    (plus d'écran titre à franchir : la moitié des joueurs partaient avant d'appuyer sur Jouer)
-  requestAnimationFrame(() => requestAnimationFrame(() => Platform.ready()));
+  requestAnimationFrame(() => requestAnimationFrame(() => { Platform.ready(); if (G.newPlayer && G.state === 'title') startGame(); }));
   // le navigateur n'autorise le son qu'après un premier geste du joueur : on le démarre au premier toucher, clic ou touche
   const unlock = () => { audio(); ['pointerdown', 'keydown', 'touchstart'].forEach(ev => removeEventListener(ev, unlock, true)); };
   ['pointerdown', 'keydown', 'touchstart'].forEach(ev => addEventListener(ev, unlock, true));
