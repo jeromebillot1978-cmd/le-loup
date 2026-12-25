@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.8.0';
+const GAME_VERSION = '1.8.1';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -154,7 +154,7 @@ const PLOT_N = 18;
 const plotRect = i => ({ x: 52 + (i % 6) * 84, y: 1560 + Math.floor(i / 6) * 72, w: 72, h: 58 });
 const WELL = { x: 586, y: 1572, w: 50, h: 38, kind: 'well' };
 // Vergers magiques : les graines rares, épiques et légendaires deviennent des arbres qui donnent des pièces
-const ORCH_N = 4, TREE_MAX = 5;
+const ORCH_N = 8, TREE_MAX = 5;   // 8 emplacements par verger (4 avant le 25/12) ; l'arbre meurt après sa récolte
 const ORCHS = [
   { id: 'rare', n: L('Verger magique', 'Magic Orchard'), ico: '✨', seed: 'rareseed', zi: 0, rect: { x: 745, y: 1480, w: 480, h: 290 }, hours: 24, mult: 1, water: 3, scale: 1,
     cost: [0, 3000, 15000, 50000], where: L('à droite de ta ferme, au Village', 'right of your farm, in the Village'), col: '#e0b45a', aura: '255,224,120', fruit: ['#f5c542', '#9a6a12'], ground: 'rgba(70,110,50,.35)',
@@ -191,8 +191,9 @@ ORCHS.forEach(o => {
   o.well = { x: o.rect.x + o.rect.w - 66, y: o.rect.y + 34, w: 50, h: 38, kind: 'well' };
   o.sign = { x: o.rect.x + 130, y: o.rect.y + 16 };
   o.day = o.hours * 3600 * 1000;
+  while (o.cost.length < ORCH_N) o.cost.push(Math.round(o.cost[3] * [1.8, 3, 5, 8][o.cost.length - 4] / 1000) * 1000);   // emplacements 5 à 8
 });
-const treeSpot = (o, i) => ({ x: o.rect.x + 70 + i * 108, y: o.rect.y + 230 });
+const treeSpot = (o, i) => i < 4 ? { x: o.rect.x + 70 + i * 108, y: o.rect.y + 230 } : { x: o.rect.x + 20 + (i - 4) * 108 + (i > 4 ? 0 : 0), y: o.rect.y + 140 };   // 2e rangée derrière, en quinconce
 const orchS = o => S.orchards[o.id];
 const treeGain = (o, lv) => Math.round((600 + 350 * S.den) * o.mult * (1 + .25 * (lv - 1)) * (1 + deco('harvest')));
 const treeExtra = (o, lv) => ({ b: o.bones ? Math.round(o.bones * (1 + .25 * (lv - 1))) : 0, frag: o.frag ? o.frag + (lv >= TREE_MAX ? 1 : 0) : 0, seed: o.id === 'leg' ? 1 : 0 });
@@ -1688,10 +1689,10 @@ function trocHTML() {
   if (T.give && T.get) {
     const out = trocOut(T.give, T.get, T.n, W), need1 = Math.ceil(trocGetCost(T.get, W) / trocGiveVal(T.give, W)), dg = trocInfo(T.give), dr = trocInfo(T.get);
     h += `<div class="box troc-deal"><h3>${L('3. L\'échange', '3. The deal')}</h3>
-      <div class="row">${[-10, -1, 1, 10].map(d => `<button class="btn small" data-act="trocn" data-id="${d}">${d > 0 ? '+' : ''}${d}</button>`).join('')}<button class="btn small" data-act="trocn" data-id="max">Max</button></div>
-      <p style="font-size:18px;margin:10px 0"><b>${fmt(T.n)} ${dg.e}</b> ${dg.n} ➜ <b>${fmt(out)} ${dr.e}</b> ${dr.n}</p>
+      <div class="row">${[-10, -1].map(d => `<button class="btn small" data-act="trocn" data-id="${d}">${d}</button>`).join('')}<input class="qty" type="number" inputmode="numeric" min="1" max="${trocQ(T.give)}" value="${T.n}" data-qty="troc" aria-label="${L('Quantité', 'Quantity')}">${[1, 10].map(d => `<button class="btn small" data-act="trocn" data-id="${d}">+${d}</button>`).join('')}<button class="btn small" data-act="trocn" data-id="max">Max</button></div>
+      <p style="font-size:18px;margin:10px 0"><b id="troc-ng">${fmt(T.n)} ${dg.e}</b> ${dg.n} ➜ <b id="troc-out">${fmt(out)} ${dr.e}</b> ${dr.n}</p>
       <p class="sub">${L(`Il faut ${need1} ${dg.e} pour 1 ${dr.e}.`, `It takes ${need1} ${dg.e} for 1 ${dr.e}.`)}</p>
-      <button class="btn orange" data-act="trocgo" ${out >= 1 ? '' : 'disabled'}>🔄 ${L('Échanger', 'Trade')}</button></div>`;
+      <button class="btn orange" id="troc-go" data-act="trocgo" ${out >= 1 ? '' : 'disabled'}>🔄 ${L('Échanger', 'Trade')}</button></div>`;
   }
   return h;
 }
@@ -2021,9 +2022,9 @@ function ctxAction() {
 function orchardHTML() {
   const now = Date.now();
   let h = L(`<div class="box" id="s-orch" style="margin-top:14px"><h2>🌳 Vergers magiques</h2>
-    <p class="sub">Chaque graine spéciale se plante dans son verger et devient un arbre magnifique. Arrose-le, attends, puis reviens réclamer sa récolte. À chaque récolte, l'arbre grandit et rapporte plus (jusqu'au niveau ${TREE_MAX}). Plus la graine est rare, plus l'attente est longue et plus la récompense est grosse.</p>
+    <p class="sub">Chaque graine spéciale se plante dans son verger et devient un arbre magnifique. Arrose-le, attends, puis reviens réclamer sa récolte. Après la récolte, l'arbre meurt : replante une graine. Chaque verger a ${ORCH_N} emplacements. Plus la graine est rare, plus l'attente est longue et plus la récompense est grosse.</p>
     <p class="sub">Graines : 🔆 <b>${invQ('rareseed')}</b> rare${invQ('rareseed') > 1 ? 's' : ''} · 💠 <b>${invQ('epicseed')}</b> épique${invQ('epicseed') > 1 ? 's' : ''} · 🌟 <b>${invQ('legseed')}</b> légendaire${invQ('legseed') > 1 ? 's' : ''} · 🌠 <b>${invQ('mythseed')}</b> exceptionnelle${invQ('mythseed') > 1 ? 's' : ''} (Palais du Festin, défis, marchand). On les achète au <b>marchand ambulant</b> 🦡 (Garde-manger) ; on en trouve aussi dans les cadeaux.</p>`, `<div class="box" id="s-orch" style="margin-top:14px"><h2>🌳 Magic orchards</h2>
-    <p class="sub">Each special seed is planted in its own orchard and grows into a magnificent tree. Water it, wait, then come back to claim its harvest. With each harvest, the tree grows and yields more (up to level ${TREE_MAX}). The rarer the seed, the longer the wait and the bigger the reward.</p>
+    <p class="sub">Each special seed is planted in its own orchard and grows into a magnificent tree. Water it, wait, then come back to claim its harvest. After the harvest the tree dies: plant a new seed. Each orchard has ${ORCH_N} slots. The rarer the seed, the longer the wait and the bigger the reward.</p>
     <p class="sub">Seeds: 🔆 <b>${invQ('rareseed')}</b> rare · 💠 <b>${invQ('epicseed')}</b> epic · 🌟 <b>${invQ('legseed')}</b> legendary · 🌠 <b>${invQ('mythseed')}</b> exceptional (Feast Palace, challenges, merchant). Buy them from the <b>traveling merchant</b> 🦡 (Pantry); you can also find them in gifts.</p>`);
   for (const o of ORCHS) {
     const O = orchS(o), sd = info(o.seed), nb = invQ(o.seed), open = unlocked(o.zi), ex = treeExtra(o, 1);
@@ -2033,7 +2034,7 @@ function orchardHTML() {
     if (!open) { h += L(`<p class="sub">🔒 Se débloque avec la <b>Tanière niveau ${ZONES[o.zi].lvl}</b> (${ZONES[o.zi].ico} ${ZONES[o.zi].n}).</p></div>`, `<p class="sub">🔒 Unlocks at <b>Den level ${ZONES[o.zi].lvl}</b> (${ZONES[o.zi].ico} ${ZONES[o.zi].n}).</p></div>`); continue; }
     h += '<div class="grid">';
     for (let i = 0; i < ORCH_N; i++) {
-      const T = O.trees[i], pal = o.pal[i], own = i < O.own;
+      const T = O.trees[i], pal = o.pal[i % o.pal.length], own = i < O.own;
       let st, act = '';
       if (!own) { st = L('Emplacement à débloquer', 'Slot to unlock'); act = i === O.own ? `<button class="btn small orange" data-act="orchbuy" data-id="${o.id}" ${S.coins >= o.cost[i] ? '' : 'disabled'}>🔓 ${fmt(o.cost[i])} 🪙</button>` : L('<button class="btn small" disabled>🔒 Débloque le précédent</button>', '<button class="btn small" disabled>🔒 Unlock the previous one</button>'); }
       else if (!T.lv) st = nb ? L(`Libre : marche dessus pour planter une ${sd.n.toLowerCase()}`, `Free: walk on it to plant a ${sd.n.toLowerCase()}`) : L(`Libre : il te faut une ${sd.n.toLowerCase()} ${sd.e}`, `Free: you need a ${sd.n.toLowerCase()} ${sd.e}`);
@@ -2041,7 +2042,7 @@ function orchardHTML() {
       else if (now < T.t) { st = L(`Récolte dans <b>${fmtDur((T.t - now) / 1000)}</b>`, `Harvest in <b>${fmtDur((T.t - now) / 1000)}</b>`); const key = o.id + i; act = L(`<button class="btn small purple" data-act="treead" data-id="${key}" ${G.time - ((G.treeAd || {})[key] || -999) > 300 ? '' : 'disabled'}>⏩ −3 h ▶ pub</button>`, `<button class="btn small purple" data-act="treead" data-id="${key}" ${G.time - ((G.treeAd || {})[key] || -999) > 300 ? '' : 'disabled'}>⏩ −3 h ▶ ad</button>`); }
       else st = L(`<b style="color:#b8860b">Prêt !</b> Va le récolter`, `<b style="color:#b8860b">Ready!</b> Go harvest it`);
       const x = treeExtra(o, T.lv || 1);
-      h += `<div class="ucard"><div class="top"><div class="ic">${own ? (T.lv ? '🌳' : sd.e) : '🔒'}</div><div><b>${T.lv ? pal.n : L('Emplacement ', 'Slot ') + (i + 1)}</b><div class="lv" style="color:#b8860b">${T.lv ? '★'.repeat(T.lv) + '☆'.repeat(TREE_MAX - T.lv) + ' · ' + fmt(treeGain(o, T.lv)) + ' 🪙' + (extraTxt(x) ? ' + ' + extraTxt(x) : '') : ''}</div></div></div><div class="d">${st}</div>${act}</div>`;
+      h += `<div class="ucard"><div class="top"><div class="ic">${own ? (T.lv ? '🌳' : sd.e) : '🔒'}</div><div><b>${T.lv ? pal.n : L('Emplacement ', 'Slot ') + (i + 1)}</b><div class="lv" style="color:#b8860b">${T.lv ? fmt(treeGain(o, T.lv)) + ' 🪙' + (extraTxt(x) ? ' + ' + extraTxt(x) : '') : ''}</div></div></div><div class="d">${st}</div>${act}</div>`;
     }
     h += '</div></div>';
   }
@@ -2049,7 +2050,7 @@ function orchardHTML() {
 }
 function treeHint(t) { if (G.time - (G.lastTreeHint || -9) > 2.5) { G.lastTreeHint = G.time; floatText(P.x, P.y - 64, t, '#fff3c4'); } }
 function treeStep(o, i) {
-  const T = orchS(o).trees[i], sp = treeSpot(o, i), pal = o.pal[i], sd = info(o.seed), now = Date.now();
+  const T = orchS(o).trees[i], sp = treeSpot(o, i), pal = o.pal[i % o.pal.length], sd = info(o.seed), now = Date.now();
   G.farmCD = .4;
   if (!T.lv) {
     if (invQ(o.seed) <= 0) { treeHint(L(`${sd.e} Il faut une ${sd.n.toLowerCase()} (marchand ambulant)`, `${sd.e} You need a ${sd.n.toLowerCase()} (traveling merchant)`)); return; }
@@ -2068,13 +2069,13 @@ function treeStep(o, i) {
   if (now < T.t) { treeHint(L(`⏳ ${pal.n} : récolte dans ${fmtDur((T.t - now) / 1000)}`, `⏳ ${pal.n}: harvest in ${fmtDur((T.t - now) / 1000)}`)); return; }
   const c = treeGain(o, T.lv), x = treeExtra(o, T.lv);
   addCoins(c); S.bones += x.b; S.frag += x.frag; if (x.seed) addInv('rareseed', x.seed);
-  T.lv = Math.min(TREE_MAX, T.lv + 1); T.w = false; T.t = 0; G.shake = 8 + o.mult;
+  T.lv = 0; T.w = false; T.t = 0; G.shake = 8 + o.mult; G.farmCD = 2.5;   // pause : on voit l'emplacement vide avant de replanter   // l'arbre meurt après sa récolte : il faut replanter une graine
   sfx('jackpot'); sfx('tree'); confetti(sp.x, sp.y - 80, 60 + o.mult * 8, ['#ffd34a', '#fff3b0', o.col, pal.leaf[2]]);
   for (let k = 0; k < 20 + o.mult * 3; k++) { const a = -Math.PI / 2 + (R() - .5) * 2.2, v = 160 + R() * 220; G.parts.push({ x: sp.x, y: sp.y - 100, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 520, t: 0, life: 1, c: R() < .5 ? '#ffd34a' : o.col, s: 5, sq: true }); }
   floatText(sp.x, sp.y - 120, `+${fmt(c)} 🪙`, '#ffe066', 1.8 + o.mult * .05);
   if (extraTxt(x)) floatText(sp.x, sp.y - 150, '+' + extraTxt(x), '#fff3c4', 1.3);
   const m = adMult();
-  promptToast(`🌳 ${pal.n} : +${fmt(c)} 🪙${extraTxt(x) ? ' + ' + extraTxt(x) : ''}${T.lv > 1 ? L(` · l'arbre grandit (niv. ${T.lv})`, ` · the tree grows (level ${T.lv})`) : ''}`, L(`x${m} ▶ pub`, `x${m} ▶ ad`), () => Platform.rewarded(() => { addCoins(c * (m - 1)); toast(L(`🌳 Récolte magique x${m} : +${fmt(c * (m - 1))} 🪙`, `🌳 Magic harvest x${m}: +${fmt(c * (m - 1))} 🪙`), 'gold'); }));
+  promptToast(`🌳 ${pal.n} : +${fmt(c)} 🪙${extraTxt(x) ? ' + ' + extraTxt(x) : ''}${L(' · l\'arbre a donné sa récolte : replante une graine', ' · the tree gave its harvest: plant a new seed')}`, L(`x${m} ▶ pub`, `x${m} ▶ ad`), () => Platform.rewarded(() => { addCoins(c * (m - 1)); toast(L(`🌳 Récolte magique x${m} : +${fmt(c * (m - 1))} 🪙`, `🌳 Magic harvest x${m}: +${fmt(c * (m - 1))} 🪙`), 'gold'); }));
 }
 // fait défiler uniquement le panneau du jeu : scrollIntoView ferait aussi défiler la page de la plateforme autour de l'iframe
 function scrollToSec(el, smooth) {
@@ -3496,7 +3497,7 @@ function drawOrchardOne(o, vx0, vy0, vx1, vy1) {
 function drawMagicTree([o, i]) {
   const T = orchS(o).trees[i]; if (!T.lv) return;
   { const sp0 = treeSpot(o, i); light(sp0.x, sp0.y - 80, 120 * o.scale, o.aura); }
-  const sp = treeSpot(o, i), pal = o.pal[i], now = Date.now(), ready = T.w && now >= T.t;
+  const sp = treeSpot(o, i), pal = o.pal[i % o.pal.length], now = Date.now(), ready = T.w && now >= T.t;
   const pr = T.w ? Math.max(0, Math.min(1, 1 - (T.t - now) / o.day)) : 0;
   const s = (.45 + T.lv * .042) * (.92 + pr * .08) * o.scale, x = sp.x, y = sp.y, sw = Math.sin(G.t * 1.1 + i * 1.7) * 2.5 * s;
   if (ready || o.mult > 1) {
@@ -3537,7 +3538,7 @@ function drawMagicTree([o, i]) {
     const w = ctx.measureText(txt).width + 18;
     ctx.fillStyle = 'rgba(26,22,14,.78)'; ctx.beginPath(); ctx.roundRect(x - w / 2, y + 16, w, 20, 10); ctx.fill();
     ctx.fillStyle = ready ? '#ffe27a' : '#fff'; ctx.fillText(txt, x, y + 26);
-    ctx.fillStyle = '#e0b45a'; ctx.font = '700 10px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.fillText('★'.repeat(T.lv) + '☆'.repeat(TREE_MAX - T.lv), x, y + 44);
+    
   }
 }
 // parcelle de terre labourée façon livre d'images : bord en relief, sillons bombés, terre plus sombre si arrosée
@@ -5006,9 +5007,9 @@ function renderPanel() {
     h += L(`<div class="gnav" style="margin-top:0"><button class="btn small" data-act="jump" data-id="s-merch">🦡 Marchand ambulant</button></div><h2>🧺 Garde-manger</h2><p class="sub">Tes récoltes, ingrédients et recettes.${S.works.moulin ? '' : ' Tant que le Moulin n\'est pas construit, œufs, miel, lait… sont vendus au dépôt.'}</p>`, `<div class="gnav" style="margin-top:0"><button class="btn small" data-act="jump" data-id="s-merch">🦡 Traveling merchant</button></div><h2>🧺 Pantry</h2><p class="sub">Your crops, ingredients and recipes.${S.works.moulin ? '' : ' Until the Mill is built, eggs, honey, milk… are sold at the drop-off.'}</p>`);
     const row = (k, prod) => { const d = info(k), val = Math.round(d.v * (prod ? valMul() : 1)); return L(`<div class="rec">${d.e}<div style="flex:1"><b>${d.n}</b> <span class="cost">×${fmt(S.inv[k])}</span><br><small style="color:${RARITY[d.r || 0].c}">${prod ? TIER_N[RMAP[k].tier] : RARITY[d.r || 0].n}</small> <small>· ${fmt(val)} 🪙 pièce</small></div>
       ${prod ? `<button class="btn small ${S.keep[k] ? 'red' : 'ghost'}" data-act="keep" data-id="${k}" title="Le restaurant ne vendra pas cette recette">${S.keep[k] ? '🔒 Gardé' : 'Garder'}</button>` : ''}
-      ${SEEDS_SP.includes(k) ? `<span class="cost">🌳 À planter : ${ORCHS.find(o => o.seed === k).n}</span>` : `<button class="btn small orange" data-act="sell" data-id="${k}">Vendre 1</button><button class="btn small orange" data-act="sellall" data-id="${k}">Tout</button>`}</div>`, `<div class="rec">${d.e}<div style="flex:1"><b>${d.n}</b> <span class="cost">×${fmt(S.inv[k])}</span><br><small style="color:${RARITY[d.r || 0].c}">${prod ? TIER_N[RMAP[k].tier] : RARITY[d.r || 0].n}</small> <small>· ${fmt(val)} 🪙 each</small></div>
+      ${SEEDS_SP.includes(k) ? `<span class="cost">🌳 À planter : ${ORCHS.find(o => o.seed === k).n}</span>` : `<input class="qty" type="number" inputmode="numeric" min="1" max="${S.inv[k]}" value="1" data-qty="sell" data-id="${k}" aria-label="Quantité"><button class="btn small orange" data-act="selln" data-id="${k}">Vendre</button><button class="btn small orange" data-act="sellall" data-id="${k}">Tout</button>`}</div>`, `<div class="rec">${d.e}<div style="flex:1"><b>${d.n}</b> <span class="cost">×${fmt(S.inv[k])}</span><br><small style="color:${RARITY[d.r || 0].c}">${prod ? TIER_N[RMAP[k].tier] : RARITY[d.r || 0].n}</small> <small>· ${fmt(val)} 🪙 each</small></div>
       ${prod ? `<button class="btn small ${S.keep[k] ? 'red' : 'ghost'}" data-act="keep" data-id="${k}" title="The restaurant won't sell this recipe">${S.keep[k] ? '🔒 Kept' : 'Keep'}</button>` : ''}
-      ${SEEDS_SP.includes(k) ? `<span class="cost">🌳 Plant in: ${ORCHS.find(o => o.seed === k).n}</span>` : `<button class="btn small orange" data-act="sell" data-id="${k}">Sell 1</button><button class="btn small orange" data-act="sellall" data-id="${k}">All</button>`}</div>`); };
+      ${SEEDS_SP.includes(k) ? `<span class="cost">🌳 Plant in: ${ORCHS.find(o => o.seed === k).n}</span>` : `<input class="qty" type="number" inputmode="numeric" min="1" max="${S.inv[k]}" value="1" data-qty="sell" data-id="${k}" aria-label="Quantity"><button class="btn small orange" data-act="selln" data-id="${k}">Sell</button><button class="btn small orange" data-act="sellall" data-id="${k}">All</button>`}</div>`); };
     h += L(`<h3>🍽️ Recettes</h3>${prods.length ? prods.map(k => row(k, true)).join('') : '<p class="sub">Aucune recette en stock.</p>'}`, `<h3>🍽️ Recipes</h3>${prods.length ? prods.map(k => row(k, true)).join('') : '<p class="sub">No recipes in stock.</p>'}`);
     h += L(`<h3>🧺 Ingrédients</h3>${ings.length ? ings.map(k => row(k, false)).join('') : '<p class="sub">Vide. Récolte du blé et explore le monde !</p>'}`, `<h3>🧺 Ingredients</h3>${ings.length ? ings.map(k => row(k, false)).join('') : '<p class="sub">Empty. Harvest wheat and explore the world!</p>'}`);
   }
@@ -5185,7 +5186,26 @@ async function loadLeaderboard() {
   if (!e || !e.length) { el.innerHTML = L('<p class="sub">Aucune entrée pour le moment.</p>', '<p class="sub">No entries yet.</p>'); return; }
   el.innerHTML = e.slice(0, 50).map(x => `<div class="ach"><b style="width:34px">#${x.rank}</b><div class="at"><b>${String(x.name || L('Joueur', 'Player')).replace(/[<>&]/g, '')}</b></div><b>${fmt(x.score)}</b></div>`).join('');
 }
+// quantité tapée dans un champ (troc, vente), bornée entre 1 et le stock
+function qtyOf(kind, id, max) {
+  const el = document.querySelector(`#panel-content input[data-qty="${kind}"]${id ? `[data-id="${id}"]` : ''}`);
+  const v = Math.floor(Number(el && el.value)); return Math.max(1, Math.min(max, Number.isFinite(v) ? v : 1));
+}
+$('#panel-content').addEventListener('input', e => {
+  const el = e.target; if (!el.matches || !el.matches('input.qty')) return;
+  const max = Number(el.max) || 1;
+  if (el.value !== '' && Number(el.value) > max) el.value = max;   // jamais plus que l'inventaire
+  if (el.dataset.qty === 'troc' && G.troc && G.troc.give && G.troc.get) {
+    const T = G.troc, W = trocWanted(); T.n = qtyOf('troc', null, trocQ(T.give));
+    const out = trocOut(T.give, T.get, T.n, W), a = $('#troc-ng'), b = $('#troc-out'), go = $('#troc-go');
+    if (a) a.textContent = `${fmt(T.n)} ${trocInfo(T.give).e}`; if (b) b.textContent = `${fmt(out)} ${trocInfo(T.get).e}`; if (go) go.disabled = out < 1;
+    c_resetH();
+  }
+});
+// le contenu du panneau a changé hors du rendu : le prochain rendu doit tout redessiner
+function c_resetH() { const c = $('#panel-content'); if (c) c._h = null; }
 function refreshPanelLive() {
+  if (document.activeElement && document.activeElement.matches && document.activeElement.matches('#panel-content input')) return;   // le joueur tape un nombre
   if (['works', 'farm', 'pantry', 'book', 'den'].includes(curPanel) && G.panelDirty && !G.ptrDown && performance.now() - (G.lastRender || 0) > 1500) { G.lastRender = performance.now(); renderPanel(); return; }
   document.querySelectorAll('[data-jobbar]').forEach(el => { const [bid, ji] = el.dataset.jobbar.split('-'); const w = S.works[bid]; const j = w && w.jobs[+ji]; if (j) el.style.width = Math.min(100, j.p / RMAP[j.r].t * 100) + '%'; });
 }
@@ -5222,15 +5242,15 @@ $('#panel-content').addEventListener('click', e => {
   if (act === 'buyoffer') buyOffer(+id);
   if (act === 'buymeat') buyMeat(+id || 1);
   if (act === 'orchbuy') { const o = OMAP[id], O = orchS(o), i = O.own; if (i < ORCH_N && S.coins >= o.cost[i]) { S.coins -= o.cost[i]; O.own++; sfx('level'); toast(L(`${o.ico} Nouvel emplacement : ${o.n} !`, `${o.ico} New slot: ${o.n}!`), 'gold'); renderPanel(); } }
-  if (act === 'treead') { const o = OMAP[id.replace(/\d+$/, '')], i = +id.match(/\d+$/)[0]; G.treeAd = G.treeAd || {}; G.treeAd[id] = G.time; Platform.rewarded(() => { const T = orchS(o).trees[i]; if (T.w) T.t -= 3 * 3600000; toast(L(`⏩ ${o.pal[i].n} : 3 h de gagnées !`, `⏩ ${o.pal[i].n}: 3 h saved!`), 'gold'); renderPanel(); }); }
+  if (act === 'treead') { const o = OMAP[id.replace(/\d+$/, '')], i = +id.match(/\d+$/)[0]; G.treeAd = G.treeAd || {}; G.treeAd[id] = G.time; Platform.rewarded(() => { const T = orchS(o).trees[i]; if (T.w) T.t -= 3 * 3600000; toast(L(`⏩ ${o.pal[i % o.pal.length].n} : 3 h de gagnées !`, `⏩ ${o.pal[i % o.pal.length].n}: 3 h saved!`), 'gold'); renderPanel(); }); }
   if (act === 'merchreroll') { G.lastMerchAd = G.time; Platform.rewarded(() => { genMerchant(); toast(L('🦡 Le marchand revient avec de nouvelles offres !', '🦡 The merchant is back with new offers!'), 'gold'); renderPanel(); }); }
   if (act === 'daily2') Platform.rewarded(() => { if (S.daily.second === dayNum()) return; S.daily.second = dayNum(); const day = (S.daily.streak - 1) % 30 + 1, r = calReward(day); const rr = (r.chest || r.deco || r.skin) ? { c: Math.round((200 + day * 40) * (1 + .35 * (S.den - 1))), b: 2 } : r; giveCal(rr, 1); toast(L(`🎁 Récompense bonus du jour : ${rr.t || fmt(rr.c) + ' 🪙 + 2 🦴'}`, `🎁 Daily bonus reward: ${rr.t || fmt(rr.c) + ' 🪙 + 2 🦴'}`), 'legend'); renderPanel(); });
   if (act === 'questx2') { const q = S.quests.list.find(x => x.id === id); if (q && q.done && !q.claimed) Platform.rewarded(() => { if (q.claimed) return; const m = adMult(); q.claimed = true; S.bones += q.b * (EV.bones || 1) * m; addCoins(q.c * m); track('quests'); sfx('quest'); toast(L(`📜 Quête x${m} : +${q.b * (EV.bones || 1) * m} 🦴 +${fmt(q.c * m)} 🪙`, `📜 Quest x${m}: +${q.b * (EV.bones || 1) * m} 🦴 +${fmt(q.c * m)} 🪙`), 'legend'); renderPanel(); }); return; }
   if (act === 'questre') { Platform.rewarded(() => { const q = S.quests.list.find(x => x.id === id); if (!q || q.done) return; const tier = Math.min(2, Math.floor((S.den - 1) / 3)); const pool = QUEST_TYPES.filter(t => (!t.req || t.req()) && !S.quests.list.some(x => x.id === t.id)); const t = pick(pool); if (!t) return; Object.assign(q, { id: t.id, k: t.k, n: t.n[tier], p: 0, txt: t.t(t.n[tier]), done: false }); toast(L(`🔄 Nouvelle quête : ${q.txt}`, `🔄 New quest: ${q.txt}`), 'gold'); renderPanel(); }); return; }
   if (act === 'craft') enqueue(id);
   if (act === 'speed') { Platform.rewarded(() => { const w = S.works[id]; if (w && w.jobs[0]) { w.jobs[0].p = RMAP[w.jobs[0].r].t; tickEconomy(0); toast(L('⏩ Recette terminée !', '⏩ Recipe finished!'), 'gold'); renderPanel(); } }); }
-  if ((act === 'sell' || act === 'sellall') && SEEDS_SP.includes(id)) return;
-  if (act === 'sell' || act === 'sellall') { const n = act === 'sell' ? 1 : invQ(id), d = info(id); if (n > 0) { const v = Math.round(d.v * (RMAP[id] ? valMul() : 1)) * n; addInv(id, -n); addCoins(v); sfx('coin');
+  if ((act === 'sell' || act === 'selln' || act === 'sellall') && SEEDS_SP.includes(id)) return;
+  if (act === 'sell' || act === 'selln' || act === 'sellall') { const n = act === 'sell' ? 1 : act === 'selln' ? qtyOf('sell', id, invQ(id)) : invQ(id), d = info(id); if (n > 0) { const v = Math.round(d.v * (RMAP[id] ? valMul() : 1)) * n; addInv(id, -n); addCoins(v); sfx('coin');
     if (v >= 80 && G.time - (G.lastSaleAd || -999) > 60) { G.lastSaleAd = G.time; const m = adMult(); promptToast(L(`💰 Vendu ${n} ${d.e} : +${fmt(v)} 🪙`, `💰 Sold ${n} ${d.e}: +${fmt(v)} 🪙`), L(`x${m} ▶ pub`, `x${m} ▶ ad`), () => Platform.rewarded(() => { addCoins(v * (m - 1)); toast(L(`💰 Vente x${m} : +${fmt(v * (m - 1))} 🪙`, `💰 Sale x${m}: +${fmt(v * (m - 1))} 🪙`), 'gold'); })); }
     else toast(L(`💰 Vendu ${n} ${d.e} : +${fmt(v)} 🪙`, `💰 Sold ${n} ${d.e}: +${fmt(v)} 🪙`)); } }
   if (act === 'keep') { S.keep[id] = !S.keep[id]; }

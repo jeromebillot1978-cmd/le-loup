@@ -596,3 +596,7 @@ body.touch #defi b{font-size:10px}body.touch #defi small{font-size:9px}body.touc
 .row.troc{display:flex;flex-wrap:wrap;gap:6px}
 .row.troc .seed .tw{position:absolute;top:-6px;right:-6px;background:#2fa84f;color:#fff;font-size:9px;border-radius:8px;padding:1px 4px}
 .troc-deal{border-left:4px solid #ffb21e}
+/* champ de quantité (troc, vente) */
+input.qty{width:64px;padding:6px 6px;border-radius:10px;border:2px solid #b8925a;background:#fff8ea;color:#3a2614;font:800 15px system-ui,"Segoe UI",Roboto,sans-serif;text-align:center;margin:0 4px;-moz-appearance:textfield}
+input.qty::-webkit-outer-spin-button,input.qty::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+input.qty:focus{outline:none;border-color:#e09a2a;box-shadow:0 0 0 3px rgba(224,154,42,.3)}
