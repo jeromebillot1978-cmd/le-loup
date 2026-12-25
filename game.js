@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.6.7';
+const GAME_VERSION = '1.6.8';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -1758,8 +1758,9 @@ function renown() { return Math.floor(S.stats.coinsEarned / 50 + bookCount() * 4
 const denBoost = () => 1 + .05 * Math.max(0, S.den - 10) + (S.den >= 12 ? .1 : 0) + (S.den >= 14 ? .1 : 0) + (S.den >= 15 ? .15 : 0);
 const cropOf = p => CMAP[p.c] || CMAP.wheat;
 const cropAvail = c => c.home || unlocked(c.zi);
-const GROW_MULT = 3; // temps entre deux arrosages x3 (blé : 2 min 15 par stade)
-const growTime = (c = CMAP.wheat) => c.t * GROW_MULT / (1 + .1 * S.fupg.grow) / (WEV.grow || 1) / denBoost();
+const GROW_MULT = 6; // temps de pousse doublé le 25/12 (blé : 4 min 30 par stade, 13 min 30 en tout) ; un seul arrosage suffit pour toute la pousse
+const growMult = () => S.ftut < 3 ? GROW_MULT / 2 : GROW_MULT;   // la toute première récolte du tutoriel garde l'ancien rythme
+const growTime = (c = CMAP.wheat) => c.t * growMult() / (1 + .1 * S.fupg.grow) / (WEV.grow || 1) / denBoost();
 const fieldPlotCost = (zi, own) => Math.round(300 * Math.pow(1.6, own - FIELD_FREE) * (1 + ZONES[zi].tier * .5));
 function fieldList(all) {
   const FLS = [{ id: 'home', zi: 0, name: L('Ferme du Loup', 'Wolf\'s Farm'), plots: S.plots, own: S.plotsOwned, sel: S.homeSel, rect: FARM, pr: plotRect, well: WELL }];
@@ -1872,7 +1873,7 @@ function tickEconomy(dt) {
     const p = f.plots[i];
     if (p.s === 3) { const rt = rotTime(cropOf(p)), a0 = p.age || 0; p.age = a0 + dt; if (a0 < rt * WILT && p.age >= rt * WILT) G.wiltN = (G.wiltN || 0) + 1; if (p.age >= rt) { p.s = 4; p.w = false; p.rare = false; G.witherN = (G.witherN || 0) + 1; } }
   }
-  for (const f of fieldList()) for (let i = 0; i < f.own; i++) { const p = f.plots[i]; if (p.s >= 0 && p.s < 3 && p.w) { p.p += dt; if (p.p >= growTime(cropOf(p))) { p.s++; p.w = false; p.p = 0; if (p.s === 3) p.age = 0; } } }
+  for (const f of fieldList()) for (let i = 0; i < f.own; i++) { const p = f.plots[i]; if (p.s >= 0 && p.s < 3 && p.w) { p.p += dt; if (p.p >= growTime(cropOf(p))) { p.s++; p.w = p.s < 3; p.p = 0; if (p.s === 3) p.age = 0; } } }
   for (const h of HELPERS) {
     const n = S.helpers[h.id] || 0; if (!n) continue;
     const iv = h.int / n; S.hacc[h.id] = (S.hacc[h.id] || 0) + dt;
@@ -2688,7 +2689,7 @@ const TUTO = [
 const FTUTO = [
   () => L('🌾 Va à ta ferme (sous la tanière) et marche sur une parcelle pour planter du blé', '🌾 Go to your farm (below the den) and walk on a plot to plant wheat'),
   () => L('💧 Remplis ton arrosoir au puits, puis marche sur les pousses pour les arroser', '💧 Fill your watering can at the well, then walk over the sprouts to water them'),
-  () => L('⏳ Toutes les 2 min 15 le blé a soif : arrose-le à chaque stade, puis récolte-le quand il est doré', '⏳ Every 2 min 15 the wheat gets thirsty: water it at each stage, then harvest it when it turns golden'),
+  () => L('⏳ Arrose le blé une seule fois après l\'avoir planté : il pousse tout seul, puis récolte-le quand il est doré', '⏳ Water the wheat just once after planting it: it grows on its own, then harvest it when it turns golden'),
   () => S.works.moulin ? L('🌀 Entre dans le Moulin et transforme 3 blés en farine', '🌀 Enter the Mill and turn 3 wheat into flour') : L('🌀 Construis le Moulin (en haut, au-dessus de la tanière) pour faire de la farine', '🌀 Build the Mill (at the top, above the den) to make flour'),
 ];
 // Tuto guidé (3 étapes jouées, avec une flèche) : ramasser une pomme, la vendre au dépôt, planter du blé.
@@ -4698,7 +4699,7 @@ function renderPanel() {
       <p>🌟 Chaque récolte a une petite chance de donner du <b>Blé d'or</b>, une ressource légendaire.</p>
       <p>🗺️ <b>Champs régionaux</b> : chaque territoire (sauf Village et Marché) possède son propre champ avec un puits. On y cultive les cultures de la région, avec un bonus <b>+1 terroir</b> à chaque récolte. Ta ferme du village peut planter toutes les cultures débloquées.</p>
       <p>🌱 <b>Changer de semence</b> : approche-toi du panneau d'un champ et clique sur « Semence », ou choisis-la dans l'onglet 🌾 Ferme.</p>
-      <table class="gtab"><tr><th>Territoire</th><th>Cultures (durée d'un stade)</th></tr>${[...new Set(CROPS.map(c => c.zi))].map(zi => `<tr class="${unlocked(zi) ? '' : 'lockrow'}"><td>${ZONES[zi].ico} ${ZONES[zi].n}${unlocked(zi) ? '' : ' 🔒' + ZONES[zi].lvl}</td><td>${CROPS.filter(c => c.zi === zi).map(c => `${c.e} ${c.n} <small>${fmtT(growTime(c))}</small>${S.cropH[c.id] ? ' ✅' : ''}`).join(' · ')}</td></tr>`).join('')}</table></div>`, `<h3 id="g2">🌾 2. The wolf's farm</h3><div class="box gstep">
+      <table class="gtab"><tr><th>Territoire</th><th>Cultures (durée totale de pousse)</th></tr>${[...new Set(CROPS.map(c => c.zi))].map(zi => `<tr class="${unlocked(zi) ? '' : 'lockrow'}"><td>${ZONES[zi].ico} ${ZONES[zi].n}${unlocked(zi) ? '' : ' 🔒' + ZONES[zi].lvl}</td><td>${CROPS.filter(c => c.zi === zi).map(c => `${c.e} ${c.n} <small>${fmtT(growTime(c) * 3)}</small>${S.cropH[c.id] ? ' ✅' : ''}`).join(' · ')}</td></tr>`).join('')}</table></div>`, `<h3 id="g2">🌾 2. The wolf's farm</h3><div class="box gstep">
       <p class="sub">The farm is right <b>below the den</b>. Everything is done by walking on the plots, no button to look for.</p>
       <div class="gflow"><span>🌱<small>Walk on an empty plot: you plant</small></span>➜<span>💧<small>Fill the watering can at the well, walk on the sprout: you water</small></span>➜<span>⏳<small>It grows for ${fmtT(growTime())} then gets thirsty again</small></span>➜<span>🌾<small>After 3 waterings the wheat is golden: walk on it to harvest</small></span></div>
       <p>${ck(plantedEver)} Plant · ${ck(S.stats.water)} Water · ${ck(S.stats.harvest)} Harvest</p>
@@ -4708,7 +4709,7 @@ function renderPanel() {
       <p>🌟 Each harvest has a small chance to give <b>Golden wheat</b>, a legendary resource.</p>
       <p>🗺️ <b>Regional fields</b>: each territory (except the Village and the Market) has its own field with a well. You grow the region's crops there, with a <b>+1 local bonus</b> on each harvest. Your village farm can plant every unlocked crop.</p>
       <p>🌱 <b>Change seeds</b>: walk up to a field's sign and click "Seeds", or pick them in the 🌾 Farm tab.</p>
-      <table class="gtab"><tr><th>Territory</th><th>Crops (one stage)</th></tr>${[...new Set(CROPS.map(c => c.zi))].map(zi => `<tr class="${unlocked(zi) ? '' : 'lockrow'}"><td>${ZONES[zi].ico} ${ZONES[zi].n}${unlocked(zi) ? '' : ' 🔒' + ZONES[zi].lvl}</td><td>${CROPS.filter(c => c.zi === zi).map(c => `${c.e} ${c.n} <small>${fmtT(growTime(c))}</small>${S.cropH[c.id] ? ' ✅' : ''}`).join(' · ')}</td></tr>`).join('')}</table></div>`);
+      <table class="gtab"><tr><th>Territory</th><th>Crops (total growth time)</th></tr>${[...new Set(CROPS.map(c => c.zi))].map(zi => `<tr class="${unlocked(zi) ? '' : 'lockrow'}"><td>${ZONES[zi].ico} ${ZONES[zi].n}${unlocked(zi) ? '' : ' 🔒' + ZONES[zi].lvl}</td><td>${CROPS.filter(c => c.zi === zi).map(c => `${c.e} ${c.n} <small>${fmtT(growTime(c) * 3)}</small>${S.cropH[c.id] ? ' ✅' : ''}`).join(' · ')}</td></tr>`).join('')}</table></div>`);
     h += L(`<h3 id="g3">🏭 3. Les ateliers</h3><div class="box gstep">
       <p class="sub">Les ateliers sont alignés <b>au-dessus de la tanière</b>. Approche-toi de leur porte et clique sur le bouton qui apparaît (ou Entrée), ou ouvre l'onglet <b>🏭 Ateliers</b> depuis n'importe où.</p>
       ${BUILDINGS.map(b => `<p>${ck(S.works[b.id])} ${b.e} <b>${b.n}</b> — tanière niv ${b.den} · ${fmt(b.c)} 🪙 ${b.w} 🪵${b.s ? ' ' + b.s + ' 🪨' : ''} · ${{ moulin: 'blé → farine', boulangerie: 'pains, bretzels, croissants', patisserie: 'biscuits, gâteaux, tartes, donuts', cuisine: 'sandwichs, pizzas, burgers', restaurant: 'vend tes recettes tout seul à 160 % de leur prix', atelier: 'chaudron + recettes secrètes' }[b.id]}</p>`).join('')}
