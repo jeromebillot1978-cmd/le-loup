@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.7.5';
+const GAME_VERSION = '1.7.6';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -1836,9 +1836,9 @@ function fieldList(all) {
 const fieldCrops = f => f.id === 'home' ? CROPS.filter(cropAvail) : f.patch ? CROPS.filter(c => c.zi === f.zi || cropAvail(c)) : CROPS.filter(c => c.zi === f.zi);
 function setSel(f, cid) { if (f.patch) { (S.patches[f.id] || (S.patches[f.id] = { plots: [] })).sel = cid; return; } if (f.id === 'home') S.homeSel = cid; else S.fields[f.id].sel = cid; }
 function plant(f, i, cid) { const p = f.plots[i]; p.c = cid || f.sel || 'wheat'; p.s = 0; p.w = false; p.p = 0; p.age = 0; }
-// une récolte mûre qui n'est pas ramassée fane au bout de 7 minutes
-const ROT_TIME = 7 * 60, rotTime = c => ROT_TIME;
-const WILT = .7; // à 70 % du délai, la culture commence à faner (avertissement)
+// une récolte mûre qui n'est pas ramassée fane au bout de 4 heures (7 minutes avant le 25/12)
+const ROT_TIME = 4 * 3600, rotTime = c => ROT_TIME;
+const WILT = 1 - 1800 / ROT_TIME; // avertissement ⚠️ pendant les 30 dernières minutes
 // un seul arrosage pour toute la pousse, mais il coûte 3 doses : l'arrosoir se vide au même rythme qu'avant (1 dose par stade)
 const waterCost = () => S.ftut < 3 ? 1 : 3;   // tuto : 1 dose
 function waterPlot(p, free) {
@@ -4900,7 +4900,7 @@ function renderPanel() {
     h += L(`<div class="box den-head"><div class="den-ico">🌾</div><div style="flex:1"><h2>Ferme & champs</h2>
       <p class="sub">💧 ${S.water}/${canCap()} · ${thirsty} parcelle${thirsty > 1 ? 's' : ''} assoiffée${thirsty > 1 ? 's' : ''} · ${ready} prête${ready > 1 ? 's' : ''} à récolter${wilt ? ` · <b style="color:#c0502e">⚠️ ${wilt} en train de faner</b>` : ''}${dead ? ` · <b style="color:#8a6a3a">🥀 ${dead} fanée${dead > 1 ? 's' : ''} à arracher</b>` : ''} · ${Object.keys(S.cropH).length}/${CROPS.length} cultures découvertes</p>
       <p class="sub">Marche sur une parcelle : elle est plantée, arrosée ou récoltée. Choisis la semence de chaque champ ci-dessous. Culture locale dans un champ régional = <b>+1 par récolte</b>.</p>
-      <p class="sub">⏳ Une récolte mûre ne t'attend pas indéfiniment : si tu ne la ramasses pas, elle fane au bout de <b>7 minutes</b> (⚠️ dans les 2 dernières minutes). Une culture fanée ne rapporte rien et doit être arrachée avant de replanter. Le hérisson de la ferme récolte et arrache les cultures fanées pour toi.</p>
+      <p class="sub">⏳ Une récolte mûre ne t'attend pas indéfiniment : si tu ne la ramasses pas, elle fane au bout de <b>4 heures</b> (⚠️ pendant les 30 dernières minutes). Une culture fanée ne rapporte rien et doit être arrachée avant de replanter. Le hérisson de la ferme récolte et arrache les cultures fanées pour toi.</p>
       <p class="sub">🌱 <b>${fieldList().filter(f => f.patch).length} petits potagers</b> sont ouverts dans tes régions (2 parcelles gratuites chacun) : récolte-les en passant pendant tes vols. Approche-toi de leur panneau pour changer de graine.</p></div></div>
       <div class="row" style="margin-top:10px"><button class="btn purple small" data-act="rain" ${thirsty && G.time - (G.lastRainAd || -999) > 180 ? '' : 'disabled'}>🌧️ Pluie magique sur tous les champs ▶ pub</button>
       <button class="btn purple small" data-act="grow10" ${allP.some(p => p.s >= 0 && p.s < 3) && G.time - (G.lastGrowAd || -999) > 180 ? '' : 'disabled'}>⏩ Avancer toutes les cultures de 10 min ▶ pub</button>
@@ -4908,7 +4908,7 @@ function renderPanel() {
       <button class="btn small" data-act="jump" data-id="s-orch">🌳 Vergers magiques</button></div>`, `<div class="box den-head"><div class="den-ico">🌾</div><div style="flex:1"><h2>Farm & fields</h2>
       <p class="sub">💧 ${S.water}/${canCap()} · ${thirsty} thirsty plot${thirsty > 1 ? 's' : ''} · ${ready} ready to harvest${wilt ? ` · <b style="color:#c0502e">⚠️ ${wilt} wilting</b>` : ''}${dead ? ` · <b style="color:#8a6a3a">🥀 ${dead} wilted, to pull up</b>` : ''} · ${Object.keys(S.cropH).length}/${CROPS.length} crops discovered</p>
       <p class="sub">Walk on a plot: it gets planted, watered or harvested. Choose each field's seeds below. Local crop in a regional field = <b>+1 per harvest</b>.</p>
-      <p class="sub">⏳ A ripe harvest won't wait forever: if you don't pick it up, it wilts after <b>7 minutes</b> (⚠️ in the last 2 minutes). A wilted crop gives nothing and must be pulled up before replanting. The farm hedgehog harvests and pulls up wilted crops for you.</p>
+      <p class="sub">⏳ A ripe harvest won't wait forever: if you don't pick it up, it wilts after <b>4 hours</b> (⚠️ in the last 30 minutes). A wilted crop gives nothing and must be pulled up before replanting. The farm hedgehog harvests and pulls up wilted crops for you.</p>
       <p class="sub">🌱 <b>${fieldList().filter(f => f.patch).length} small gardens</b> are open in your regions (2 free plots each): harvest them as you pass by during your raids. Walk up to their sign to change seeds.</p></div></div>
       <div class="row" style="margin-top:10px"><button class="btn purple small" data-act="rain" ${thirsty && G.time - (G.lastRainAd || -999) > 180 ? '' : 'disabled'}>🌧️ Magic rain on all fields ▶ ad</button>
       <button class="btn purple small" data-act="grow10" ${allP.some(p => p.s >= 0 && p.s < 3) && G.time - (G.lastGrowAd || -999) > 180 ? '' : 'disabled'}>⏩ Speed up all crops by 10 min ▶ ad</button>
