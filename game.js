@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.7.1';
+const GAME_VERSION = '1.7.2';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -27,7 +27,7 @@ if (LANG !== 'fr') {
   const pn = document.querySelector('.pname'); if (pn && pn.firstChild) pn.firstChild.textContent = 'The Wolf ';
   const RES = { 'h-coins': 'Coins', 'h-wood': 'Wood', 'h-stone': 'Stone', 'h-bones': 'Golden bones', 'h-water': 'Watering can water', 'h-wheat': 'Wheat', 'h-frag': 'Deco Fragments (1 per ad watched)' };
   for (const id in RES) { const e = document.getElementById(id); if (e && e.parentElement) e.parentElement.title = RES[id]; }
-  const MENU = { guide: 'Tutorial', den: 'Den', farm: 'Farm', works: 'Workshops', book: 'Book', quests: 'Quests', wardrobe: 'Wardrobe', ach: 'Achievements', settings: 'Settings' };
+  const MENU = { guide: 'Tutorial', den: 'Den', farm: 'Farm', works: 'Workshops', book: 'Book', quests: 'Quests', wardrobe: 'Wardrobe', troc: 'Barter', defis: 'Challenges', ach: 'Achievements', settings: 'Settings' };
   document.querySelectorAll('.menu-btns button').forEach(b => { const t = MENU[b.dataset.panel]; if (!t) return; b.title = t; const sp = b.querySelector('span'); if (sp) sp.textContent = t; });
   const PW = { 'pw-flair': 'Sniff', 'pw-shadow': 'Shadow', 'pw-lure': 'Lure', 'pw-dash': 'Dash' };
   for (const id in PW) { const sm = document.querySelector('#' + id + ' small'); if (sm) sm.textContent = PW[id]; }
@@ -4547,6 +4547,7 @@ const UI_RULES = [
   ['[data-panel="works"]', () => S.intro >= 3 && (S.stats.harvest > 0 || !!S.works.moulin || S.den >= 2), L('🏭 Ateliers', '🏭 Workshops')],
   ['[data-panel="book"]', () => S.den >= 2 || bookCount() > 0, L('📕 Livre des recettes', '📕 Recipe Book')],
   ['[data-panel="quests"]', () => S.intro >= 3 && (S.playTime >= 240 || S.den >= 2), L('📜 Quêtes du jour', '📜 Daily quests')],
+  ['[data-panel="troc"]', () => S.intro >= 3 && (S.stats.harvest > 0 || !!S.works.moulin || S.den >= 2), L('🔄 Magasin de troc', '🔄 Barter shop')],
   ['[data-panel="wardrobe"]', () => S.den >= 3 || (S.den >= 2 && S.bones > 0), L('🎩 Garde-robe', '🎩 Wardrobe')],
   ['[data-panel="ach"]', () => S.den >= 2, L('🏆 Succès', '🏆 Achievements')],
   ['[data-panel="defis"]', () => S.intro >= 3 && (S.den >= 2 || S.playTime >= 300), L('🏅 Défis du loup', '🏅 Wolf challenges')],

@@ -114,6 +114,9 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
 - Version 1.3.0 (Playgama) : écran titre, bergerie et louveteau à nourrir.
 
+## Bouton Troc (1.7.2, 25 décembre)
+- Icône 🔄 Troc ajoutée aux boutons du menu à l'écran (apparaît avec les Ateliers).
+
 ## Correctif pluie d'or (1.7.1, 25 décembre)
 - La pluie d'or ne s'arrêtait plus depuis la 1.6.9 : le minuteur de la bulle « Tout arroser » utilisait le même nom que celui de la pluie d'or. Corrigé.
 
