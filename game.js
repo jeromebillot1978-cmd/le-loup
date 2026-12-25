@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.7.4';
+const GAME_VERSION = '1.7.5';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -1839,9 +1839,11 @@ function plant(f, i, cid) { const p = f.plots[i]; p.c = cid || f.sel || 'wheat';
 // une récolte mûre qui n'est pas ramassée fane au bout de 7 minutes
 const ROT_TIME = 7 * 60, rotTime = c => ROT_TIME;
 const WILT = .7; // à 70 % du délai, la culture commence à faner (avertissement)
+// un seul arrosage pour toute la pousse, mais il coûte 3 doses : l'arrosoir se vide au même rythme qu'avant (1 dose par stade)
+const waterCost = () => S.ftut < 3 ? 1 : 3;   // tuto : 1 dose
 function waterPlot(p, free) {
   if (p.s < 0 || p.s >= 3 || p.w) return false;
-  if (!free) { if (S.water <= 0) return false; S.water--; }
+  if (!free) { const k = waterCost(); if (S.water < k) return false; S.water -= k; }
   p.w = true; p.p = 0; track('water'); return true;
 }
 function harvest(f, i, auto) {
@@ -1971,7 +1973,7 @@ function farmUpdate(dt) {
         else if (!p.w) {
           if (waterPlot(p)) { tone(900, .12, 'sine', .06); floatText(r.x + r.w / 2, r.y, '💧', '#6bd4ff'); G.farmCD = .2; if (S.ftut === 1) S.ftut = 2; for (let k = 0; k < 6; k++) G.parts.push({ x: r.x + R() * r.w, y: r.y + R() * 20, vx: 0, vy: 60, t: 0, life: .4, c: '#6bd4ff', s: 3 }); }
           else if (G.time - (G.lastWaterHint || -9) > 3) {
-            G.lastWaterHint = G.time; floatText(P.x, P.y - 60, L('Arrosoir vide ! Va au puits 💧', 'Watering can empty! Go to the well 💧'), '#6bd4ff'); sfx('no');
+            G.lastWaterHint = G.time; floatText(P.x, P.y - 60, S.water > 0 ? L(`Il faut ${waterCost()} 💧 ! Va au puits`, `You need ${waterCost()} 💧! Go to the well`) : L('Arrosoir vide ! Va au puits 💧', 'Watering can empty! Go to the well 💧'), '#6bd4ff'); sfx('no');
             if (G.time - (G.lastWaterAd || -999) > 45) { G.lastWaterAd = G.time; promptToast(L('💧 Arrosoir vide !', '💧 Watering can empty!'), L('Remplir ▶ pub', 'Fill ▶ ad'), () => Platform.rewarded(() => { S.water = canCap(); toast(L('💧 Arrosoir rempli instantanément !', '💧 Watering can filled instantly!'), 'gold'); }), ''); }
           }
         }
@@ -4400,7 +4402,7 @@ function render() {
     if (S.intro < 3 || G.pupGuide) { const t = introTarget(); if (t) pointer(t.x, t.y, '#ffd34a', t.e, ''); }
     if (S.intro >= 3 && S.tut >= 3 && S.ftut < 4) {
       if (S.ftut === 0) pointer(plotRect(0).x + 36, plotRect(0).y + 30, '#8fe36a', '🌾', '');
-      else if (S.ftut === 1 && S.water < 1) pointer(WELL.x + 25, WELL.y + 20, '#6bd4ff', '💧', '');
+      else if (S.ftut === 1 && S.water < waterCost()) pointer(WELL.x + 25, WELL.y + 20, '#6bd4ff', '💧', '');
       else if (S.ftut === 3) { const r = workRect(0); pointer(r.x + 43, r.y + 40, '#ffb43a', '🌀', ''); }
     }
     if (S.intro >= 3 && (S.bag.length >= bagCap() || S.tut === 2 || (S.bag.length >= bagCap() * .7))) { const dp = depots().reduce((a, b) => dist(P.x, P.y, a.x, a.y) < dist(P.x, P.y, b.x, b.y) ? a : b); pointer(dp.x, dp.y, '#8fe36a', '🏠', ''); }
@@ -4769,7 +4771,7 @@ function renderPanel() {
       <div class="gflow"><span>🌱<small>Marche sur une parcelle vide : tu plantes</small></span>➜<span>💧<small>Remplis l'arrosoir au puits, marche sur la pousse : tu arroses</small></span>➜<span>⏳<small>Elle pousse ${fmtT(growTime())} puis a de nouveau soif</small></span>➜<span>🌾<small>Après 3 arrosages, le blé est doré : marche dessus pour récolter</small></span></div>
       <p>${ck(plantedEver)} Planter · ${ck(S.stats.water)} Arroser · ${ck(S.stats.harvest)} Récolter</p>
       <p>💡 Une goutte 💧 au-dessus d'une parcelle = elle a soif. Une barre bleue = elle pousse. ✨ = prête à récolter.</p>
-      <p>💡 L'arrosoir contient ${canCap()} gouttes. Reste près du <b>puits</b> (à droite de la ferme) pour le remplir.</p>
+      <p>💡 L'arrosoir contient ${canCap()} gouttes ; arroser une culture en coûte 3 (une seule fois pour toute sa pousse). Reste près du <b>puits</b> (à droite de la ferme) pour le remplir.</p>
       <p>💡 Dans l'onglet <b>🌾 Ferme</b> : acheter des parcelles, améliorer l'arrosoir, l'engrais, la faux, et recruter des <b>assistants animaux</b> qui travaillent même quand tu n'es pas là.</p>
       <p>🌟 Chaque récolte a une petite chance de donner du <b>Blé d'or</b>, une ressource légendaire.</p>
       <p>🗺️ <b>Champs régionaux</b> : chaque territoire (sauf Village et Marché) possède son propre champ avec un puits. On y cultive les cultures de la région, avec un bonus <b>+1 terroir</b> à chaque récolte. Ta ferme du village peut planter toutes les cultures débloquées.</p>
@@ -4779,7 +4781,7 @@ function renderPanel() {
       <div class="gflow"><span>🌱<small>Walk on an empty plot: you plant</small></span>➜<span>💧<small>Fill the watering can at the well, walk on the sprout: you water</small></span>➜<span>⏳<small>It grows for ${fmtT(growTime())} then gets thirsty again</small></span>➜<span>🌾<small>After 3 waterings the wheat is golden: walk on it to harvest</small></span></div>
       <p>${ck(plantedEver)} Plant · ${ck(S.stats.water)} Water · ${ck(S.stats.harvest)} Harvest</p>
       <p>💡 A drop 💧 above a plot = it is thirsty. A blue bar = it is growing. ✨ = ready to harvest.</p>
-      <p>💡 The watering can holds ${canCap()} drops. Stay near the <b>well</b> (right of the farm) to fill it.</p>
+      <p>💡 The watering can holds ${canCap()} drops; watering a crop costs 3 (only once for its whole growth). Stay near the <b>well</b> (right of the farm) to fill it.</p>
       <p>💡 In the <b>🌾 Farm</b> tab: buy plots, upgrade the watering can, the fertilizer, the scythe, and recruit <b>animal helpers</b> that work even when you are away.</p>
       <p>🌟 Each harvest has a small chance to give <b>Golden wheat</b>, a legendary resource.</p>
       <p>🗺️ <b>Regional fields</b>: each territory (except the Village and the Market) has its own field with a well. You grow the region's crops there, with a <b>+1 local bonus</b> on each harvest. Your village farm can plant every unlocked crop.</p>

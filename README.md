@@ -114,6 +114,9 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
 - Version 1.3.0 (Playgama) : écran titre, bergerie et louveteau à nourrir.
 
+## Arrosage (1.7.5, 25 décembre)
+- Arroser une culture coûte 3 doses (toujours une seule fois pour toute la pousse) : l'arrosoir se vide au même rythme qu'avant la 1.6.8, le puits redevient utile. 1 dose pendant le tuto.
+
 ## Pubs moins fréquentes (1.7.4, 25 décembre)
 - Sur Playgama, la plateforme montrait une pub à chaque fermeture de menu. Désormais une seule pub est « due » par journée de jeu (10 min) ou par niveau de tanière, montrée à la fermeture de menu suivante.
 
