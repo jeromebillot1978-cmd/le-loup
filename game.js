@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.6.5';
+const GAME_VERSION = '1.6.6';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -1799,7 +1799,7 @@ function harvest(f, i, auto) {
   if (first) { if (!G.offline) toast(L(`🌱 Nouvelle culture récoltée : ${c.e} ${c.n} !`, `🌱 New crop harvested: ${c.e} ${c.n}!`), 'gold'); checkCropSets(); checkAch(); }
   const wasRare = p.rare; p.s = -1; p.w = false; p.p = 0; p.rare = false;
   if (R() < .02 + .004 * S.fupg.yield + (wasRare ? .25 : 0)) { addInv('goldwheat', 1); track('legres'); if (!G.offline) { toast(L('🌟 Blé d\'or ! Une ressource légendaire a poussé dans ton champ', '🌟 Golden wheat! A legendary resource grew in your field'), 'legend'); sfx('legend'); } }
-  if (auto) plant(f, i, c.id);
+  if (auto) { plant(f, i, c.id); if (!G.offline) { const r = f.pr(i); floatText(r.x + r.w / 2, r.y, `+${y} ${info(c.out).e} 🦔`, '#ffd34a', .8); } }
   else if (!G.offline) {
     const r = f.pr(i); floatText(r.x + r.w / 2, r.y, `+${y} ${info(c.out).e}${crit ? L(' CRITIQUE !', ' CRITICAL!') : native ? L(' (terroir +1)', ' (local +1)') : ''}`, crit ? '#ff9f43' : '#ffd34a', crit ? 1.3 : 1); sfx('pick'); sparkle(r.x + r.w / 2, r.y + 30, '#ffd34a', 10);
     if (y >= 3 && G.time - (G.lastHarvAd || -999) > 75) { G.lastHarvAd = G.time; const m = adMult(); promptToast(`${info(c.out).e} +${y} ${info(c.out).n}`, L(`x${m} ▶ pub`, `x${m} ▶ ad`), () => Platform.rewarded(() => { addInv(c.out, y * (m - 1)); toast(L(`🌾 Récolte x${m} : +${y * (m - 1)} ${info(c.out).e}`, `🌾 Harvest x${m}: +${y * (m - 1)} ${info(c.out).e}`), 'gold'); })); }
@@ -1841,20 +1841,29 @@ function restoSell() {
   if (!G.offline) { const b = workRect(4); floatText(b.x + b.w / 2, b.y - 30, `${RMAP[best].e} +${fmt(c)} 🪙`, '#ffd34a'); }
   G.panelDirty = true;
 }
+// limites de stock des animaux aides : sans elles, ils produisaient à l'infini (demande du 25/12)
+const AUTO_CAP = 50, CROP_CAP = 100, FLOUR_CAP = 20, WHEAT_KEEP = 20;
+const queuedOf = rid => BUILDINGS.reduce((n, b) => n + ((S.works[b.id] && S.works[b.id].jobs) || []).filter(j => j.r === rid).length, 0);
+function helperFull(h) {
+  if (h.prod) return invQ(h.prod) >= AUTO_CAP;
+  if (h.id === 'squirrel') return invQ('farine') + queuedOf('farine') >= FLOUR_CAP || invQ('wheat') < WHEAT_KEEP + 3;
+  if (h.id === 'hedgehog') { const FL = fieldList(); let any = false; for (const f of FL) for (let i = 0; i < f.own; i++) { const p = f.plots[i]; if (p.s === 3 || p.s === 4 || p.s === -1) { const c = cropOf(p); if (!c || invQ(c.out) < CROP_CAP) any = true; } } return !any && FL.some(f => f.plots.slice(0, f.own).some(p => p.s === 3)); }
+  if (h.id === 'owl') return !owlPool().length;
+  return false;
+}
+function owlPool() { const pool = []; ZONES.forEach((z, i) => { if (unlocked(i) && z.ings) z.ings.forEach(k => pool.push(k)); }); FOOD_ING.forEach(k => pool.push(k)); CROPS.filter(cropAvail).forEach(c => pool.push(c.out)); return pool.filter(k => invQ(k) < AUTO_CAP); }
 function helperAct(h) {
-  if (h.prod) { addInv(h.prod, 1); return; }
+  if (h.prod) { if (invQ(h.prod) < AUTO_CAP) addInv(h.prod, 1); return; }
   if (h.id === 'frog') { for (const f of fieldList()) for (let i = 0; i < f.own; i++) if (waterPlot(f.plots[i], true)) return; }
   if (h.id === 'hedgehog') {
     const FL = fieldList();
-    for (const f of FL) for (let i = 0; i < f.own; i++) if (f.plots[i].s === 3) { harvest(f, i, true); return; }
+    for (const f of FL) for (let i = 0; i < f.own; i++) if (f.plots[i].s === 3 && invQ(cropOf(f.plots[i]).out) < CROP_CAP) { harvest(f, i, true); return; }
     for (const f of FL) for (let i = 0; i < f.own; i++) if (f.plots[i].s === 4) { f.plots[i].s = -1; f.plots[i].age = 0; return; }
     for (const f of FL) for (let i = 0; i < f.own; i++) if (f.plots[i].s === -1) { plant(f, i); return; }
   }
-  if (h.id === 'squirrel' && S.works.moulin && invQ('wheat') >= 6) enqueue('farine', true);
+  if (h.id === 'squirrel' && S.works.moulin && !helperFull(h) && enqueue('farine', true)) { const j = S.works.moulin.jobs[S.works.moulin.jobs.length - 1]; if (j) j.auto = 1; }
   if (h.id === 'owl') {
-    const pool = []; ZONES.forEach((z, i) => { if (unlocked(i) && z.ings) z.ings.forEach(k => pool.push(k)); });
-    FOOD_ING.forEach(k => pool.push(k)); CROPS.filter(cropAvail).forEach(c => pool.push(c.out));
-    addInv(pick(pool), 1);
+    const pool = owlPool(); if (pool.length) addInv(pick(pool), 1);
   }
 }
 function tickEconomy(dt) {
@@ -4843,7 +4852,8 @@ function renderPanel() {
     for (const hp of HELPERS) {
       const n = S.helpers[hp.id] || 0, cst = helperCost(hp, n), lock = S.den < hp.den;
       const rate = n ? (hp.prod ? L(`1 ${info(hp.prod).e} toutes les ${Math.round(hp.int / n)} s`, `1 ${info(hp.prod).e} every ${Math.round(hp.int / n)} s`) : L(`agit toutes les ${Math.round(hp.int / n)} s`, `acts every ${Math.round(hp.int / n)} s`)) : hp.d;
-      h += `<div class="ucard ${n ? 'eq' : ''}"><div class="top"><div class="ic">${hp.e}</div><div><b>${hp.n}</b><div class="lv">${n}/${hp.max}</div></div></div><div class="d">${hp.d}${n ? ' · ' + rate : ''}</div>
+      const full = n && helperFull(hp), capTxt = hp.prod ? L(`s'arrête à ${AUTO_CAP} ${info(hp.prod).e} en stock`, `stops at ${AUTO_CAP} ${info(hp.prod).e} in stock`) : hp.id === 'squirrel' ? L(`s'arrête à ${FLOUR_CAP} farines et garde ${WHEAT_KEEP} 🌾`, `stops at ${FLOUR_CAP} flour and keeps ${WHEAT_KEEP} 🌾`) : hp.id === 'hedgehog' ? L(`ne récolte plus une culture au-delà de ${CROP_CAP} en stock`, `stops harvesting a crop above ${CROP_CAP} in stock`) : hp.id === 'owl' ? L(`rien au-delà de ${AUTO_CAP} par ingrédient`, `nothing above ${AUTO_CAP} per ingredient`) : '';
+      h += `<div class="ucard ${n ? 'eq' : ''}"><div class="top"><div class="ic">${hp.e}</div><div><b>${hp.n}</b><div class="lv">${n}/${hp.max}</div></div></div><div class="d">${hp.d}${n ? ' · ' + rate : ''}${capTxt ? `<br><small>${capTxt}</small>` : ''}${full ? `<br><b style="color:#b5651d">${L('⏸ En pause : stock plein', '⏸ Paused: stock full')}</b>` : ''}</div>
         ${n >= hp.max ? '<button class="btn small" disabled>MAX</button>' : lock ? L(`<button class="btn small" disabled>🔒 Tanière niv ${hp.den}</button>`, `<button class="btn small" disabled>🔒 Den level ${hp.den}</button>`) : `<button class="btn small orange" data-act="helper" data-id="${hp.id}" ${S.coins >= cst ? '' : 'disabled'}>${n ? L('Recruter +1', 'Recruit +1') : L('Recruter', 'Recruit')} · 🪙 ${fmt(cst)}</button>`}</div>`;
     }
     h += `</div>`;
@@ -4864,7 +4874,7 @@ function renderPanel() {
       } else {
         if (w.jobs.length) {
           h += `<div class="jobs">`;
-          w.jobs.forEach((j, ji) => { const r = RMAP[j.r]; h += `<div class="job">${r.e}<small style="min-width:110px">${ji ? L('En attente', 'Waiting') : r.n}</small><div class="pbar"><i data-jobbar="${b.id}-${ji}" style="width:${ji ? 0 : Math.min(100, j.p / r.t * 100)}%"></i></div>${ji === 0 && r.t - j.p > 15 ? L(`<button class="btn purple small" data-act="speed" data-id="${b.id}">⏩ Finir ▶ pub</button>`, `<button class="btn purple small" data-act="speed" data-id="${b.id}">⏩ Finish ▶ ad</button>`) : ''}</div>`; });
+          w.jobs.forEach((j, ji) => { const r = RMAP[j.r]; h += `<div class="job">${r.e}<small style="min-width:110px">${ji ? L('En attente', 'Waiting') : r.n}${j.auto ? ' 🐿️' : ''}</small><div class="pbar"><i data-jobbar="${b.id}-${ji}" style="width:${ji ? 0 : Math.min(100, j.p / r.t * 100)}%"></i></div>${ji === 0 && r.t - j.p > 15 ? L(`<button class="btn purple small" data-act="speed" data-id="${b.id}">⏩ Finir ▶ pub</button>`, `<button class="btn purple small" data-act="speed" data-id="${b.id}">⏩ Finish ▶ ad</button>`) : ''}</div>`; });
           h += `</div>`;
         }
         if (b.id === 'atelier') h += L(`<button class="btn purple small" data-act="tab" data-id="cauldron" style="margin:4px 0 8px">🧪 Ouvrir le chaudron pour découvrir des recettes secrètes</button>`, `<button class="btn purple small" data-act="tab" data-id="cauldron" style="margin:4px 0 8px">🧪 Open the cauldron to discover secret recipes</button>`);
