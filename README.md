@@ -114,6 +114,9 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
 - Version 1.3.0 (Playgama) : écran titre, bergerie et louveteau à nourrir.
 
+## Marchand : graines spéciales toujours proposées (1.8.7, 26 décembre)
+- Le marchand ambulant propose toujours chaque graine spéciale dont le verger est débloqué : rare, épique (tanière 4), légendaire, exceptionnelle.
+
 ## Grands bâtiments : récolte quotidienne groupée (1.8.6, 26 décembre)
 - Une seule récolte par jour (une journée entière de production), et récolter à un grand bâtiment ramasse tous les grands bâtiments d'un coup.
 

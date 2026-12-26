@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.8.6';
+const GAME_VERSION = '1.8.7';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -2320,14 +2320,22 @@ function genMerchant() {
   const f = 1 + .4 * (S.den - 1), offers = [];
   const n1 = 1 + Math.floor(R() * 3); offers.push({ k: 'rareseed', n: n1, price: Math.round(350 * n1 * f), cur: 'c' });
   const k2 = pick(pool), n2 = 3 + Math.floor(R() * 3); offers.push({ k: k2, n: n2, price: Math.round(info(k2).v * n2 * 2.2 * f), cur: 'c' });
-  if (unlocked(OMAP.myth.zi) && R() < .25) offers.push({ k: 'mythseed', n: 1, price: 140, cur: 'b' });
-  else if (S.den >= ZONES[OMAP.leg.zi].lvl && R() < .3) offers.push({ k: 'legseed', n: 1, price: 45, cur: 'b' });
-  else if (S.den >= ZONES[OMAP.epic.zi].lvl && R() < .6) offers.push({ k: 'epicseed', n: 1, price: Math.round(2500 * f), cur: 'c' });
+  // 26/12 : chaque graine spéciale dont le verger est débloqué est TOUJOURS proposée
+  if (S.den >= ZONES[OMAP.epic.zi].lvl) offers.push({ k: 'epicseed', n: 1, price: Math.round(2500 * f), cur: 'c' });
+  if (S.den >= ZONES[OMAP.leg.zi].lvl) offers.push({ k: 'legseed', n: 1, price: 45, cur: 'b' });
+  if (unlocked(OMAP.myth.zi)) offers.push({ k: 'mythseed', n: 1, price: 140, cur: 'b' });
   if (R() < .35 && S.den >= 4) { const k3 = pick(LEG_RES.slice(0, 2)); offers.push({ k: k3, n: 1, price: 12, cur: 'b' }); }
   else { const k3 = pick(pool), n3 = 5 + Math.floor(R() * 4); offers.push({ k: k3, n: n3, price: Math.round(info(k3).v * n3 * 1.8 * f), cur: 'c' }); }
   S.merchant = { t: Date.now() + 30 * 60000, offers };
 }
-function checkMerchant() { if (!S.merchant.offers.length || Date.now() >= S.merchant.t) genMerchant(); }
+function checkMerchant() {
+  if (!S.merchant.offers.length || Date.now() >= S.merchant.t) { genMerchant(); return; }
+  // offres d'une ancienne version (ou verger tout juste débloqué) : on ajoute les graines spéciales qui manquent
+  const f = 1 + .4 * (S.den - 1), o = S.merchant.offers, has = k => o.some(x => x.k === k);
+  if (S.den >= ZONES[OMAP.epic.zi].lvl && !has('epicseed')) o.push({ k: 'epicseed', n: 1, price: Math.round(2500 * f), cur: 'c' });
+  if (S.den >= ZONES[OMAP.leg.zi].lvl && !has('legseed')) o.push({ k: 'legseed', n: 1, price: 45, cur: 'b' });
+  if (unlocked(OMAP.myth.zi) && !has('mythseed')) o.push({ k: 'mythseed', n: 1, price: 140, cur: 'b' });
+}
 function buyOffer(i) {
   const o = S.merchant.offers[i]; if (!o || o.sold) return;
   const have = o.cur === 'b' ? S.bones : S.coins; if (have < o.price) { sfx('no'); return; }
