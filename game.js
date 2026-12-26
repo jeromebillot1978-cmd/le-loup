@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.9.0';
+const GAME_VERSION = '1.9.1';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -461,7 +461,7 @@ const TIER_N = [L('Recette commune', 'Common recipe'), L('Recette rare', 'Rare r
 const info = k => ING[k] || RMAP[k] || ITEMS[k] || { n: k, e: '❔', v: 0, r: 0 };
 const HELPERS = [
   { id: 'hen', n: L('Poules pondeuses', 'Laying hens'), e: '🐔', d: L('Pondent des œufs', 'Lay eggs'), max: 5, c: 300, den: 1, prod: 'egg', int: 90 },
-  { id: 'frog', n: L('Grenouille arroseuse', 'Watering frog'), e: '🐸', d: L('Arrose une parcelle assoiffée', 'Waters a thirsty plot'), max: 4, c: 900, den: 2, int: 10 },
+  { id: 'frog', n: L('Grenouille arroseuse', 'Watering frog'), e: '🐸', d: L('Arrose toutes les parcelles assoiffées, toutes les 20 min', 'Waters all thirsty plots, every 20 min'), max: 1, c: 900, den: 2, int: 1200, fixed: true },
   { id: 'bee', n: L('Ruche', 'Beehive'), e: '🐝', d: L('Produit du miel', 'Makes honey'), max: 5, c: 700, den: 2, prod: 'honey', int: 150 },
   { id: 'cow', n: L('Vache', 'Cow'), e: '🐮', d: L('Donne du lait', 'Gives milk'), max: 5, c: 1000, den: 3, prod: 'milk', int: 120 },
   { id: 'hedgehog', n: L('Hérisson moissonneur', 'Harvester hedgehog'), e: '🦔', d: L('Récolte le blé mûr et replante', 'Harvests ripe crops and replants'), max: 4, c: 1800, den: 3, int: 8 },
@@ -1965,7 +1965,11 @@ function helperFull(h) {
 function owlPool() { const pool = []; ZONES.forEach((z, i) => { if (unlocked(i) && z.ings) z.ings.forEach(k => pool.push(k)); }); FOOD_ING.forEach(k => pool.push(k)); CROPS.filter(cropAvail).forEach(c => pool.push(c.out)); return pool.filter(k => invQ(k) < AUTO_CAP); }
 function helperAct(h) {
   if (h.prod) { if (invQ(h.prod) < AUTO_CAP) addInv(h.prod, 1); return; }
-  if (h.id === 'frog') { for (const f of fieldList()) for (let i = 0; i < f.own; i++) if (waterPlot(f.plots[i], true)) return; }
+  if (h.id === 'frog') {   // 26/12 : toutes les parcelles assoiffées d'un coup, puis 20 min de pause
+    let n = 0; for (const f of fieldList()) for (let i = 0; i < f.own; i++) if (waterPlot(f.plots[i], true)) n++;
+    if (n && !G.offline && G.state === 'play') toast(L(`🐸 La grenouille a arrosé ${n} parcelle${n > 1 ? 's' : ''}`, `🐸 The frog watered ${n} plot${n > 1 ? 's' : ''}`));
+    return;
+  }
   if (h.id === 'hedgehog') {
     const FL = fieldList();
     for (const f of FL) for (let i = 0; i < f.own; i++) if (f.plots[i].s === 3 && invQ(cropOf(f.plots[i]).out) < CROP_CAP) { harvest(f, i, true); return; }
@@ -1985,7 +1989,7 @@ function tickEconomy(dt) {
   for (const f of fieldList()) for (let i = 0; i < f.own; i++) { const p = f.plots[i]; if (p.s >= 0 && p.s < 3 && p.w) { p.p += dt; if (p.p >= growTime(cropOf(p))) { p.s++; p.w = p.s < 3; p.p = 0; if (p.s === 3) p.age = 0; } } }
   for (const h of HELPERS) {
     const n = S.helpers[h.id] || 0; if (!n) continue;
-    const iv = h.int / n; S.hacc[h.id] = (S.hacc[h.id] || 0) + dt;
+    const iv = h.fixed ? h.int : h.int / n; S.hacc[h.id] = (S.hacc[h.id] || 0) + dt;
     let guard = 0; while (S.hacc[h.id] >= iv && guard++ < 50) { S.hacc[h.id] -= iv; helperAct(h); }
   }
   tickBuild(dt);
@@ -4999,7 +5003,7 @@ function renderPanel() {
     h += L(`</div><h3>Assistants animaux <small style="font-weight:600">(travaillent même quand tu n'es pas là, 8 h max)</small></h3><div class="grid">`, `</div><h3>Animal helpers <small style="font-weight:600">(work even when you are away, 8 h max)</small></h3><div class="grid">`);
     for (const hp of HELPERS) {
       const n = S.helpers[hp.id] || 0, cst = helperCost(hp, n), lock = S.den < hp.den;
-      const rate = n ? (hp.prod ? L(`1 ${info(hp.prod).e} toutes les ${Math.round(hp.int / n)} s`, `1 ${info(hp.prod).e} every ${Math.round(hp.int / n)} s`) : L(`agit toutes les ${Math.round(hp.int / n)} s`, `acts every ${Math.round(hp.int / n)} s`)) : hp.d;
+      const rate = n ? (hp.prod ? L(`1 ${info(hp.prod).e} toutes les ${Math.round(hp.int / n)} s`, `1 ${info(hp.prod).e} every ${Math.round(hp.int / n)} s`) : (hp.fixed ? L(`arrose tout toutes les 20 min · prochain dans ${fmtT(Math.max(0, hp.int - (S.hacc[hp.id] || 0)))}`, `waters everything every 20 min · next in ${fmtT(Math.max(0, hp.int - (S.hacc[hp.id] || 0)))}`) : L(`agit toutes les ${Math.round(hp.int / n)} s`, `acts every ${Math.round(hp.int / n)} s`))) : hp.d;
       const full = n && helperFull(hp), capTxt = hp.prod ? L(`s'arrête à ${AUTO_CAP} ${info(hp.prod).e} en stock`, `stops at ${AUTO_CAP} ${info(hp.prod).e} in stock`) : hp.id === 'squirrel' ? L(`s'arrête à ${FLOUR_CAP} farines et garde ${WHEAT_KEEP} 🌾`, `stops at ${FLOUR_CAP} flour and keeps ${WHEAT_KEEP} 🌾`) : hp.id === 'hedgehog' ? L(`ne récolte plus une culture au-delà de ${CROP_CAP} en stock`, `stops harvesting a crop above ${CROP_CAP} in stock`) : hp.id === 'owl' ? L(`rien au-delà de ${AUTO_CAP} par ingrédient`, `nothing above ${AUTO_CAP} per ingredient`) : '';
       h += `<div class="ucard ${n ? 'eq' : ''}"><div class="top"><div class="ic">${hp.e}</div><div><b>${hp.n}</b><div class="lv">${n}/${hp.max}</div></div></div><div class="d">${hp.d}${n ? ' · ' + rate : ''}${capTxt ? `<br><small>${capTxt}</small>` : ''}${full ? `<br><b style="color:#b5651d">${L('⏸ En pause : stock plein', '⏸ Paused: stock full')}</b>` : ''}</div>
         ${n >= hp.max ? '<button class="btn small" disabled>MAX</button>' : lock ? L(`<button class="btn small" disabled>🔒 Tanière niv ${hp.den}</button>`, `<button class="btn small" disabled>🔒 Den level ${hp.den}</button>`) : `<button class="btn small orange" data-act="helper" data-id="${hp.id}" ${S.coins >= cst ? '' : 'disabled'}>${n ? L('Recruter +1', 'Recruit +1') : L('Recruter', 'Recruit')} · 🪙 ${fmt(cst)}</button>`}</div>`;

@@ -114,6 +114,9 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
 - Version 1.3.0 (Playgama) : écran titre, bergerie et louveteau à nourrir.
 
+## Grenouille : tout arroser toutes les 20 min (1.9.1, 26 décembre)
+- La grenouille arrose toutes les parcelles assoiffées d'un coup, puis attend 20 min (une seule grenouille à acheter). Le menu Ferme affiche le temps avant le prochain arrosage.
+
 ## Restaurant sans vente automatique (1.9.0, 26 décembre)
 - Le restaurant ne vend plus tout seul : les clients arrivent et attendent (30 max) ; bouton « Servir les clients » dans l'atelier. Chaque client achète la meilleure recette du surplus (au-delà de 10) à 160 %.
 
