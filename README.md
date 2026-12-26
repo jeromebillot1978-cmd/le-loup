@@ -114,6 +114,10 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
 - Version 1.3.0 (Playgama) : écran titre, bergerie et louveteau à nourrir.
 
+## Télémétrie du début de partie (1.8.3, 26 décembre)
+- `tutorial_step` : `start` (entrée dans le jeu), puis guide de la ferme (`farm_plant`, `farm_water`, `farm_harvest`, `farm_flour`) avec le champ `tutorial` (intro / farm_guide) ; `tutorial_completed` du guide de la ferme.
+- Sorties (`heist`) : champ `zone`. À la fermeture de la page : `progression_failed` avec `reason: abandoned` pour la sortie en cours et pour l'étape du début de partie (tutorial, farm_guide, den_2).
+
 ## Démarrage direct et tanière 2 (1.8.2, 26 décembre)
 - Nouveau joueur : la partie démarre directement, sans écran titre (6 joueurs sur 10 n'appuyaient pas sur Jouer). L'écran titre reste pour les joueurs qui reviennent.
 - Premier agrandissement de la tanière moins cher (60 🪙 et 4 🪵 au lieu de 80 et 6), objectif affiché avec la progression, flèche vers la tanière quand c'est possible.

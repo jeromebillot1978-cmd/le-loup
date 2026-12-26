@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.8.2';
+const GAME_VERSION = '1.8.3';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -768,16 +768,45 @@ const Platform = {
 /* ================= Télémétrie Playgama (événements du jeu) =================
    Un seul adaptateur envoie les événements propres au jeu via bridge.analytics.send. Noms stables, valeurs bornées,
    aucune donnée personnelle. Les événements que Bridge envoie déjà (session, game_ready, level_started, pubs) ne sont pas doublés.
-   Entonnoir : tutorial_step → tutorial_completed → progression_started/completed/failed (sorties « heist » et niveaux de tanière)
+   Entonnoir : tutorial_step (intro : start, apple, deposit, plant ; farm_guide : farm_plant…farm_flour) → tutorial_completed
+   → progression_started/completed/failed (sorties « heist » avec leur zone, niveaux de tanière, défis ; « abandoned » si la page se ferme)
    → day_completed → game_completed, plus performance_sample toutes les ~30 s de jeu actif. */
 const Tel = {
   send(name, data) { try { if (Platform.pg && bridge.analytics && bridge.analytics.send) bridge.analytics.send(name, Object.assign({ game_version: GAME_VERSION }, data || {})); } catch (e) { } },
   // une « sortie » (heist) commence quand le sac vide reçoit son premier objet, et finit au dépôt (réussite) ou à la capture (échec)
   heistT: 0, heistOn: false,
-  heistTick() { if (!this.heistOn && S.bag.length) { this.heistOn = true; this.heistT = G.time; this.send('progression_started', { step_id: 'heist', den_level: S.den }); } },
+  heistTick() { if (!this.heistOn && S.bag.length) { this.heistOn = true; this.heistT = G.time; this.heistZ = zoneAt(P.x, P.y); this.send('progression_started', { step_id: 'heist', den_level: S.den, zone: this.heistZ }); } },
   heistEnd(ok, items, extra) {
     if (!this.heistOn) return; this.heistOn = false;
-    this.send(ok ? 'progression_completed' : 'progression_failed', Object.assign({ step_id: 'heist', den_level: S.den, items: Math.min(items, 99), duration_sec: Math.round(Math.min(3600, G.time - this.heistT)) }, extra || {}));
+    this.send(ok ? 'progression_completed' : 'progression_failed', Object.assign({ step_id: 'heist', den_level: S.den, zone: this.heistZ || 0, items: Math.min(items, 99), duration_sec: Math.round(Math.min(3600, G.time - this.heistT)) }, extra || {}));
+  },
+  // étapes clés du début de partie (entonnoir) : où en est le joueur, et à quelle étape il quitte
+  // stage() = étape en cours, bornée : tutorial (pomme, dépôt, plantation) → farm_guide (planter, arroser, récolter, farine) → den_2 → free
+  stage() {
+    if (S.intro < 3) return { step_id: 'tutorial', step_index: S.intro };
+    if (S.ftut < FTUTO.length) return { step_id: 'farm_guide', step_index: S.ftut };
+    if (S.den < 2) return { step_id: 'den_2', step_index: 0 };
+    return null;
+  },
+  FT_IDS: ['farm_plant', 'farm_water', 'farm_harvest', 'farm_flour'],
+  lastFt: -1, startSent: false,
+  tick() {
+    // première entrée dans le jeu d'un nouveau joueur
+    if (!this.startSent && G.state === 'play') { this.startSent = true; if (S.intro === 0 && !S.telStart) { S.telStart = 1; this.send('tutorial_step', { tutorial: 'intro', step_id: 'start', step_index: 0 }); } }
+    // guide de la ferme : une étape franchie = un événement (une seule fois par partie)
+    if (this.lastFt < 0) this.lastFt = S.ftut;
+    while (this.lastFt < S.ftut) {
+      const i = this.lastFt; this.lastFt++;
+      if ((S.telFt || 0) > i) continue; S.telFt = i + 1;
+      this.send('tutorial_step', { tutorial: 'farm_guide', step_id: this.FT_IDS[i] || 'farm_other', step_index: i + 1, den_level: S.den });
+      if (i + 1 >= FTUTO.length) this.send('tutorial_completed', { tutorial: 'farm_guide', skipped: false, step_index: i + 1, play_min: Math.round((S.playTime || 0) / 60) });
+    }
+  },
+  // la page se ferme : on note l'étape abandonnée (et la sortie en cours), au mieux, sans garantie d'envoi
+  exit() {
+    if (this.exited || G.state !== 'play') return; this.exited = true;
+    if (this.heistOn) this.heistEnd(false, S.bag.length, { reason: 'abandoned', items_left: Math.min(S.bag.length, 99) });
+    const st = this.stage(); if (st) this.send('progression_failed', Object.assign(st, { reason: 'abandoned', den_level: S.den, play_min: Math.round((S.playTime || 0) / 60) }));
   },
   // performance_sample : mesures locales, un échantillon agrégé environ toutes les 30 s de jeu actif et visible
   pf: { ft: [], t0: 0, active: 0, last: 0 },
@@ -2782,11 +2811,11 @@ function introTarget() {
 function introAdvance(step) {
   if (S.intro !== step) return;
   S.intro = step + 1; sfx('level'); confetti(P.x, P.y - 30, 18, ['#ffd34a', '#8fe36a', '#fff']);
-  Tel.send('tutorial_step', { step_id: ['apple', 'deposit', 'plant'][step] || 'other', step_index: step + 1 });
+  Tel.send('tutorial_step', { tutorial: 'intro', step_id: ['apple', 'deposit', 'plant'][step] || 'other', step_index: step + 1 });
   if (S.intro >= 3) introDone(false); else save();
 }
 function introDone(skipped) {
-  if (!G.tutSent && (skipped || S.intro <= 3)) { G.tutSent = true; Tel.send('tutorial_completed', { skipped: !!skipped, step_index: Math.min(S.intro, 3) }); }
+  if (!G.tutSent && (skipped || S.intro <= 3)) { G.tutSent = true; Tel.send('tutorial_completed', { tutorial: 'intro', skipped: !!skipped, step_index: Math.min(S.intro, 3) }); }
   S.intro = 3; S.tut = Math.max(S.tut, 3);
   addCoins(INTRO_REWARD.c); S.wood += INTRO_REWARD.w;
   toast(skipped ? L(`Tuto passé · +${INTRO_REWARD.c} 🪙 +${INTRO_REWARD.w} 🪵 pour bien démarrer`, `Tutorial skipped · +${INTRO_REWARD.c} 🪙 +${INTRO_REWARD.w} 🪵 to get started`)
@@ -5548,6 +5577,7 @@ function frame(now) {
   const hw = VW / 2 / SCALE, hh = VH / 2 / SCALE;
   G.cam.x = clamp(G.cam.x, hw - 200, W_WORLD - hw + 200); G.cam.y = clamp(G.cam.y, hh - 200, H_WORLD - hh + 200);
   render();
+  Tel.tick();
   Tel.frame(performance.now(), G.state === 'play' && !G.paused && !platformHold() && $('#modal').classList.contains('hidden'));
   if (G.state === 'play') {
     G.hudT -= dt; if (G.hudT <= 0) { G.hudT = .12; updateHUD(); }
@@ -5574,6 +5604,7 @@ function startGame() {
   G.zoneNow = zoneAt(P.x, P.y); showZoneTitle(ZONES[G.zoneNow]);
   Platform.start(); save();
 }
+addEventListener('pagehide', () => { try { Tel.exit(); } catch (e) { } });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { save(true); if (G.state === 'play') Platform.stop(); if (AC) AC.suspend(); }
   else { if (G.state === 'play') Platform.start(); if (AC) AC.resume(); }
