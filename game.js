@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.9.3';
+const GAME_VERSION = '1.9.4';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -2851,6 +2851,8 @@ function introDone(skipped) {
   sfx('legend'); updateHUD(); updateBadges(); save();
 }
 function updateTutorial(dt) {
+  // un joueur qui agrandit sa tanière avant de finir le tuto (il n'a pas encore planté) : on termine le tuto pour débloquer Ferme, Tuto, Ateliers, Quêtes…
+  if (S.intro < 3 && S.den >= 2 && G.state === 'play') { introDone(false); return; }
   if (S.tut === 0 && P.moved > 220) S.tut = 1;
   if (S.tut === 3 && S.den >= 2) { S.tut = 4; G.hintT = 9; }
   if (S.tut === 4) { G.hintT -= dt; if (G.hintT <= 0) S.tut = 5; }

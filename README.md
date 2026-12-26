@@ -114,6 +114,9 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
 - Version 1.3.0 (Playgama) : écran titre, bergerie et louveteau à nourrir.
 
+## Correctif : menus manquants (1.9.4, 26 décembre)
+- Un joueur qui agrandissait sa tanière avant de finir le tuto (sans avoir planté) restait sans les boutons Ferme, Tuto, Ateliers, Quêtes, Troc, Défis. Le tuto se termine maintenant automatiquement dès la tanière niveau 2.
+
 ## Offre « Tout arroser » plus longue (1.9.3, 26 décembre)
 - L'offre « 💧 parcelles ont soif · Tout arroser ▶ pub » reste 20 s à l'écran (6,5 s avant) et n'est plus chassée par les autres messages.
 
