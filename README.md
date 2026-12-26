@@ -114,6 +114,9 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
 - Version 1.3.0 (Playgama) : écran titre, bergerie et louveteau à nourrir.
 
+## Restaurant : réserve de 10 (1.8.9, 26 décembre)
+- Le restaurant ne vend plus que le surplus : il garde toujours 10 exemplaires de chaque recette (pain, etc.) pour les fabrications du joueur.
+
 ## Noms des louveteaux (1.8.8, 26 décembre)
 - Tanière : section « Tes louveteaux » pour donner un nom à chacun (12 lettres max, gardé dans la sauvegarde du joueur, jamais envoyé ailleurs). Le nom s'affiche au-dessus du louveteau dans la bergerie.
 - On peut taper des espaces dans les champs de saisie (la barre d'espace ne déclenche plus la ruée).

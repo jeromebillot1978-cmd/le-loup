@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.8.8';
+const GAME_VERSION = '1.8.9';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -1931,9 +1931,11 @@ function finishCraft(rid) {
   if (rid === 'farine' && S.ftut === 3) S.ftut = 4;
   G.panelDirty = true;
 }
+// 26/12 : le restaurant ne vend que le surplus : il garde toujours RESTO_KEEP exemplaires de chaque recette pour tes fabrications
+const RESTO_KEEP = 10;
 function restoSell() {
   let best = null;
-  for (const k in S.inv) { const r = RMAP[k]; if (!r || S.keep[k] || k === 'farine' || S.inv[k] <= (SECRET_ING.has(k) ? 2 : 0)) continue; if (!best || r.v > RMAP[best].v) best = k; }
+  for (const k in S.inv) { const r = RMAP[k]; if (!r || S.keep[k] || k === 'farine' || S.inv[k] <= RESTO_KEEP) continue; if (!best || r.v > RMAP[best].v) best = k; }
   if (!best) return;
   addInv(best, -1);
   const c = Math.round(RMAP[best].v * 1.6 * (WEV.resto || 1) * (1 + (cos().val || 0)) * denBoost());
@@ -5004,10 +5006,10 @@ function renderPanel() {
       h += L(`<div class="wcard" id="w-${b.id}"><div class="top"><div class="ic">${b.e}</div><div style="flex:1"><b>${b.n}</b> <span class="lv">Niveau ${w.lvl}/5</span><br><small>${b.id === 'restaurant' ? 'Vend tes recettes tout seul' : `${w.jobs.length ? w.jobs.length + ' recette' + (w.jobs.length > 1 ? 's' : '') + ' en cours' : 'Rien en cours'} · jusqu'à ${workQueue(b.id)} à la suite`}</small></div></div>`, `<div class="wcard" id="w-${b.id}"><div class="top"><div class="ic">${b.e}</div><div style="flex:1"><b>${b.n}</b> <span class="lv">Level ${w.lvl}/5</span><br><small>${b.id === 'restaurant' ? 'Sells your recipes on its own' : `${w.jobs.length ? w.jobs.length + ' recipe' + (w.jobs.length > 1 ? 's' : '') + ' in progress' : 'Nothing in progress'} · up to ${workQueue(b.id)} in a row`}</small></div></div>`);
       if (w.build > 0) { h += L(`<div class="buildbar">🔨 Construction en cours : <b>${fmtT(w.build)}</b><div class="pbar"><i style="width:${100 - w.build / buildTime(b.id, 0) * 100}%"></i></div><small>Attends la fin, ou termine tout de suite :</small><button class="btn small purple" data-act="buildad" data-id="${b.id}">⚡ Terminer maintenant ▶ pub</button></div></div>`, `<div class="buildbar">🔨 Building: <b>${fmtT(w.build)}</b><div class="pbar"><i style="width:${100 - w.build / buildTime(b.id, 0) * 100}%"></i></div><small>Wait for it to finish, or finish it right now:</small><button class="btn small purple" data-act="buildad" data-id="${b.id}">⚡ Finish now ▶ ad</button></div></div>`); continue; }
       if (b.id === 'restaurant') {
-        const menu = Object.keys(S.inv).filter(k => RMAP[k] && !S.keep[k] && k !== 'farine' && S.inv[k] > (SECRET_ING.has(k) ? 2 : 0));
-        h += L(`<p class="sub">Un client arrive toutes les <b>${fmtT(restoInterval())}</b> et achète ta meilleure recette en stock, à <b>160 %</b> de son prix${WEV.resto ? ' (+30 % cette semaine)' : ''}. Clients servis : <b>${fmt(S.stats.restoSold || 0)}</b>.</p>
-          <p class="sub">À vendre : ${menu.length ? menu.map(k => `${RMAP[k].e} ${RMAP[k].n} ×${S.inv[k]}`).join(', ') : '<i>rien pour l\'instant : fabrique des recettes dans les autres ateliers !</i>'}</p>`, `<p class="sub">A customer arrives every <b>${fmtT(restoInterval())}</b> and buys your best recipe in stock, at <b>160%</b> of its price${WEV.resto ? ' (+30% this week)' : ''}. Customers served: <b>${fmt(S.stats.restoSold || 0)}</b>.</p>
-          <p class="sub">For sale: ${menu.length ? menu.map(k => `${RMAP[k].e} ${RMAP[k].n} ×${S.inv[k]}`).join(', ') : '<i>nothing yet: make recipes in the other workshops!</i>'}</p>`);
+        const menu = Object.keys(S.inv).filter(k => RMAP[k] && !S.keep[k] && k !== 'farine' && S.inv[k] > RESTO_KEEP);
+        h += L(`<p class="sub">Un client arrive toutes les <b>${fmtT(restoInterval())}</b> et achète ta meilleure recette en stock, à <b>160 %</b> de son prix${WEV.resto ? ' (+30 % cette semaine)' : ''}. Il <b>garde toujours ${RESTO_KEEP} exemplaires de chaque recette</b> pour tes fabrications et ne vend que le surplus (bouton « Garder » au Garde-manger pour n'en vendre aucun). Clients servis : <b>${fmt(S.stats.restoSold || 0)}</b>.</p>
+          <p class="sub">À vendre : ${menu.length ? menu.map(k => `${RMAP[k].e} ${RMAP[k].n} ×${S.inv[k] - RESTO_KEEP}`).join(', ') : '<i>rien pour l\'instant : fabrique des recettes dans les autres ateliers !</i>'}</p>`, `<p class="sub">A customer arrives every <b>${fmtT(restoInterval())}</b> and buys your best recipe in stock, at <b>160%</b> of its price${WEV.resto ? ' (+30% this week)' : ''}. It <b>always keeps ${RESTO_KEEP} of each recipe</b> for your crafting and only sells the surplus ("Keep" button in the Pantry to sell none). Customers served: <b>${fmt(S.stats.restoSold || 0)}</b>.</p>
+          <p class="sub">For sale: ${menu.length ? menu.map(k => `${RMAP[k].e} ${RMAP[k].n} ×${S.inv[k] - RESTO_KEEP}`).join(', ') : '<i>nothing yet: make recipes in the other workshops!</i>'}</p>`);
       } else {
         if (w.jobs.length) {
           h += `<div class="jobs">`;
