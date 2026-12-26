@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.9.2';
+const GAME_VERSION = '1.9.3';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -4673,7 +4673,8 @@ function showZoneTitle(z) { return;   // plus de grand titre au milieu de l'écr
  const el = $('#zone-title'); el.textContent = `${z.ico} ${z.n}`; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
 function toast(txt, cls = '', dur = 2800) {
   const box = $('#toasts'), el = document.createElement('div'); el.className = 'toast ' + cls; el.textContent = txt; box.appendChild(el);
-  while (box.children.length > 3) box.firstChild.remove();
+  if (dur >= 15000) el.dataset.sticky = '1';   // une offre longue (ex. « Tout arroser ») n'est pas chassée par les autres messages
+  while (box.children.length > 3) { const old = [...box.children].find(c => !c.dataset.sticky) || box.firstChild; old.remove(); }
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, dur);
   return el;
 }
@@ -4689,11 +4690,11 @@ function rainPrompt() {
   if (!fieldList().some(f => inRect(P.x, P.y, { x: f.rect.x - 20, y: f.rect.y - 30, w: f.rect.w + 40, h: f.rect.h + 50 }))) return;
   const n = thirstyN(); if (n < 2) return;
   G.lastRainPrompt = G.time;
-  promptToast(L(`💧 ${n} parcelles ont soif`, `💧 ${n} plots are thirsty`), L('🌧️ Tout arroser ▶ pub', '🌧️ Water all ▶ ad'), doRain, '');
+  promptToast(L(`💧 ${n} parcelles ont soif`, `💧 ${n} plots are thirsty`), L('🌧️ Tout arroser ▶ pub', '🌧️ Water all ▶ ad'), doRain, '', 20000);   // reste 20 s à l'écran
 }
-function promptToast(txt, label, fn, cls = 'gold') {
+function promptToast(txt, label, fn, cls = 'gold', dur = 6500) {
   if (!Platform.adsOK()) { toast(txt, cls); return; }
-  const el = toast(txt, cls, 6500);
+  const el = toast(txt, cls, dur);
   const b = document.createElement('button'); b.className = 'btn small purple'; b.textContent = label;
   b.addEventListener('click', e => { e.stopPropagation(); b.disabled = true; el.remove(); fn(); });
   el.appendChild(b);
