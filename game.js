@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.8.4';
+const GAME_VERSION = '1.8.5';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -2417,7 +2417,7 @@ const kh = k => document.body.classList.contains('touch') ? '' : ` (${k})`;
 
 /* ================= Mise à jour ================= */
 function update(dt) {
-  G.time += dt; S.playTime += dt;
+  G.time += dt; S.playTime += dt; if (G.pupBarkCD > 0) G.pupBarkCD -= dt;
   Tel.heistTick();
   updatePlayer(dt); farmUpdate(dt); updatePup(dt); defiTick(dt); if ((G.waterPT = (G.waterPT || 0) - dt) <= 0) { G.waterPT = 1; rainPrompt(); } if ((G.tbT = (G.tbT || 0) - dt) <= 0) { G.tbT = 1; tbUpdate(); } updateGuards(dt); updateRivals(dt); updateItems(dt); updateDeal(dt); updateEvents(dt); updateOrder(dt); updateCombo(dt);
   // revenu passif du garde-manger
@@ -2533,6 +2533,7 @@ function updateGuards(dt) {
         if (see && P.invT <= 0) { g.state = 'chase'; g.lost = 0; g.chased = true; sfx('alert'); dogAlert(g); }
         break;
       case 'chase':
+        if (pupGuard(g)) break;
         guardMove(g, P.x, P.y, base, dt);
         if (see) g.lost = 0; else g.lost += dt;
         if (g.lost > 1.8 || dP > det * 2.8) { g.state = 'search'; g.timer = 4; g.wx = P.x; g.wy = P.y; }
@@ -4876,14 +4877,14 @@ function renderPanel() {
     h += L(`<h3 id="g8">📅 8. Revenir chaque jour</h3><div class="box gstep">
       <p>🎁 <b>Récompense de connexion</b> : une série de 7 jours, de plus en plus généreuse.</p>
       <p><b>Bébé loup</b> : reviens jouer 7 jours de suite et un louveteau viendra vivre dans la bergerie paillée, à droite de la route près de ta tanière. Il t'apporte 3 os dorés chaque jour quand tu lui rends visite. Il faut le <b>nourrir avec de la viande au moins tous les 2 jours</b> : elle s'achète chez le marchand ambulant (toujours en stock), puis on appuie sur « Nourrir le louveteau » dans la bergerie. Il ne s'en va jamais : s'il reste plus de 2 jours sans manger, il est affamé et ne t'apporte plus d'os dorés tant que tu ne l'as pas nourri.</p>
-      <p><b>Portée de louveteaux</b> : chaque fois que ta série atteint encore 7 jours de suite (14, 21, 28…), un nouveau louveteau arrive, jusqu'à <b>5</b>, chacun avec son bandana (rouge, bleu, vert, jaune, violet). Chacun t'apporte 3 os dorés par jour. Un repas de viande nourrit toute la portée. Les louveteaux restent toujours avec toi : affamés (plus de 2 jours sans manger), ils ne rapportent plus d'os jusqu'au prochain repas.</p>
+      <p><b>Portée de louveteaux</b> : chaque fois que ta série atteint encore 7 jours de suite (14, 21, 28…), un nouveau louveteau arrive, jusqu'à <b>5</b>, chacun avec son bandana (rouge, bleu, vert, jaune, violet). Chacun t'apporte 3 os dorés par jour. <b>Nourris, ils sont aussi tes gardiens</b> : quand un chien te poursuit de près, ils aboient et le chien s'arrête net quelques secondes (plus tu as de louveteaux, plus c'est long et fréquent). Un repas de viande nourrit toute la portée. Les louveteaux restent toujours avec toi : affamés (plus de 2 jours sans manger), ils ne rapportent plus d'os jusqu'au prochain repas.</p>
       <p>📜 <b>3 quêtes par jour</b> + un coffre bonus quand elles sont toutes faites.</p>
       <p>🎉 <b>Un événement par jour</b> (aujourd'hui : ${EV.n}) et <b>un événement par semaine</b> (${WEV.n}) avec des points de saison 🎟️ et 3 paliers de récompenses.</p>
       <p>🐾 Tes <b>assistants</b>, tes <b>ateliers</b> et le <b>revenu passif de la tanière</b> continuent de travailler quand tu n'es pas là. Reviens récolter et relancer les recettes plusieurs fois par jour !</p>
       <p>🥇 Ta <b>renommée de chef</b> grandit avec tout ce que tu fais : regarde ton rang en haut de l'onglet 🏆 Succès.</p></div>`, `<h3 id="g8">📅 8. Come back every day</h3><div class="box gstep">
       <p>🎁 <b>Login reward</b>: a 7-day streak, more and more generous.</p>
       <p><b>Baby wolf</b>: come back and play 7 days in a row and a pup will come and live in the straw sheepfold, to the right of the road near your den. It brings you 3 golden bones every day when you visit. You must <b>feed it meat at least every 2 days</b>: buy it from the traveling merchant (always in stock), then press "Feed the pup" in the sheepfold. It never leaves: if it goes more than 2 days without food, it is starving and stops bringing golden bones until you feed it.</p>
-      <p><b>Litter of pups</b>: each time your streak reaches another 7 days in a row (14, 21, 28…), a new pup arrives, up to <b>5</b>, each with its own bandana (red, blue, green, yellow, purple). Each one brings you 3 golden bones a day. One meat meal feeds the whole litter. The pups always stay with you: when starving (more than 2 days without food), they bring no bones until their next meal.</p>
+      <p><b>Litter of pups</b>: each time your streak reaches another 7 days in a row (14, 21, 28…), a new pup arrives, up to <b>5</b>, each with its own bandana (red, blue, green, yellow, purple). Each one brings you 3 golden bones a day. <b>When fed, they are also your guards</b>: when a dog chases you closely, they bark and the dog stops dead for a few seconds (the more pups, the longer and more often). One meat meal feeds the whole litter. The pups always stay with you: when starving (more than 2 days without food), they bring no bones until their next meal.</p>
       <p>📜 <b>3 quests a day</b> + a bonus chest when they are all done.</p>
       <p>🎉 <b>One event per day</b> (today: ${EV.n}) and <b>one event per week</b> (${WEV.n}) with season points 🎟️ and 3 reward tiers.</p>
       <p>🐾 Your <b>helpers</b>, your <b>workshops</b> and the <b>den's passive income</b> keep working while you are away. Come back to harvest and restart recipes several times a day!</p>
@@ -5355,6 +5356,18 @@ const BANDANAS = [
   { c: '#d8342c', d: '#8e1d18', n: L('rouge', 'red') }, { c: '#2f6fd6', d: '#1a3f80', n: L('bleu', 'blue') }, { c: '#2fa84f', d: '#196330', n: L('vert', 'green') },
   { c: '#f2b81e', d: '#9a6a08', n: L('jaune', 'yellow') }, { c: '#8e44c8', d: '#53237a', n: L('violet', 'purple') }];
 const PUPS = [PUP, ...[1, 2, 3, 4].map(i => ({ x: BERG.x + 60 + i * 45, y: BERG.y + 90 + (i % 2) * 50, tx: 0, ty: 0, face: i % 2 ? -1 : 1, moving: false, wait: 1 + i, sleep: 0, hop: 0 }))];
+// louveteaux gardiens : nourris, ils aboient sur un chien qui poursuit le loup de près ; le chien s'arrête net quelques secondes
+// plus de louveteaux = aboiement plus long et plus souvent (recharge 30 s à 1, 10 s à 5)
+function pupGuard(g) {
+  const n = pupCount();
+  if (!n || pupLeft() <= 0 || (G.pupBarkCD || 0) > 0 || dist(g.x, g.y, P.x, P.y) > 230) return false;
+  G.pupBarkCD = Math.max(10, 35 - 5 * n);
+  g.state = 'eat'; g.timer = 2.6 + .5 * n; g.chased = false; g.moving = false;
+  floatText(P.x, P.y - 70, L('🐺 Wouf ! Tes louveteaux te protègent', '🐺 Woof! Your pups protect you'), '#ffd34a', 1.1);
+  floatText(g.x, g.y - 50, '😵', '#fff', 1.3);
+  tone(520, .09, 'square', .06); setTimeout(() => tone(620, .1, 'square', .06), 110);
+  track('pupBark'); return true;
+}
 const pupCount = () => S.pup ? Math.max(1, Math.min(PUP_MAX, S.pupN || 1)) : 0;
 // paille du sol, tirée une fois pour toutes
 const STRAW = (() => { const r = mulberry32(7), a = []; for (let i = 0; i < 260; i++) a.push([BERG.x + 14 + r() * (BERG.w - 28), BERG.y + 40 + r() * (BERG.h - 50), r() * TAU, 5 + r() * 9, r() < .5 ? '#e8c46a' : r() < .5 ? '#d9a948' : '#f3dc8e']); return a; })();
