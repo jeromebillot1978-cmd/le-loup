@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.8.7';
+const GAME_VERSION = '1.8.8';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -546,7 +546,7 @@ const DEFAULT = () => ({
   week: { n: 0, pts: 0, got: [] }, ftut: 0, title: '', restoAcc: 0, lbSent: 0,
   homeSel: 'wheat', fields: {}, patches: {}, cropH: {}, cropSets: {}, revealed: {},
   frag: 0, decos: {}, merchant: { t: 0, offers: [] }, adCD: {}, orchards: {},
-  pup: 0, pupN: 0, pupAdd: 0, pupPet: 0, pupFed: 0, pupMeat: 0, pupGone: 0, pupRet: { last: 0, n: 0 }, defis: { st: [] }, tb: {}, intro: 0, uiSeen: {},   // tuto guidé (0 pomme · 1 dépôt · 2 plantation · 3 fini) et menus déjà dévoilés
+  pup: 0, pupN: 0, pupNames: [], pupAdd: 0, pupPet: 0, pupFed: 0, pupMeat: 0, pupGone: 0, pupRet: { last: 0, n: 0 }, defis: { st: [] }, tb: {}, intro: 0, uiSeen: {},   // tuto guidé (0 pomme · 1 dépôt · 2 plantation · 3 fini) et menus déjà dévoilés
 });
 let S = DEFAULT();
 // la sauvegarde brute est lue au démarrage (Platform.loadSave) avant d'appeler load()
@@ -2378,6 +2378,7 @@ const keys = {};
 const JOY = { on: false, id: null, ox: 0, oy: 0, x: 0, y: 0 };
 let touchSprint = false;
 addEventListener('keydown', e => {
+  if (e.target && e.target.matches && e.target.matches('input, textarea')) return;   // on tape un nom ou un nombre : pas de commandes du jeu
   keys[e.code] = true;
   if (G.state !== 'play') return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -4739,6 +4740,7 @@ function renderPanel() {
         ${l >= UPG_CAP ? '<button class="btn small" disabled>MAX</button>' : max ? `<button class="btn small" disabled>🏠 Den level ${upgDenNeed(l + 1)} required</button>` : `<button class="btn small" data-act="upg" data-id="${u.id}" ${S.coins >= cst ? '' : 'disabled'}>🪙 ${fmt(cst)}</button>`}</div>`);
     }
     h += `</div>`;
+    h += pupNamesHTML();
   }
   if (curPanel === 'defis') h += defiPanel();
   if (curPanel === 'troc') h += trocHTML();
@@ -5271,6 +5273,11 @@ $('#panel-content').addEventListener('click', e => {
   if (act === 'den') upgradeDen();
   if (act === 'tbbuild') { tbBuild(id); }
   if (act && act.startsWith('troc')) trocAct(act, id);
+  if (act === 'pupname') {
+    const i = +id, el = document.querySelector(`#panel-content input[data-qty="pupname"][data-id="${i}"]`);
+    if (!S.pupNames) S.pupNames = []; S.pupNames[i] = cleanName(el && el.value); sfx('coin');
+    toast(S.pupNames[i] ? L(`🐺 Ton louveteau s'appelle maintenant ${S.pupNames[i]} !`, `🐺 Your pup is now called ${S.pupNames[i]}!`) : L('Nom retiré', 'Name removed'));
+  }
   if (act === 'defi') { defiStart(+id); closeModal(true); return; }
   if (act === 'defiquit') { if (G.defi) { G.defi.fail = true; defiEnd(L('Abandonné.', 'Given up.')); } }
   if (act === 'tab') { if (TAB_ALIAS[id]) { G.focusSec = TAB_ALIAS[id][1]; curPanel = TAB_ALIAS[id][0]; } else curPanel = id; G.lastPanel = null; }
@@ -5385,6 +5392,24 @@ function pupGuard(g) {
   tone(520, .09, 'square', .06); setTimeout(() => tone(620, .1, 'square', .06), 110);
   track('pupBark'); return true;
 }
+// noms des louveteaux (26/12) : choisis par le joueur, gardés seulement dans sa sauvegarde (jamais envoyés ailleurs)
+const PUP_NAME_MAX = 12;
+const pupName = i => (S.pupNames || [])[i] || '';
+const cleanName = t => String(t || '').replace(/[<>&"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, PUP_NAME_MAX);
+const escH = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+function pupNamesHTML() {
+  const n = pupCount(); if (!n) return '';
+  let h = L(`<div class="box" id="s-pupnames" style="margin-top:14px"><h2>🐺 Tes louveteaux</h2><p class="sub">Donne un nom à chacun (${PUP_NAME_MAX} lettres max). Il s'affiche au-dessus de lui dans la bergerie.</p>`,
+    `<div class="box" id="s-pupnames" style="margin-top:14px"><h2>🐺 Your pups</h2><p class="sub">Give each one a name (${PUP_NAME_MAX} letters max). It shows above them in the sheepfold.</p>`);
+  for (let i = 0; i < n; i++) {
+    const bd = BANDANAS[i] || BANDANAS[0];
+    h += `<div class="row" style="margin:6px 0;align-items:center"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${bd.c};border:2px solid ${bd.d};margin-right:6px"></span>
+      <span style="min-width:120px">${L('Bandana', 'Bandana')} ${bd.n}</span>
+      <input class="qty pupname" type="text" maxlength="${PUP_NAME_MAX}" data-qty="pupname" data-id="${i}" value="${escH(pupName(i))}" placeholder="${L('Nom…', 'Name…')}" style="width:130px;text-align:left">
+      <button class="btn small orange" data-act="pupname" data-id="${i}">${L('Nommer', 'Name')}</button></div>`;
+  }
+  return h + '</div>';
+}
 const pupCount = () => S.pup ? Math.max(1, Math.min(PUP_MAX, S.pupN || 1)) : 0;
 // paille du sol, tirée une fois pour toutes
 const STRAW = (() => { const r = mulberry32(7), a = []; for (let i = 0; i < 260; i++) a.push([BERG.x + 14 + r() * (BERG.w - 28), BERG.y + 40 + r() * (BERG.h - 50), r() * TAU, 5 + r() * 9, r() < .5 ? '#e8c46a' : r() < .5 ? '#d9a948' : '#f3dc8e']); return a; })();
@@ -5436,6 +5461,10 @@ function drawBergObj(o) {
     const by = o.y - 64 + Math.sin(G.t * 3) * 2; ctx.fillStyle = '#fff'; ctx.strokeStyle = OUT; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(o.x + 18, by, 15, 0, TAU); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(o.x + 8, by + 11); ctx.lineTo(o.x + 4, by + 22); ctx.lineTo(o.x + 15, by + 13); ctx.fill();
     if (!drawArt('steak', o.x + 18, by + 9, 18, 1, { shadow: false })) { ctx.fillStyle = '#b84a3a'; ctx.beginPath(); ctx.ellipse(o.x + 18, by, 9, 6, 0, 0, TAU); ctx.fill(); }
+  }
+  if (pupName(o.i)) {   // le nom choisi par le joueur, dans la couleur de son bandana
+    ctx.font = '800 12px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(30,20,10,.75)'; ctx.strokeText(pupName(o.i), o.x, o.y - 48); ctx.fillStyle = bd.c === '#f2b81e' ? '#ffe27a' : '#fff'; ctx.fillText(pupName(o.i), o.x, o.y - 48);
   }
   if (Q.sleep > 0 && Math.floor(G.t * 1.5 + o.i) % 2) { ctx.font = '800 13px Georgia,serif'; ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.textAlign = 'center'; ctx.fillText('z', o.x + 16, o.y - 36 - (G.t * 10 % 10)); }
 }

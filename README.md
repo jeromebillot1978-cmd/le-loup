@@ -114,6 +114,10 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
 - Version 1.3.0 (Playgama) : écran titre, bergerie et louveteau à nourrir.
 
+## Noms des louveteaux (1.8.8, 26 décembre)
+- Tanière : section « Tes louveteaux » pour donner un nom à chacun (12 lettres max, gardé dans la sauvegarde du joueur, jamais envoyé ailleurs). Le nom s'affiche au-dessus du louveteau dans la bergerie.
+- On peut taper des espaces dans les champs de saisie (la barre d'espace ne déclenche plus la ruée).
+
 ## Marchand : graines spéciales toujours proposées (1.8.7, 26 décembre)
 - Le marchand ambulant propose toujours chaque graine spéciale dont le verger est débloqué : rare, épique (tanière 4), légendaire, exceptionnelle.
 
