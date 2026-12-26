@@ -2,6 +2,14 @@
 
 Jeu navigateur HTML5 (canvas 2D, sans dépendance). Un loup malin et gourmand chaparde la meilleure nourriture, cultive ses champs, cuisine dans ses ateliers et devient le plus grand chef fermier du royaume.
 
+## 1.9.5 — vérification complète
+
+- Textes du tuto corrigés : un seul arrosage suffit (plus « 3 arrosages » ni « a de nouveau soif »), durée totale de pousse affichée.
+- Objectif « premier blé » corrigé (arrose une fois, durée totale).
+- Boutons de graines : durée totale de pousse (et non plus une seule étape).
+- Guide des vergers : l'arbre disparaît après la récolte, 8 emplacements par verger.
+- Test robot : tous les onglets et tous les boutons cliqués de la tanière 1 à 17, 10 h hors ligne, aucune erreur ni valeur cassée.
+
 ## Jouer
 Ouvrir `index.html` dans un navigateur, ou déployer le dossier tel quel (Vercel pour les tests, Playgama et CrazyGames pour la publication).
 
