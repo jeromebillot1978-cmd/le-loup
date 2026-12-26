@@ -114,6 +114,9 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Chiens et bergerie : le chien du tuto fait maintenant ses rondes sur la route du bas (il ne longe plus la clôture), et un chien dont le chemin traverse la bergerie la contourne par le coin le plus court au lieu de rester bloqué contre la barrière.
 - Version 1.3.0 (Playgama) : écran titre, bergerie et louveteau à nourrir.
 
+## Grands bâtiments : récolte quotidienne groupée (1.8.6, 26 décembre)
+- Une seule récolte par jour (une journée entière de production), et récolter à un grand bâtiment ramasse tous les grands bâtiments d'un coup.
+
 ## Louveteaux gardiens (1.8.5, 26 décembre)
 - Louveteaux nourris : quand un chien poursuit le loup de près (moins de 230 px), ils aboient et le chien s'arrête net 3 à 5 s. Recharge de 30 s avec 1 louveteau à 10 s avec 5.
 

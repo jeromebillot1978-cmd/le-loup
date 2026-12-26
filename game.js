@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.8.5';
+const GAME_VERSION = '1.8.6';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -1613,25 +1613,34 @@ const TB_RES = { coins: '🪙', wood: '🪵', stone: '🪨', bones: '🦴', frag
 // fin de chantier : on récolte d'abord la production de l'ancien niveau, puis le niveau monte
 function tbCheck(t, now = Date.now()) {
   const st = tbS(t); if (!st.end || now < st.end) return;
-  if (st.lv) tbCollect(t, true);
   st.lv++; st.end = 0; st.t = now;
   if (G.state === 'play') { toast(L(`${t.e} ${t.n} : niveau ${st.lv} terminé !`, `${t.e} ${t.n}: level ${st.lv} done!`), 'gold', 3800); sfx('legend'); }
 }
-function tbPending(t, now = Date.now()) {
-  const st = tbS(t); if (!st.lv) return {};
-  const H = Math.min(TB_CAP_H, Math.max(0, (Math.min(now, st.end || now) - st.t) / 3.6e6)), r = t.rate(st.lv), o = {};
-  for (const k in r) o[k] = Math.floor((st.acc[k] || 0) + r[k] * H);
+// 26/12 : une récolte par jour (une journée entière de production), et une récolte ramasse TOUS les grands bâtiments d'un coup
+const tbReady = () => S.tbDay !== dayNum();
+function tbPending(t) {
+  const st = tbS(t); if (!st.lv || !tbReady()) return {};
+  const r = t.rate(st.lv), o = {};
+  for (const k in r) o[k] = Math.floor((st.acc[k] || 0) + r[k] * 24);
   return o;
 }
 function tbCollect(t, quiet) {
-  const st = tbS(t); if (!st.lv) return false;
-  const now = Date.now(), H = Math.min(TB_CAP_H, Math.max(0, (now - st.t) / 3.6e6)), r = t.rate(st.lv), got = [];
-  for (const k in r) {
-    st.acc[k] = (st.acc[k] || 0) + r[k] * H; const n = Math.floor(st.acc[k]); st.acc[k] -= n; if (!n) continue;
+  if (!tbReady()) { if (!quiet) treeHint(L('⏳ Déjà récolté aujourd\'hui : la prochaine récolte des grands bâtiments, c\'est demain', '⏳ Already collected today: the next great-building harvest is tomorrow')); return false; }
+  const tot = {};
+  for (const b of TBS) {
+    const st = tbS(b); if (!st.lv || !unlocked(b.zi)) continue;
+    const r = b.rate(st.lv);
+    for (const k in r) { st.acc[k] = (st.acc[k] || 0) + r[k] * 24; const n = Math.floor(st.acc[k]); st.acc[k] -= n; if (n) tot[k] = (tot[k] || 0) + n; }
+    st.t = Date.now();
+  }
+  const got = [];
+  for (const k in tot) {
+    const n = tot[k];
     if (k === 'coins') addCoins(n); else if (k === 'wood') S.wood += n; else if (k === 'stone') S.stone += n; else if (k === 'bones') S.bones += n; else if (k === 'frag') S.frag += n; else addInv(k, n);
     got.push(`+${fmt(n)} ${TB_RES[k]}`);
   }
-  st.t = now;
+  S.tbDay = dayNum();
+  if (got.length && !quiet) toast(L(`🏰 Récolte du jour de tous tes grands bâtiments : ${got.join(' ')}`, `🏰 Daily harvest from all your great buildings: ${got.join(' ')}`), 'gold', 4500);
   if (!quiet) {
     const f = tbFront(t);
     if (got.length) { floatText(f.x, f.y - 120, got.join('  '), '#ffd34a', 1.5); sfx('deposit'); confetti(f.x, f.y - 80, 26); if (got.some(g => g.includes('🌠'))) toast(L('🌠 Graine exceptionnelle ! Plante-la au Jardin des Merveilles (Vergers Sucrés).', '🌠 Exceptional seed! Plant it in the Wonder Garden (Candy Orchards).'), 'legend', 4500); }
@@ -1669,12 +1678,12 @@ function drawTB(b) {
 }
 function tbHTML() {
   const now = Date.now();
-  let h = L(`<div class="box" id="s-tb" style="margin-top:14px"><h2>🔨 Grands bâtiments des territoires</h2><p class="sub">Chaque territoire du sud a son chantier. Construis-le, puis améliore-le jusqu'au niveau 3 : il produit tout seul, même quand tu n'es pas là (jusqu'à ${TB_CAP_H} h de stock). Passe devant pour récolter.</p></div>`,
-    `<div class="box" id="s-tb" style="margin-top:14px"><h2>🔨 Great territory buildings</h2><p class="sub">Each southern territory has a building site. Build it, then upgrade it up to level 3: it produces on its own, even while you're away (up to ${TB_CAP_H} h of stock). Walk past it to collect.</p></div>`);
+  let h = L(`<div class="box" id="s-tb" style="margin-top:14px"><h2>🔨 Grands bâtiments des territoires</h2><p class="sub">Chaque territoire du sud a son chantier. Construis-le, puis améliore-le jusqu'au niveau 3 : il produit tout seul, même quand tu n'es pas là. <b>Une récolte par jour</b> (une journée entière de production) : passe devant n'importe lequel et tu récoltes <b>tous tes grands bâtiments d'un coup</b>.</p></div>`,
+    `<div class="box" id="s-tb" style="margin-top:14px"><h2>🔨 Great territory buildings</h2><p class="sub">Each southern territory has a building site. Build it, then upgrade it up to level 3: it produces on its own, even while you're away. <b>One harvest a day</b> (a full day of production): walk past any of them to collect <b>all your great buildings at once</b>.</p></div>`);
   h += '<div class="grid">';
   for (const t of TBS) {
     const st = tbS(t), open = unlocked(t.zi), r = t.rate(Math.max(1, st.lv)), nx = st.lv + 1, c = nx <= 3 ? tbCost(t, nx) : null, z = ZONES[t.zi];
-    const prod = Object.entries(r).map(([k, v]) => k === 'mythseed' ? L(`1 🌠 / ${Math.round(1 / v)} h`, `1 🌠 / ${Math.round(1 / v)} h`) : `${fmt(Math.round(v * 10) / 10)} ${TB_RES[k]}/h`).join(' · ');
+    const prod = Object.entries(r).map(([k, v]) => `${fmt(Math.round(v * 24 * 10) / 10)} ${TB_RES[k]}`).join(' · ') + L(' par jour', ' a day');
     const pd = tbPending(t), pend = Object.entries(pd).filter(([, v]) => v > 0).map(([k, v]) => `${fmt(v)} ${TB_RES[k]}`).join(' ');
     let act;
     if (!open) act = `<button class="btn small" disabled>🔒 ${L('Tanière', 'Den')} ${z.lvl}</button>`;
@@ -1682,7 +1691,7 @@ function tbHTML() {
     else if (!c) act = `<button class="btn small" disabled>MAX</button>`;
     else act = `<button class="btn small orange" data-act="tbbuild" data-id="${t.id}" ${S.coins >= c.c && S.wood >= c.w && S.stone >= c.s ? '' : 'disabled'}>${st.lv ? '⬆️' : '🔨'} ${fmt(c.c)} 🪙 · ${fmt(c.w)} 🪵 · ${fmt(c.s)} 🪨</button>`;
     h += `<div class="ucard${open ? '' : ' locked'}" id="s-tb-${t.id}"><div class="top"><div class="ic">${t.e}</div><div><b>${t.n}</b><div class="lv">${'★'.repeat(st.lv)}${'☆'.repeat(3 - st.lv)} · ${z.ico} ${z.n}</div></div></div>
-      <p class="sub" style="margin:4px 0">${t.d}. ${L('Niveau', 'Level')} ${Math.max(1, st.lv)} : <b>${prod}</b>${st.lv ? (pend ? L(` · prêt : <b>${pend}</b>`, ` · ready: <b>${pend}</b>`) : '') : ''}</p>${act}</div>`;
+      <p class="sub" style="margin:4px 0">${t.d}. ${L('Niveau', 'Level')} ${Math.max(1, st.lv)} : <b>${prod}</b>${st.lv ? (pend ? L(` · prêt : <b>${pend}</b>`, ` · ready: <b>${pend}</b>`) : L(' · récolté aujourd\'hui, prochaine récolte demain', ' · collected today, next harvest tomorrow')) : ''}</p>${act}</div>`;
   }
   return h + '</div>';
 }
