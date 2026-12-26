@@ -2,6 +2,11 @@
 
 Jeu navigateur HTML5 (canvas 2D, sans dépendance). Un loup malin et gourmand chaparde la meilleure nourriture, cultive ses champs, cuisine dans ses ateliers et devient le plus grand chef fermier du royaume.
 
+## 1.9.6 — pousse rapide au début, écureuil retiré
+
+- Pousse 2× plus rapide pour les nouveaux joueurs, puis un peu plus lente à chaque niveau de tanière (blé : 1 min 41 pendant le guide, 3 min 23 tanière 1, 5 min 38 tanière 4, 9 min 39 tanière 7, rythme normal 13 min 30 à la tanière 9).
+- Écureuil meunier retiré (plus aucune fabrication automatique) ; les joueurs qui l'avaient sont remboursés.
+
 ## 1.9.5 — vérification complète
 
 - Textes du tuto corrigés : un seul arrosage suffit (plus « 3 arrosages » ni « a de nouveau soif »), durée totale de pousse affichée.

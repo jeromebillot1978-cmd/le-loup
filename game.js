@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.9.5';
+const GAME_VERSION = '1.9.6';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -465,7 +465,6 @@ const HELPERS = [
   { id: 'bee', n: L('Ruche', 'Beehive'), e: '🐝', d: L('Produit du miel', 'Makes honey'), max: 5, c: 700, den: 2, prod: 'honey', int: 150 },
   { id: 'cow', n: L('Vache', 'Cow'), e: '🐮', d: L('Donne du lait', 'Gives milk'), max: 5, c: 1000, den: 3, prod: 'milk', int: 120 },
   { id: 'hedgehog', n: L('Hérisson moissonneur', 'Harvester hedgehog'), e: '🦔', d: L('Récolte le blé mûr et replante', 'Harvests ripe crops and replants'), max: 4, c: 1800, den: 3, int: 8 },
-  { id: 'squirrel', n: L('Écureuil meunier', 'Miller squirrel'), e: '🐿️', d: L('Lance la farine au moulin tout seul', 'Starts flour at the mill on its own'), max: 2, c: 2500, den: 3, int: 6 },
   { id: 'goat', n: L('Chèvre fromagère', 'Cheese goat'), e: '🐐', d: L('Produit du fromage', 'Makes cheese'), max: 4, c: 4000, den: 4, prod: 'cheese', int: 200 },
   { id: 'owl', n: L('Hibou explorateur', 'Explorer owl'), e: '🦉', d: L('Rapporte des ingrédients des territoires débloqués', 'Brings back ingredients from unlocked territories'), max: 4, c: 6000, den: 5, int: 300 },
 ];
@@ -581,6 +580,8 @@ function load() {
   delete S.orchard;
   for (const o of ORCHS) { const O = S.orchards[o.id] = S.orchards[o.id] || { own: 1, trees: [] }; while (O.trees.length < ORCH_N) O.trees.push({ lv: 0, w: false, t: 0 }); }
   if (S.week.n !== weekNum()) S.week = { n: weekNum(), pts: 0, got: [] };
+  // Écureuil meunier retiré le 26/12 (plus de fabrication automatique) : on rembourse ce qu'il avait coûté
+  if (S.helpers && S.helpers.squirrel) { let r = 0; for (let k = 0; k < S.helpers.squirrel; k++) r += Math.round(2500 * Math.pow(2.1, k)); S.coins += r; delete S.helpers.squirrel; G.squirrelRefund = r; }
 }
 function save(now) {
   if (G.wiping) return;
@@ -1856,7 +1857,9 @@ const cropOf = p => CMAP[p.c] || CMAP.wheat;
 const cropAvail = c => c.home || unlocked(c.zi);
 const GROW_MULT = 6; // temps de pousse doublé le 25/12 (blé : 4 min 30 par stade, 13 min 30 en tout) ; un seul arrosage suffit pour toute la pousse
 // nouveaux joueurs : la première récolte du tutoriel pousse 4 fois plus vite, puis 2 fois plus vite jusqu'à la tanière niv 4
-const growMult = () => S.ftut < 3 ? GROW_MULT / 4 : S.den < 4 ? GROW_MULT / 2 : GROW_MULT;
+// pousse très rapide au début (rythme), puis un peu plus lente à chaque niveau de tanière, jusqu'au rythme normal à la tanière 9
+const GROW_EARLY = [8, 4, 3.4, 2.9, 2.4, 2, 1.7, 1.4, 1.2];
+const growMult = () => GROW_MULT / (S.ftut < 3 ? 8 : GROW_EARLY[S.den] || 1);
 const growTime = (c = CMAP.wheat) => c.t * growMult() / (1 + .1 * S.fupg.grow) / (WEV.grow || 1) / denBoost();
 const fieldPlotCost = (zi, own) => Math.round(300 * Math.pow(1.6, own - FIELD_FREE) * (1 + ZONES[zi].tier * .5));
 function fieldList(all) {
@@ -5661,6 +5664,7 @@ function startGame() {
   audio(); sfx('level');
   $('#title').classList.add('hidden'); $('#hud').classList.remove('hidden');
   G.state = 'play'; G.cam.x = P.x; G.cam.y = P.y;
+  if (G.squirrelRefund) { toast(L(`🐿️ L'Écureuil meunier est parti : ${fmt(G.squirrelRefund)} 🪙 remboursées`, `🐿️ The miller squirrel left: ${fmt(G.squirrelRefund)} 🪙 refunded`), '', 6000); G.squirrelRefund = 0; save(); }
   $('#event-banner').textContent = `🎉 ${EV.n} · 📅 ${WEV.n}`;
   simulateOffline(); checkMerchant();
   genQuests(); updateHUD(); updateBadges(); drawMinimap();
