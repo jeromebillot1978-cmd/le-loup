@@ -2,6 +2,13 @@
 
 Jeu navigateur HTML5 (canvas 2D, sans dépendance). Un loup malin et gourmand chaparde la meilleure nourriture, cultive ses champs, cuisine dans ses ateliers et devient le plus grand chef fermier du royaume.
 
+## 1.10.0 — langues, chargement, messages
+
+- 5 nouvelles langues : russe, portugais (Brésil), espagnol, turc, allemand (fichiers lang/xx.json, traduits à partir de l'anglais). Langue choisie selon la plateforme, modifiable dans les Réglages.
+- Chargement plus rapide sur téléphone (≈ 4,6 s → 2,9 s sur un téléphone lent simulé) : placement du décor accéléré, sol dessiné seulement si besoin, images regroupées, « prêt » envoyé à Playgama même onglet caché. Le monde est identique.
+- Téléphone : 2 messages à la fois au maximum, plus courts, jamais par-dessus la consigne ; plus de message « butin vendu » ni « nouvel objet commun » (le texte au-dessus de la tanière suffit).
+- Corrections : textes français qui apparaissaient en anglais (« coffre d'argent / d'or », « parcelles »).
+
 ## 1.9.6 — pousse rapide au début, écureuil retiré
 
 - Pousse 2× plus rapide pour les nouveaux joueurs, puis un peu plus lente à chaque niveau de tanière (blé : 1 min 41 pendant le guide, 3 min 23 tanière 1, 5 min 38 tanière 4, 9 min 39 tanière 7, rythme normal 13 min 30 à la tanière 9).
