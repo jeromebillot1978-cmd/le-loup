@@ -272,3 +272,7 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Les conseils ne restent que 7 s sur téléphone, puis reviennent 7 s chaque minute tant qu'ils sont utiles.
 - Pluie d'or : deux fois moins de pièces au sol sur téléphone, mais chacune vaut double (même gain) ; moins de pièces et de rayons à l'écran.
 - Fluidité : résolution de rendu plafonnée à 1,5 sur téléphone, baisse automatique si le jeu passe sous ~40 images/s, plus de flou derrière les panneaux, calque de nuit à mi-résolution.
+
+## Sauvegarde PC / téléphone (1.10.1)
+- Sur Playgama, l'ordinateur écrit dans `save_pc`, le téléphone et la tablette dans `save_tel` : l'un ne peut plus écraser l'autre. L'ancienne case `save` est encore lue. Au démarrage, la partie la plus avancée est gardée.
+- Au retour sur un jeu resté ouvert, une partie plus avancée jouée ailleurs est rechargée. La Bridge garde en mémoire les clés déjà lues : `remoteScore()` demande une clé jamais lue pour l'obliger à relire l'état en ligne.

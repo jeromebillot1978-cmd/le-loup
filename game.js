@@ -4,11 +4,11 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.10.0';
+const GAME_VERSION = '1.10.1';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
-const PG_PRE = BRIDGE_READY ? await (async () => { for (let i = 0; i < 3; i++) { try { const d = await bridge.storage.get(['loup-lang', 'save']); return Array.isArray(d) ? d : [d && d['loup-lang'], d && d.save]; } catch (e) { console.warn('storage.get', e); await new Promise(r => setTimeout(r, 600 * (i + 1))); } } return null; })() : null;
+const PG_PRE = BRIDGE_READY ? await (async () => { for (let i = 0; i < 3; i++) { try { const d = await bridge.storage.get(['loup-lang', 'save', 'save_pc', 'save_tel']); return Array.isArray(d) ? d : null; } catch (e) { console.warn('storage.get', e); await new Promise(r => setTimeout(r, 600 * (i + 1))); } } return null; })() : null;
 const PLAT_LANG = (() => { try { if (CG) return (CG.user && CG.user.systemInfo && CG.user.systemInfo.locale) || 'en'; if (BRIDGE_READY) return bridge.platform.language || 'en'; } catch (e) { } return 'en'; })();
 // langue choisie par le joueur dans les Réglages (prioritaire), sinon celle de la plateforme
 const LANG_KEY = 'loup-lang';
@@ -646,9 +646,13 @@ function save(now) {
 // Sans SDK actif (test local, Vercel), le jeu tourne en mode « web » sans publicités : les boutons « ▶ pub »
 // sont alors masqués et aucune récompense n'est donnée gratuitement.
 const SAVE_STORE_KEY = 'save';
+// Playgama : l'ordinateur et le téléphone écrivent chacun dans leur case, donc l'un ne peut plus écraser l'autre.
+// Au démarrage, toutes les cases sont lues (« save » = ancienne case commune, encore lue) et la plus avancée est gardée.
+const PG_SLOTS = [SAVE_STORE_KEY, 'save_pc', 'save_tel'];
+const pgSlot = () => { let t = ''; try { t = bridge.device && bridge.device.type; } catch (e) { } return t === 'mobile' || t === 'tablet' ? 'save_tel' : 'save_pc'; };
 const BACKUP_KEY = 'loup_bonnes_affaires_backup';
 // avancement d'une sauvegarde : ces compteurs ne font que monter pendant une partie, donc la copie la plus avancée est la bonne
-function saveScore(d) { if (!d || typeof d !== 'object') return -1; const st = d.stats || {}; return (st.coinsEarned || 0) + (d.xp || 0) * 2 + (d.playTime || 0) + (d.den || 0) * 1000 + Object.keys(d.book || {}).length * 500; }
+function saveScore(d) { if (!d || typeof d !== 'object') return -1; const st = d.stats || {}; let xp = d.xp || 0; for (let l = 1; l < Math.min(d.lvl || 1, 60); l++) xp += Math.round(40 * Math.pow(1.32, l - 1)); /* xp repart à 0 à chaque niveau : on compte les niveaux déjà passés */ return (st.coinsEarned || 0) + xp * 2 + (d.playTime || 0) + (d.den || 0) * 1000 + Object.keys(d.book || {}).length * 500; }
 // écran tactile : le joystick reste affiché même si la plateforme annonce « desktop » (iframe, mode bureau du navigateur…)
 const HAS_TOUCH = () => { try { return 'ontouchstart' in window || navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches; } catch (e) { return false; } };
 const AD_KO = () => toast(L('Publicité indisponible pour le moment', 'Ad unavailable right now'), 'bad');
@@ -699,10 +703,10 @@ const Platform = {
   async loadSave() {
     const cands = [];
     if (this.cg) { try { const v = CG.data.getItem(SAVE_STORE_KEY); if (v) cands.push(v); } catch (e) { console.warn('data.getItem', e); } }
-    if (this.pg && PG_PRE) { const v = PG_PRE[1]; if (v) cands.push(typeof v === 'string' ? v : JSON.stringify(v)); this.readOK = true; }
+    if (this.pg && PG_PRE) { for (const v of PG_PRE.slice(1)) if (v) cands.push(typeof v === 'string' ? v : JSON.stringify(v)); this.readOK = true; }
     else if (this.pg) {
       for (let i = 0; i < 4; i++) {
-        try { const d = await bridge.storage.get([SAVE_STORE_KEY]); const v = Array.isArray(d) ? d[0] : d && d[SAVE_STORE_KEY]; if (v) cands.push(typeof v === 'string' ? v : JSON.stringify(v)); this.readOK = true; break; }
+        try { for (const v of await bridge.storage.get(PG_SLOTS)) if (v) cands.push(typeof v === 'string' ? v : JSON.stringify(v)); this.readOK = true; break; }
         catch (e) { console.warn('storage.get', e); await new Promise(r => setTimeout(r, 800 * (i + 1))); }
       }
     }
@@ -730,15 +734,27 @@ const Platform = {
     // et si une partie plus avancée y est finalement trouvée, on la recharge au lieu de l'écraser
     if (this.pg && !this.readOK) {
       this.readOK = true;
-      return Promise.resolve(bridge.storage.get([SAVE_STORE_KEY])).then(d => {
-        const r = Array.isArray(d) ? d[0] : d && d[SAVE_STORE_KEY]; let sc = -1;
-        try { sc = r ? saveScore(typeof r === 'string' ? JSON.parse(r) : r) : -1; } catch (e) { }
+      return this.remoteScore().then(sc => {
         if (sc > saveScore(JSON.parse(v))) { G.wiping = true; location.reload(); return; }
         this.pending = v; return this.flush();
       }).catch(() => { this.readOK = false; this.pending = this.pending || v; });
     }
     if (this.cg) { try { CG.data.setItem(SAVE_STORE_KEY, v); } catch (e) { console.warn('data.setItem', e); } return; }
-    try { const pr = bridge.storage.set([SAVE_STORE_KEY], [v]); if (pr && pr.catch) pr.catch(e => console.warn('storage.set', e)); this.lastPr = pr; return pr; } catch (e) { console.warn('storage.set', e); }
+    try { const pr = bridge.storage.set([pgSlot()], [v]); if (pr && pr.catch) pr.catch(e => console.warn('storage.set', e)); this.lastPr = pr; return pr; } catch (e) { console.warn('storage.set', e); }
+  },
+  // avancement de la meilleure partie en ligne. La Bridge garde en mémoire les clés déjà lues : demander en plus une clé
+  // jamais lue l'oblige à relire l'état en ligne, et donc à voir ce que l'autre appareil a enregistré entre-temps.
+  async remoteScore() {
+    const d = await bridge.storage.get(PG_SLOTS.concat('sync_' + Date.now()));
+    return Math.max(-1, ...d.slice(0, PG_SLOTS.length).map(x => { try { return saveScore(typeof x === 'string' ? JSON.parse(x) : x); } catch (e) { return -1; } }));
+  },
+  // retour sur le jeu resté ouvert : si une partie plus avancée a été jouée ailleurs, on la recharge au lieu de continuer l'ancienne
+  syncing: false,
+  async resync() {
+    if (!this.pg || this.syncing || G.wiping || !this.readOK) return;
+    this.syncing = true;
+    try { if (await this.remoteScore() > saveScore(S) && !G.wiping) { G.wiping = true; this.pending = null; clearTimeout(this.timer); location.reload(); } } catch (e) { console.warn('resync', e); }
+    this.syncing = false;
   },
   // attend que la sauvegarde soit vraiment écrite par la plateforme (au plus 3 s) : avant un rechargement de la page
   saveNow() {
@@ -748,7 +764,7 @@ const Platform = {
   },
   async wipe() {
     if (this.cg) { try { CG.data.removeItem(SAVE_STORE_KEY); } catch (e) { } }
-    if (this.pg) { try { await bridge.storage.delete([SAVE_STORE_KEY]); } catch (e) { } }
+    if (this.pg) { try { await bridge.storage.delete(PG_SLOTS); } catch (e) { } }
     if (!this.pg) try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(BACKUP_KEY); } catch (e) { }
   },
   msg(m) { try { if (this.pg) bridge.platform.sendMessage(m); } catch (e) { } },
@@ -5782,8 +5798,10 @@ function startGame() {
 addEventListener('pagehide', () => { try { Tel.exit(); } catch (e) { } });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { save(true); if (G.state === 'play') Platform.stop(); if (AC) AC.suspend(); }
-  else { if (G.state === 'play') Platform.start(); if (AC) AC.resume(); }
+  else { if (G.state === 'play') Platform.start(); if (AC) AC.resume(); Platform.resync(); }
 });
+// jeu laissé affiché sans y toucher (3 min) : on revérifie aussi au premier geste
+{ let last = Date.now(); const act = () => { const n = Date.now(); if (n - last > 180000) Platform.resync(); last = n; }; addEventListener('pointerdown', act, true); addEventListener('keydown', act, true); }
 addEventListener('pagehide', () => save(true));
 // Chrome gèle la page quand on ferme le capot ou qu'il met l'onglet en veille : on sauvegarde juste avant
 document.addEventListener('freeze', () => save(true));
