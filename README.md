@@ -280,3 +280,4 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 ## Retour de modération Playgama du 30 décembre (1.10.2)
 - **Pause de la plateforme (3.3.4)** : `holdSync()` fige tout (partie, minuteries `pSet`, heure du jeu `nowMs`, animations CSS, son, commandes) tant que Bridge n'a pas annoncé la reprise. Un clic ne lève plus la pause. Dans le code du jeu, utiliser `pSet`/`pClear`/`nowMs` au lieu de `setTimeout`/`clearTimeout`/`Date.now`.
 - **Défilement (1.6.3)** : page fixe, barres du navigateur masquées partout, barre dessinée par le jeu (`.sbar`) dans les menus et fenêtres.
+- 1.10.3 : Bridge met aussi en pause quand la fenêtre du jeu perd le focus (clic en dehors). Ne jamais bloquer (`preventDefault`) les appuis pendant la pause, sinon le jeu ne retrouve pas le focus et reste bloqué.

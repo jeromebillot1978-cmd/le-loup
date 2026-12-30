@@ -616,3 +616,6 @@ html,body{position:fixed;inset:0;margin:0}
 .plat-pause #hold{display:grid}
 #hold b{padding:14px 34px;border-radius:16px;background:linear-gradient(#5a3a1e,#3e2712);border:3px solid #c9964a;color:#fff4dd;font-size:26px}
 .vic-box{max-height:96vh;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
+#hold b{text-align:center}
+#hold small{display:none;font-size:14px;font-weight:600;margin-top:6px;color:#ffd98a}
+.no-focus #hold small{display:block}

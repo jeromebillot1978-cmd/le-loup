@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.10.2';
+const GAME_VERSION = '1.10.3';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -2567,7 +2567,11 @@ addEventListener('pointerdown', () => { if (G.interOpen && performance.now() - (
 // pendant une pause : aucune commande (souris, doigt, clavier, molette)
 ['pointerdown', 'mousedown', 'touchstart', 'click', 'keydown', 'input', 'wheel', 'touchmove'].forEach(ev => addEventListener(ev, e => {
   if (!platformHold()) return;
-  e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+  e.stopImmediatePropagation();
+  // Bridge met aussi en pause quand le joueur clique en dehors du jeu, et reprend quand le jeu retrouve le focus :
+  // un clic doit donc toujours pouvoir rendre le focus au jeu (il ne lève pas une pause voulue par la plateforme)
+  if (ev === 'pointerdown' || ev === 'mousedown' || ev === 'touchstart' || ev === 'click') { try { window.focus(); } catch (x) { } }
+  else if (e.cancelable) e.preventDefault();
 }, { capture: true, passive: false }));
 // la molette ne fait jamais défiler la page autour du jeu : seulement les menus du jeu
 addEventListener('wheel', e => {
@@ -5811,7 +5815,7 @@ let last = performance.now();
 function frame(now) {
   holdSync();
   // pause de la plateforme ou pub : l'image reste figée, rien n'avance
-  if (clkAt) { last = now; if (G.holdDraw) { G.holdDraw = false; render(); } Tel.tick(); Tel.frame(performance.now(), false); requestAnimationFrame(frame); return; }
+  if (clkAt) { last = now; document.body.classList.toggle('no-focus', !document.hasFocus()); if (G.holdDraw) { G.holdDraw = false; render(); } Tel.tick(); Tel.frame(performance.now(), false); requestAnimationFrame(frame); return; }
   if ((G.sbT = (G.sbT || 0) + 1) % 6 === 0) SBARS.forEach(sbarOne);
   const rawDt = (now - last) / 1000, dt = Math.min(.05, rawDt); last = now;
   G.t += dt;
@@ -5875,7 +5879,7 @@ addEventListener('pagehide', () => save(true));
 document.addEventListener('freeze', () => save(true));
 
 async function init() {
-  { const h = document.createElement('div'); h.id = 'hold'; h.innerHTML = `<b>${L('Pause', 'Paused')}</b>`; document.body.appendChild(h); }
+  { const h = document.createElement('div'); h.id = 'hold'; h.innerHTML = `<b>${L('Pause', 'Paused')}<small>${L('Touche le jeu pour continuer', 'Tap the game to continue')}</small></b>`; document.body.appendChild(h); }
   // 1. le SDK d'abord, avant de charger quoi que ce soit du jeu
   await Platform.init();
   Platform.progress(10);
