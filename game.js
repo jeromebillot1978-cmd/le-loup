@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.10.3';
+const GAME_VERSION = '1.11.0';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -569,8 +569,8 @@ const DECOS = [
 ];
 const DECO_COL = { Commune: '#9aa5b1', Rare: '#3fa7ff', 'Épique': '#b05cff', 'Légendaire': '#ffb21e', Exclusive: '#ff4fa8' };
 const DECO_AREA = { x: 360, y: 1150, w: 290, h: 220 };
-// bergerie du bébé loup : enclos paillé à droite de la route, il arrive après 7 jours de connexion d'affilée
-const BERG = { x: 775, y: 1165, w: 300, h: 195 }, PUP_DAYS = 7, PUP_HUNGER = 48 * 3600e3;   // il faut le nourrir au moins toutes les 48 h
+// bergerie du bébé loup : enclos paillé à droite de la route, il arrive après 3 jours de connexion d'affilée
+const BERG = { x: 775, y: 1165, w: 300, h: 195 }, PUP_DAYS = 3, PUP_HUNGER = 48 * 3600e3;   // il faut le nourrir au moins toutes les 48 h
 const decoPos = i => ({ x: DECO_AREA.x + 40 + (i % 5) * 54, y: DECO_AREA.y + 70 + Math.floor(i / 5) * 100 });
 const MERCHANT = { x: 610, y: 1350 };
 const GIFTS = [
@@ -2726,7 +2726,6 @@ function updateGuards(dt) {
         if (see && P.invT <= 0) { g.state = 'chase'; g.lost = 0; g.chased = true; sfx('alert'); dogAlert(g); }
         break;
       case 'chase':
-        if (pupGuard(g)) break;
         guardMove(g, P.x, P.y, base, dt);
         if (see) g.lost = 0; else g.lost += dt;
         if (g.lost > 1.8 || dP > det * 2.8) { g.state = 'search'; g.timer = 4; g.wx = P.x; g.wy = P.y; }
@@ -2961,7 +2960,8 @@ function updateEvents(dt) {
     G.rainNext -= dt;
     if (G.rainNext <= 12 && !G.rainWarn && ((S.tut >= 3 && S.intro >= 3) || G.newPlayer)) { G.rainWarn = true; toast(L('☁️✨ Des nuages dorés approchent… Prépare-toi !', '☁️✨ Golden clouds are coming… Get ready!')); tone(330, .6, 'sine', .05, 0, 1.5); }
     if (G.rainNext <= 0 && ((S.tut >= 3 && S.intro >= 3) || G.newPlayer)) {
-      G.rainT = RAIN_LEN; G.rainNext = G.time >= RAIN_SLOW_AFTER ? 600 : 300;   // toutes les 5 min, puis toutes les 10 min après 25 min de jeu dans la session G.rainWarn = false; G.rainGot = 0; G.rainCnt = 0; G.rainBanner = 2.8; G.shake = 14;
+      G.rainT = RAIN_LEN; G.rainNext = G.time >= RAIN_SLOW_AFTER ? 600 : 300;   // toutes les 5 min, puis toutes les 10 min après 25 min de jeu dans la session
+      G.rainWarn = false; G.rainGot = 0; G.rainCnt = 0; G.rainBanner = 2.8; G.shake = 14;
       sfx('rainstart'); confetti(P.x, P.y - 60, 60, ['#ffd34a', '#ffe9a0', '#f2a93b']);
     }
   }
@@ -3427,7 +3427,7 @@ function drawCanineArt(x, y, face, t, moving, o) {
   const bob = moving ? Math.abs(Math.sin(t * spd)) * 4 : 0;
   const breathe = moving ? 1 : 1 + Math.sin(t * 2.5) * .02;
   const rot = moving ? Math.sin(t * spd) * .06 : 0;
-  ell(x, y + 1, H * .42, H * .12, 'rgba(0,0,0,.25)');
+  ell(x, y + 1 + (o.hop || 0), H * .42, H * .12, 'rgba(0,0,0,.25)');
   drawWalkArt(o.spr, x, y, H, face, t, moving, { alpha: o.alpha, sprint: o.sprint, filter: o.filter });
   if (o.bag != null && o.bag > 0) { // sac du butin sur le dos
     const s = 7 + o.bag * 9, bx = x - face * H * .18, by = y - H * .72 - bob;
@@ -4592,6 +4592,7 @@ function render() {
   if (G.chest && inV(G.chest.x, G.chest.y)) list.push([G.chest.y, 9, G.chest]);
   if (inV(MERCHANT.x, MERCHANT.y)) list.push([MERCHANT.y, 10, MERCHANT]);
   if (BERG.x < vx1 + pad && BERG.x + BERG.w > vx0 - pad && BERG.y < vy1 + pad && BERG.y + BERG.h > vy0 - 60) for (const o of bergObjs()) list.push([o.y, 14, o]);
+  for (let i = 0; i < pupCount(); i++) if (inV(PUPS[i].x, PUPS[i].y)) list.push([PUPS[i].y, 14, { k: 'pup', x: PUPS[i].x, y: PUPS[i].y, i }]);
   if (G.order && inV(G.order.x, G.order.y)) list.push([G.order.y, 13, G.order]);
   for (const o of ORCHS) for (let i = 0; i < ORCH_N; i++) { const sp = treeSpot(o, i); if (orchS(o).trees[i].lv && inV(sp.x, sp.y)) list.push([sp.y, 12, [o, i]]); }
   for (const pr of props) if (inV(pr.x, pr.y) || pr.t === 'lighthouse' || pr.t === 'bunting') list.push([pr.y, 11, pr]);
@@ -5093,15 +5094,15 @@ function renderPanel() {
       <p>📢 <b>Great deals</b> 🎁 and <b>chests</b> 🧰 appear with an arrow and a countdown: hurry before the locals!</p></div>`);
     h += L(`<h3 id="g8">📅 8. Revenir chaque jour</h3><div class="box gstep">
       <p>🎁 <b>Récompense de connexion</b> : une série de 7 jours, de plus en plus généreuse.</p>
-      <p><b>Bébé loup</b> : reviens jouer 7 jours de suite et un louveteau viendra vivre dans la bergerie paillée, à droite de la route près de ta tanière. Il t'apporte 3 os dorés chaque jour quand tu lui rends visite. Il faut le <b>nourrir avec de la viande au moins tous les 2 jours</b> : elle s'achète chez le marchand ambulant (toujours en stock), puis on appuie sur « Nourrir le louveteau » dans la bergerie. Il ne s'en va jamais : s'il reste plus de 2 jours sans manger, il est affamé et ne t'apporte plus d'os dorés tant que tu ne l'as pas nourri.</p>
-      <p><b>Portée de louveteaux</b> : chaque fois que ta série atteint encore 7 jours de suite (14, 21, 28…), un nouveau louveteau arrive, jusqu'à <b>5</b>, chacun avec son bandana (rouge, bleu, vert, jaune, violet). Chacun t'apporte 3 os dorés par jour. <b>Nourris, ils sont aussi tes gardiens</b> : quand un chien te poursuit de près, ils aboient et le chien s'arrête net quelques secondes (plus tu as de louveteaux, plus c'est long et fréquent). Un repas de viande nourrit toute la portée. Les louveteaux restent toujours avec toi : affamés (plus de 2 jours sans manger), ils ne rapportent plus d'os jusqu'au prochain repas.</p>
+      <p><b>Bébé loup</b> : reviens jouer 3 jours de suite et un louveteau viendra vivre dans la bergerie paillée, à droite de la route près de ta tanière. Il t'apporte 3 os dorés chaque jour quand tu lui rends visite. Il faut le <b>nourrir avec de la viande au moins tous les 2 jours</b> : elle s'achète chez le marchand ambulant (toujours en stock), puis on appuie sur « Nourrir le louveteau » dans la bergerie. Il ne s'en va jamais : s'il reste plus de 2 jours sans manger, il est affamé et ne t'apporte plus d'os dorés tant que tu ne l'as pas nourri.</p>
+      <p><b>Trois louveteaux, trois rôles</b> : un nouveau louveteau arrive après 3, 6 puis 9 jours de suite. Le <b>rouge</b> ramasse les pièces de la pluie d'or, le <b>bleu</b> te suit et arrête les chiens qui te poursuivent, le <b>vert</b> s'amuse à courir et à sauter. Chacun t'apporte aussi 3 os dorés par jour. Entre deux sorties, ils rentrent <b>dormir dans la bergerie</b>. Un repas de viande nourrit toute la portée. Affamés (plus de 2 jours sans manger), ils restent dans leur nid jusqu'au prochain repas.</p>
       <p>📜 <b>3 quêtes par jour</b> + un coffre bonus quand elles sont toutes faites.</p>
       <p>🎉 <b>Un événement par jour</b> (aujourd'hui : ${EV.n}) et <b>un événement par semaine</b> (${WEV.n}) avec des points de saison 🎟️ et 3 paliers de récompenses.</p>
       <p>🐾 Tes <b>assistants</b>, tes <b>ateliers</b> et le <b>revenu passif de la tanière</b> continuent de travailler quand tu n'es pas là. Reviens récolter et relancer les recettes plusieurs fois par jour !</p>
       <p>🥇 Ta <b>renommée de chef</b> grandit avec tout ce que tu fais : regarde ton rang en haut de l'onglet 🏆 Succès.</p></div>`, `<h3 id="g8">📅 8. Come back every day</h3><div class="box gstep">
       <p>🎁 <b>Login reward</b>: a 7-day streak, more and more generous.</p>
-      <p><b>Baby wolf</b>: come back and play 7 days in a row and a pup will come and live in the straw sheepfold, to the right of the road near your den. It brings you 3 golden bones every day when you visit. You must <b>feed it meat at least every 2 days</b>: buy it from the traveling merchant (always in stock), then press "Feed the pup" in the sheepfold. It never leaves: if it goes more than 2 days without food, it is starving and stops bringing golden bones until you feed it.</p>
-      <p><b>Litter of pups</b>: each time your streak reaches another 7 days in a row (14, 21, 28…), a new pup arrives, up to <b>5</b>, each with its own bandana (red, blue, green, yellow, purple). Each one brings you 3 golden bones a day. <b>When fed, they are also your guards</b>: when a dog chases you closely, they bark and the dog stops dead for a few seconds (the more pups, the longer and more often). One meat meal feeds the whole litter. The pups always stay with you: when starving (more than 2 days without food), they bring no bones until their next meal.</p>
+      <p><b>Baby wolf</b>: come back and play 3 days in a row and a pup will come and live in the straw sheepfold, to the right of the road near your den. It brings you 3 golden bones every day when you visit. You must <b>feed it meat at least every 2 days</b>: buy it from the traveling merchant (always in stock), then press "Feed the pup" in the sheepfold. It never leaves: if it goes more than 2 days without food, it is starving and stops bringing golden bones until you feed it.</p>
+      <p><b>Three pups, three roles</b>: a new pup arrives after 3, 6 and then 9 days in a row. The <b>red</b> one collects the gold rain coins, the <b>blue</b> one follows you and stops the dogs chasing you, the <b>green</b> one has fun running and jumping. Each one also brings you 3 golden bones a day. Between outings, they go back to <b>sleep in the sheepfold</b>. One meat meal feeds the whole litter. When starving (more than 2 days without food), they stay in their nest until their next meal.</p>
       <p>📜 <b>3 quests a day</b> + a bonus chest when they are all done.</p>
       <p>🎉 <b>One event per day</b> (today: ${EV.n}) and <b>one event per week</b> (${WEV.n}) with season points 🎟️ and 3 reward tiers.</p>
       <p>🐾 Your <b>helpers</b>, your <b>workshops</b> and the <b>den's passive income</b> keep working while you are away. Come back to harvest and restart recipes several times a day!</p>
@@ -5572,23 +5573,102 @@ function nextPopup() {
 // série de connexion telle qu'elle est aujourd'hui (elle retombe à 0 si le joueur a sauté un jour)
 function curStreak() { const dn = dayNum(); return S.daily.last === dn || S.daily.last === dn - 1 ? S.daily.streak : 0; }
 const PUP = { x: BERG.x + 190, y: BERG.y + 140, tx: 0, ty: 0, face: 1, moving: false, wait: 2, sleep: 0, hop: 0, near: false };
-// portée : un nouveau louveteau tous les 7 jours de série, 5 au maximum, chacun avec son bandana
-const PUP_MAX = 5;
+// portée : un louveteau après 3, 6 puis 9 jours de série, 3 au maximum, chacun avec son bandana et son rôle
+const PUP_MAX = 3;
 const BANDANAS = [
   { c: '#d8342c', d: '#8e1d18', n: L('rouge', 'red') }, { c: '#2f6fd6', d: '#1a3f80', n: L('bleu', 'blue') }, { c: '#2fa84f', d: '#196330', n: L('vert', 'green') },
   { c: '#f2b81e', d: '#9a6a08', n: L('jaune', 'yellow') }, { c: '#8e44c8', d: '#53237a', n: L('violet', 'purple') }];
-const PUPS = [PUP, ...[1, 2, 3, 4].map(i => ({ x: BERG.x + 60 + i * 45, y: BERG.y + 90 + (i % 2) * 50, tx: 0, ty: 0, face: i % 2 ? -1 : 1, moving: false, wait: 1 + i, sleep: 0, hop: 0 }))];
-// louveteaux gardiens : nourris, ils aboient sur un chien qui poursuit le loup de près ; le chien s'arrête net quelques secondes
-// plus de louveteaux = aboiement plus long et plus souvent (recharge 30 s à 1, 10 s à 5)
-function pupGuard(g) {
-  const n = pupCount();
-  if (!n || pupLeft() <= 0 || (G.pupBarkCD || 0) > 0 || dist(g.x, g.y, P.x, P.y) > 230) return false;
-  G.pupBarkCD = Math.max(10, 35 - 5 * n);
-  g.state = 'eat'; g.timer = 2.6 + .5 * n; g.chased = false; g.moving = false;
-  floatText(P.x, P.y - 70, L('🐺 Wouf ! Tes louveteaux te protègent', '🐺 Woof! Your pups protect you'), '#ffd34a', 1.1);
-  floatText(g.x, g.y - 50, '😵', '#fff', 1.3);
-  tone(520, .09, 'square', .06); pSet(() => tone(620, .1, 'square', .06), 110);
-  track('pupBark'); return true;
+const PUPS = [PUP, ...[1, 2].map(i => ({ x: BERG.x + 60 + i * 45, y: BERG.y + 90 + (i % 2) * 50, tx: 0, ty: 0, face: i % 2 ? -1 : 1, moving: false, wait: 1 + i, sleep: 0, hop: 0 }))];
+// rôle de chacun : le rouge ramasse l'or, le bleu garde le loup, le vert joue. Nourris seulement, et avec des siestes dans la bergerie.
+const PUP_ROLES = [
+  L('Ramasseur : il court chercher les pièces de la pluie d\'or', 'Collector: it runs to fetch the gold rain coins'),
+  L('Gardien : il te suit partout et arrête les chiens qui te poursuivent', 'Guard: it follows you everywhere and stops the dogs chasing you'),
+  L('Joueur : il s\'amuse à courir et à sauter autour de la bergerie', 'Playful: it has fun running and jumping around the sheepfold')];
+const PUP_NEST = [[90, 151], [172, 164], [246, 152]];   // un nid de paille par louveteau
+const PUP_REST = [40, 45, 25], PUP_AWAKE = [Infinity, 240, 60];   // durée des siestes et temps d'activité entre deux siestes (s)
+const pupHX = i => BERG.x + PUP_NEST[i][0], pupHY = i => BERG.y + PUP_NEST[i][1];
+const pupOff = () => Math.hypot(VW, VH) / 2 / SCALE + 60;   // au-delà, hors de l'écran
+const TRAIL = [];   // traces du loup : le gardien passe là où il est passé, donc jamais à travers une maison
+// avance vers un point ; s'il bute trop longtemps, il se faufile
+function pupGo(Q, x, y, sp, dt, ghost) {
+  const dx = x - Q.x, dy = y - Q.y, d = Math.hypot(dx, dy); if (d < 2) { Q.moving = false; return 0; }
+  const st = Math.min(d, sp * dt), ox = Q.x, oy = Q.y;
+  if (ghost || Q.gh > 0) { Q.gh = Math.max(0, (Q.gh || 0) - dt); Q.x += dx / d * st; Q.y += dy / d * st; }
+  else { moveEnt(Q, dx / d * st, dy / d * st, 8, blocked); if (Math.hypot(Q.x - ox, Q.y - oy) < st * .4) { Q.stk = (Q.stk || 0) + dt; if (Q.stk > .2) { Q.stk = 0; Q.gh = .5; } } else Q.stk = 0; }
+  Q.moving = true; if (Math.abs(dx) > 3) Q.face = dx > 0 ? 1 : -1;
+  return d;
+}
+// trop loin du loup : il arrive en courant depuis le bord de l'écran, du côté de la bergerie
+function pupArrive(Q) {
+  const o = pupOff(); if (dist(Q.x, Q.y, P.x, P.y) < o * 1.25) return;
+  const a = Math.atan2(BERG.y + 100 - P.y, BERG.x + 150 - P.x); Q.x = P.x + Math.cos(a) * o; Q.y = P.y + Math.sin(a) * o;
+}
+const rainOnGround = () => G.rainT > 0 || (G.rainClean > 0 && G.items.some(it => it.rain));
+const PUP_WANT = [() => rainOnGround(), () => true, () => true];
+const PUP_WORK = [
+  // le ramasseur : la pièce tombée la plus proche ; il laisse au joueur les sacs d'or et ce qui est tout près de lui
+  (Q, dt) => {
+    pupArrive(Q); Q.look = (Q.look || 0) - dt;
+    if (Q.eat > 0) { Q.eat -= dt; Q.moving = false; return; }   // petit temps d'arrêt après chaque pièce
+    if (!Q.coin || Q.look <= 0 || !G.items.includes(Q.coin)) {
+      Q.look = .4; Q.coin = null; let bd = 1e9; const lim = pupOff();
+      for (const it of G.items) { if (!it.rain || it.big || it.drop > 0) continue; const dp = dist(it.x, it.y, P.x, P.y); if (dp > lim || dp < 90) continue; const d = dist(it.x, it.y, Q.x, Q.y); if (d < bd) { bd = d; Q.coin = it; } }
+    }
+    if (!Q.coin) { if (dist(Q.x, Q.y, P.x, P.y) > 130) pupGo(Q, P.x, P.y, 240, dt); else Q.moving = false; return; }
+    if (pupGo(Q, Q.coin.x, Q.coin.y, 230, dt) < 16) { Q.eat = .3; const k = G.items.indexOf(Q.coin), c0 = S.coins; if (k >= 0 && pickup(Q.coin)) { G.items.splice(k, 1); Q.got = (Q.got || 0) + S.coins - c0; } Q.coin = null; }
+  },
+  // le gardien : derrière le loup ; il fonce sur un chien qui le poursuit et l'arrête net avec ses copains
+  (Q, dt) => {
+    pupArrive(Q);
+    if (Q.atk && Q.atk.state !== 'chase') Q.atk = null;
+    if (!Q.atk && (G.pupBarkCD || 0) <= 0) { let bd = 280; for (const g of guards) if (g.state === 'chase') { const d = dist(g.x, g.y, P.x, P.y); if (d < bd) { bd = d; Q.atk = g; } } }
+    if (Q.atk) {
+      if (pupGo(Q, Q.atk.x, Q.atk.y, 430, dt, true) < 54) {
+        Q.atk = null; G.pupBarkCD = 12;
+        for (const g of guards) if (g.state === 'chase' && dist(g.x, g.y, Q.x, Q.y) < 200) { g.state = 'eat'; g.timer = 4; g.chased = false; g.moving = false; floatText(g.x, g.y - 50, '😵', '#fff', 1.3); }
+        floatText(Q.x, Q.y - 58, L('🐺 Wouf ! Ton louveteau te protège', '🐺 Woof! Your pup protects you'), '#ffd34a', 1.1);
+        tone(520, .09, 'square', .06); pSet(() => tone(620, .1, 'square', .06), 110); track('pupBark');
+      }
+      return;
+    }
+    const n = TRAIL.length, t = n > 5 ? TRAIL[n - 5] : null, d = dist(Q.x, Q.y, P.x, P.y);
+    if (d >= 58 && !t) { pupGo(Q, P.x, P.y, 300, dt); return; }
+    if (d < 58) { Q.moving = false; if (Math.abs(P.x - Q.x) > 6) Q.face = P.x > Q.x ? 1 : -1; return; }
+    // rattrape la trace la plus proche, puis la remonte
+    let k = 0, bd = 1e9; for (let i = 0; i < n; i++) { const e = dist(TRAIL[i][0], TRAIL[i][1], Q.x, Q.y); if (e <= bd) { bd = e; k = i; } }
+    const to = TRAIL[Math.min(n - 4, k + 2)] || t; pupGo(Q, to[0], to[1], d > 150 ? speed() * 2 : speed() * 1.15, dt, bd < 40);
+  },
+  // le joueur : petites courses en sautant, dedans et dehors de la bergerie, parfois autour du loup
+  (Q, dt) => {
+    if (dist(BERG.x + 150, BERG.y + 100, P.x, P.y) > 1500) { Q.moving = false; return; }   // personne ne le voit : inutile de calculer
+    Q.hopT = (Q.hopT || 0) + dt; Q.hop = Math.abs(Math.sin(Q.hopT * 7)) * 22;
+    if (Q.spin > 0) { Q.spin -= dt; Q.moving = false; Q.face = Math.floor(Q.hopT * 5) % 2 ? 1 : -1; Q.hop *= 1.5; return; }
+    if (Q.px == null || pupGo(Q, Q.px, Q.py, 165, dt) < 8) {
+      if (Q.px != null && R() < .35) { Q.spin = .9; if (dist(Q.x, Q.y, P.x, P.y) < 500) for (let k = 0; k < 5; k++) G.parts.push({ x: Q.x + (R() - .5) * 20, y: Q.y - 24, vx: (R() - .5) * 70, vy: -40 - R() * 30, t: 0, life: .8, c: k % 2 ? '#ffd34a' : '#8fe36a', s: 3, g: 60 }); }
+      const play = dist(P.x, P.y, BERG.x + 150, BERG.y + 100) < 380 && R() < .5;
+      for (let t = 0; t < 8; t++) { const x = play ? P.x + (R() - .5) * 200 : BERG.x - 70 + R() * (BERG.w + 140), y = play ? P.y + (R() - .5) * 140 : BERG.y + 50 + R() * (BERG.h + 60); if (!blocked(x, y, 14) && unlocked(zoneAt(x, y))) { Q.px = x; Q.py = y; break; } }
+    }
+  }];
+function pupUpdate(i, dt, inside) {
+  const Q = PUPS[i], fed = pupLeft() > 0, B = BERG; Q.hop = 0; if (!Q.mode) Q.mode = 'home';
+  if (Q.mode === 'work') {
+    Q.awake = (Q.awake || 0) + dt;
+    const tired = Q.awake > PUP_AWAKE[i] && !Q.atk;
+    if (fed && !tired && PUP_WANT[i]()) { PUP_WORK[i](Q, dt); return; }
+    // fini, fatigué ou affamé : retour à la bergerie pour une sieste
+    if (Q.got > 0) floatText(Q.x, Q.y - 56, `+${fmt(Q.got)} 🪙`, '#ffd34a', 1.3);
+    Q.mode = 'back'; Q.awake = 0; Q.got = 0; Q.atk = Q.coin = null; Q.rest = fed ? PUP_REST[i] : 0;
+  }
+  if (Q.mode === 'back') {
+    const hx = pupHX(i), hy = pupHY(i);
+    if (dist(Q.x, Q.y, P.x, P.y) > pupOff() && dist(Q.x, Q.y, hx, hy) > 200) { Q.x = hx; Q.y = hy; }   // sorti de l'écran : il est rentré
+    if (pupGo(Q, hx, hy, 250, dt) < 6) { Q.mode = 'home'; Q.moving = false; Q.sleep = Q.rest; Q.wait = .5; }
+    return;
+  }
+  if (Q.rest > 0) { Q.rest -= dt; Q.sleep = Math.max(0, Q.rest); Q.moving = false; return; }
+  if (!fed) { Q.sleep = 0; if (pupGo(Q, pupHX(i), pupHY(i), 40, dt) < 4) Q.moving = false; return; }   // affamé : il attend dans son nid
+  if (PUP_WANT[i]()) { Q.mode = 'work'; Q.sleep = 0; Q.awake = 0; Q.px = null; return; }
+  movePup(Q, B, PUP.near, inside, dt);
 }
 // noms des louveteaux (26/12) : choisis par le joueur, gardés seulement dans sa sauvegarde (jamais envoyés ailleurs)
 const PUP_NAME_MAX = 12;
@@ -5604,7 +5684,7 @@ function pupNamesHTML() {
     h += `<div class="row" style="margin:6px 0;align-items:center"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${bd.c};border:2px solid ${bd.d};margin-right:6px"></span>
       <span style="min-width:120px">${L('Bandana', 'Bandana')} ${bd.n}</span>
       <input class="qty pupname" type="text" maxlength="${PUP_NAME_MAX}" data-qty="pupname" data-id="${i}" value="${escH(pupName(i))}" placeholder="${L('Nom…', 'Name…')}" style="width:130px;text-align:left">
-      <button class="btn small orange" data-act="pupname" data-id="${i}">${L('Nommer', 'Name')}</button></div>`;
+      <button class="btn small orange" data-act="pupname" data-id="${i}">${L('Nommer', 'Name')}</button></div><p class="sub" style="margin:0 0 8px">${PUP_ROLES[i]}</p>`;
   }
   return h + '</div>';
 }
@@ -5620,8 +5700,7 @@ function drawBergGround(vx0, vy0, vx1, vy1) {
   for (const [x, y, a, l, c] of STRAW) { ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l * .5); ctx.stroke(); }
   ctx.lineCap = 'butt';
   // nid de paille où dort le louveteau
-  const nx = B.x + 90, ny = B.y + 150;
-  ell(nx, ny + 4, 40, 14, 'rgba(90,60,20,.3)'); ell(nx, ny, 36, 12, '#b88a3c'); ell(nx, ny - 2, 28, 8, '#e3bd62');
+  for (let i = 0; i < Math.max(1, pupCount()); i++) { const nx = pupHX(i), ny = pupHY(i) - 1; ell(nx, ny + 4, 36, 13, 'rgba(90,60,20,.3)'); ell(nx, ny, 32, 11, '#b88a3c'); ell(nx, ny - 2, 25, 7, '#e3bd62'); }
   woodFence(B.x, B.y + 30, B.w, B.h - 26);
   // panneau
   const sx = B.x + B.w / 2, lab = pupCount() > 1 ? L(`BERGERIE · ${pupCount()}/${PUP_MAX} LOUVETEAUX`, `SHEEPFOLD · ${pupCount()}/${PUP_MAX} PUPS`) : L('BERGERIE DU LOUVETEAU', "PUP'S SHEEPFOLD");
@@ -5637,7 +5716,7 @@ function drawBergGround(vx0, vy0, vx1, vy1) {
 }
 function bergObjs() {
   const B = BERG, a = [{ k: 'barn', x: B.x + 58, y: B.y + 112 }, { k: 'hay', x: B.x + B.w - 46, y: B.y + 82 }, { k: 'hay', x: B.x + B.w - 80, y: B.y + 100 }, { k: 'sheaf', x: B.x + 34, y: B.y + 178 }];
-  if (S.pup) for (let i = 0; i < pupCount(); i++) a.push({ k: 'pup', x: PUPS[i].x, y: PUPS[i].y, i }); else a.push({ k: 'wait', x: B.x + 90, y: B.y + 151 });
+  if (!S.pup) a.push({ k: 'wait', x: B.x + 90, y: B.y + 151 });
   return a;
 }
 function drawBergObj(o) {
@@ -5650,9 +5729,11 @@ function drawBergObj(o) {
     ctx.beginPath(); ctx.arc(o.x, o.y - 34 + b, 6, Math.PI, 0); ctx.stroke(); return;
   }
   // le louveteau : le loup du joueur en tout petit, qui trotte, s'assied et fait la sieste
-  const Q = PUPS[o.i] || PUP, bd = BANDANAS[o.i] || BANDANAS[0];
-  ctx.save(); ctx.translate(o.x, o.y); ctx.scale(.55, .55);
-  drawCanine(0, 0, Q.face, G.t * 1.4 + o.i * .7, Q.moving, Object.assign({}, (SKINS[0] || {}).pal || {}, { spr: 'wolf', closed: Q.sleep > 0 }));
+  const Q = PUPS[o.i] || PUP, bd = BANDANAS[o.i] || BANDANAS[0], hop = Q.hop || 0;
+  ctx.save(); ctx.translate(o.x, o.y - hop);
+  if (Q.sleep > 0) { const br = 1 + Math.sin(G.t * 2 + o.i) * .03; ctx.scale(.62, .4 * br); }   // couché en boule, il respire doucement
+  else ctx.scale(.55, .55);
+  drawCanine(0, 0, Q.face, G.t * 1.4 + o.i * .7, Q.moving, Object.assign({}, (SKINS[0] || {}).pal || {}, { spr: 'wolf', closed: Q.sleep > 0, hop: hop / .55 }));
   drawBandana(Q, bd);
   ctx.restore();
   if (o.i === 0 && pupLeft() < 12 * 3600e3) {   // bulle « j'ai faim » avec un morceau de viande
@@ -5662,7 +5743,7 @@ function drawBergObj(o) {
   }
   if (pupName(o.i)) {   // le nom choisi par le joueur, dans la couleur de son bandana
     ctx.font = '800 12px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(30,20,10,.75)'; ctx.strokeText(pupName(o.i), o.x, o.y - 48); ctx.fillStyle = bd.c === '#f2b81e' ? '#ffe27a' : '#fff'; ctx.fillText(pupName(o.i), o.x, o.y - 48);
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(30,20,10,.75)'; ctx.strokeText(pupName(o.i), o.x, o.y - (Q.sleep > 0 ? 38 : 48) - hop); ctx.fillStyle = bd.c === '#f2b81e' ? '#ffe27a' : '#fff'; ctx.fillText(pupName(o.i), o.x, o.y - (Q.sleep > 0 ? 38 : 48) - hop);
   }
   if (Q.sleep > 0 && Math.floor(G.t * 1.5 + o.i) % 2) { ctx.font = '800 13px Georgia,serif'; ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.textAlign = 'center'; ctx.fillText('z', o.x + 16, o.y - 36 - (G.t * 10 % 10)); }
 }
@@ -5684,7 +5765,7 @@ function movePup(Q, B, near, inside, dt) {
   if (d < 3) { Q.moving = false; Q.wait = .8 + R() * 2.5; if (near && inside) { Q.tx = clamp(P.x + (R() - .5) * 90, B.x + 30, B.x + B.w - 30); Q.ty = clamp(P.y + 10 + (R() - .5) * 40, B.y + 60, B.y + B.h - 18); Q.wait = .4 + R() * .6; } return; }
   const sp = near ? 80 : 38; Q.x += dx / d * Math.min(d, sp * dt); Q.y += dy / d * Math.min(d, sp * dt); Q.moving = true; if (Math.abs(dx) > 1) Q.face = dx > 0 ? 1 : -1;
 }
-// un nouveau louveteau rejoint la portée (appelé quand la série du jour atteint un multiple de 7)
+// un nouveau louveteau rejoint la portée (appelé quand la série du jour atteint un multiple de 3)
 function addPup() {
   const dn = dayNum();
   if (!S.pup || S.pup === dn || S.pupAdd === dn || pupCount() >= PUP_MAX || S.daily.streak < PUP_DAYS || S.daily.streak % PUP_DAYS) return;
@@ -5692,7 +5773,7 @@ function addPup() {
   const bd = BANDANAS[S.pupN - 1], Q = PUPS[S.pupN - 1]; Q.x = BERG.x + 120; Q.y = BERG.y + 130;
   Tel.send('pup_unlocked', { streak: Math.min(S.daily.streak, 99), pups: S.pupN });
   popup(L(`<img src="img/wolf.png?v=${ART_V}" alt="" style="height:96px;transform:scale(.8)"><h2>Un nouveau bébé loup !</h2><p>Encore <b>${PUP_DAYS} jours de suite</b> : un louveteau au <b style="color:${bd.c}">bandana ${bd.n}</b> rejoint la bergerie. Tu as maintenant <b>${S.pupN} louveteau${S.pupN > 1 ? 'x' : ''}</b> sur ${PUP_MAX}.</p><p class="sub">Chacun t'apporte 3 os dorés par jour quand tu passes les voir. Le marchand t'offre 1 viande. Un repas nourrit toute la portée pour 2 jours.${S.pupN < PUP_MAX ? ` Prochain louveteau : encore ${PUP_DAYS} jours de suite.` : ' La portée est au complet !'}</p>`,
-    `<img src="img/wolf.png?v=${ART_V}" alt="" style="height:96px;transform:scale(.8)"><h2>A new baby wolf!</h2><p>Another <b>${PUP_DAYS} days in a row</b>: a pup with a <b style="color:${bd.c}">${bd.n} bandana</b> joins the sheepfold. You now have <b>${S.pupN} pup${S.pupN > 1 ? 's' : ''}</b> out of ${PUP_MAX}.</p><p class="sub">Each one brings you 3 golden bones a day when you visit. The merchant gives you 1 meat. One meal feeds the whole litter for 2 days.${S.pupN < PUP_MAX ? ` Next pup: another ${PUP_DAYS} days in a row.` : ' The litter is complete!'}</p>`),
+    `<img src="img/wolf.png?v=${ART_V}" alt="" style="height:96px;transform:scale(.8)"><h2>A new baby wolf!</h2><p>Another <b>${PUP_DAYS} days in a row</b>: a pup with a <b style="color:${bd.c}">${bd.n} bandana</b> joins the sheepfold. You now have <b>${S.pupN} pup${S.pupN > 1 ? 's' : ''}</b> out of ${PUP_MAX}.</p><p class="sub">Each one brings you 3 golden bones a day when you visit. The merchant gives you 1 meat. One meal feeds the whole litter for 2 days.${S.pupN < PUP_MAX ? ` Next pup: another ${PUP_DAYS} days in a row.` : ' The litter is complete!'}</p>`) + `<p class="sub"><b>${PUP_ROLES[S.pupN - 1]}</b><br>${L('Entre deux sorties, il rentre dormir dans la bergerie.', 'Between outings, it goes back to sleep in the sheepfold.')}</p>`,
     [{ label: L('Aller les voir', 'Go see them'), cls: 'orange', fn: () => { G.pupGuide = true; } }]);
 }
 // petit comportement du louveteau, et accueil quand le loup entre dans l'enclos
@@ -5704,7 +5785,7 @@ function updatePup(dt) {
     if (!S.pup && S.pupGone) toast(L(`Ton louveteau est reparti dans la forêt. Reviens jouer ${PUP_DAYS} jours de suite pour qu'il revienne (${pupRetN()}/${PUP_DAYS}).`, `Your pup went back to the forest. Come back and play ${PUP_DAYS} days in a row to bring it back (${pupRetN()}/${PUP_DAYS}).`), 'gold', 4200);
     else if (!S.pup) toast(L(`Reviens jouer ${PUP_DAYS} jours de suite : un bébé loup viendra vivre dans cette bergerie ! (série : ${Math.min(PUP_DAYS, curStreak())}/${PUP_DAYS})`, `Come back and play ${PUP_DAYS} days in a row: a baby wolf will come and live in this sheepfold! (streak: ${Math.min(PUP_DAYS, curStreak())}/${PUP_DAYS})`), 'gold', 4200);
     else {
-      PUP.sleep = 0; PUP.tx = P.x; PUP.ty = clamp(P.y, B.y + 60, B.y + B.h - 20); PUP.wait = 0;
+      if (!(PUP.rest > 0) && (PUP.mode || 'home') === 'home') PUP.sleep = 0; PUP.tx = P.x; PUP.ty = clamp(P.y, B.y + 60, B.y + B.h - 20); PUP.wait = 0;
       if (pupLeft() <= 0) { sfx('no'); toast(S.pupMeat > 0 ? L('Affamés, tes louveteaux ne t\'apportent pas d\'os : appuie sur « Nourrir » !', 'Starving, your pups bring no bones: press "Feed"!') : L('Affamés, tes louveteaux ne t\'apportent pas d\'os : achète de la viande chez le marchand ambulant !', 'Starving, your pups bring no bones: buy meat from the traveling merchant!'), 'bad', 3800); }
       else if (S.pupPet !== dayNum()) { S.pupPet = dayNum(); const nb = 3 * pupCount(); S.bones += nb; sfx('legend'); toast(pupCount() > 1 ? L(`Tes ${pupCount()} louveteaux te font la fête et t'apportent ${nb} os dorés !`, `Your ${pupCount()} pups are thrilled to see you and bring you ${nb} golden bones!`) : L('Ton louveteau te fait la fête et t\'apporte 3 os dorés !', 'Your pup is thrilled to see you and brings you 3 golden bones!'), 'legend', 3600); updateHUD(); save(); }
       else if (pupLeft() < 24 * 3600e3) { sfx('click'); toast(S.pupMeat > 0 ? L('Ton louveteau a faim : appuie sur « Nourrir le louveteau » !', 'Your pup is hungry: press "Feed the pup"!') : L('Ton louveteau a faim ! Achète de la viande chez le marchand ambulant (le blaireau).', 'Your pup is hungry! Buy meat from the traveling merchant (the badger).'), 'gold', 3600); }
@@ -5712,13 +5793,10 @@ function updatePup(dt) {
     }
   } else if (!inside && dist(P.x, P.y, B.x + B.w / 2, B.y + B.h / 2) > 260) PUP.near = false;
   if (!S.pup) return;
-  if (PUP.near && inside && R() < dt * 2) G.parts.push({ x: PUP.x + (R() - .5) * 14, y: PUP.y - 34, vx: (R() - .5) * 20, vy: -34, t: 0, life: .9, c: '#ff7a9a', s: 3, g: -10 });
-  for (let i = 1; i < pupCount(); i++) movePup(PUPS[i], B, PUP.near, inside, dt);
-  if (PUP.sleep > 0) { PUP.sleep -= dt; PUP.moving = false; return; }
-  if (PUP.wait > 0) { PUP.wait -= dt; PUP.moving = false; if (PUP.wait <= 0) { if (!PUP.near && R() < .25) { PUP.sleep = 8 + R() * 10; PUP.tx = B.x + 90; PUP.ty = B.y + 148; } else { PUP.tx = B.x + 40 + R() * (B.w - 80); PUP.ty = B.y + 70 + R() * (B.h - 90); } } return; }
-  const dx = PUP.tx - PUP.x, dy = PUP.ty - PUP.y, d = Math.hypot(dx, dy);
-  if (d < 3) { PUP.moving = false; PUP.wait = .8 + R() * 2.5; if (PUP.near && inside) { PUP.tx = clamp(P.x, B.x + 30, B.x + B.w - 30); PUP.ty = clamp(P.y + 10, B.y + 60, B.y + B.h - 18); PUP.wait = .4; } return; }
-  const sp = PUP.near ? 80 : 38; PUP.x += dx / d * Math.min(d, sp * dt); PUP.y += dy / d * Math.min(d, sp * dt); PUP.moving = true; if (Math.abs(dx) > 1) PUP.face = dx > 0 ? 1 : -1;
+  if (PUP.near && inside && (PUP.mode || 'home') === 'home' && R() < dt * 2) G.parts.push({ x: PUP.x + (R() - .5) * 14, y: PUP.y - 34, vx: (R() - .5) * 20, vy: -34, t: 0, life: .9, c: '#ff7a9a', s: 3, g: -10 });
+  const lt = TRAIL[TRAIL.length - 1];
+  if (!lt || dist(lt[0], lt[1], P.x, P.y) > 13) { if (lt && dist(lt[0], lt[1], P.x, P.y) > 200) TRAIL.length = 0; TRAIL.push([P.x, P.y]); if (TRAIL.length > 90) TRAIL.shift(); }
+  for (let i = 0; i < pupCount(); i++) pupUpdate(i, dt, inside);
 }
 const fmtH = ms => { const h = Math.max(0, Math.ceil(ms / 3600e3)); return h >= 24 ? L(`${Math.floor(h / 24)} j ${h % 24} h`, `${Math.floor(h / 24)}d ${h % 24}h`) : `${h} h`; };
 const pupLeft = () => S.pup ? PUP_HUNGER - (nowMs() - (S.pupFed || nowMs())) : Infinity;
@@ -5747,7 +5825,7 @@ function countPupReturn() {
 function feedPup() {
   if (!S.pup) return;
   if (S.pupMeat < 1) { sfx('no'); toast(L('Tu n\'as pas de viande : achète-en chez le marchand ambulant !', "You have no meat: buy some from the traveling merchant!"), 'bad', 3200); openPanel('merchant'); return; }
-  const wasStarving = pupLeft() <= 0; S.pupMeat--; S.pupFed = nowMs(); G.pupStarveSaid = false; if (wasStarving) PUP.near = false; sfx('legend'); PUPS.forEach(q => q.sleep = 0);
+  const wasStarving = pupLeft() <= 0; S.pupMeat--; S.pupFed = nowMs(); G.pupStarveSaid = false; if (wasStarving) PUP.near = false; sfx('legend'); PUPS.forEach(q => { q.sleep = 0; q.rest = 0; });
   for (let i = 0; i < 14; i++) G.parts.push({ x: PUP.x + (R() - .5) * 20, y: PUP.y - 30, vx: (R() - .5) * 60, vy: -50 - R() * 30, t: 0, life: 1, c: i % 2 ? '#ff7a9a' : '#ffd34a', s: 3, g: 40 });
   toast(pupCount() > 1 ? L(`Miam ! Tes ${pupCount()} louveteaux sont rassasiés pour 2 jours. (viande restante : ${S.pupMeat})`, `Yum! Your ${pupCount()} pups are full for 2 days. (meat left: ${S.pupMeat})`) : L(`Miam ! Ton louveteau est rassasié pour 2 jours. (viande restante : ${S.pupMeat})`, `Yum! Your pup is full for 2 days. (meat left: ${S.pupMeat})`), 'legend', 3200);
   Tel.send('pup_fed', { meat: Math.min(99, S.pupMeat) }); updateHUD(); save();
@@ -5757,13 +5835,13 @@ function buyMeat(n) {
   S.coins -= c; S.pupMeat += n; sfx('deposit');
   toast(L(`Acheté : ${n} viande${n > 1 ? 's' : ''} pour le louveteau`, `Bought: ${n} meat for the pup`), 'gold');
 }
-// 7 jours de suite : le louveteau arrive (appelé quand la série du jour est comptée)
+// 3 jours de suite : le louveteau arrive (appelé quand la série du jour est comptée)
 function checkPup() {
   if (S.pup || S.pupGone || S.daily.streak < PUP_DAYS) return;
   S.pup = dayNum(); S.pupFed = nowMs(); S.pupMeat += 1; save(true);
   Tel.send('pup_unlocked', { streak: Math.min(S.daily.streak, 99) });
   popup(L(`<img src="img/wolf.png?v=${ART_V}" alt="" style="height:96px;transform:scale(.8)"><h2>Un bébé loup est arrivé !</h2><p>Tu es revenu <b>${PUP_DAYS} jours de suite</b> : un adorable louveteau s'est installé dans la <b>bergerie</b>, à droite de la route près de ta tanière.</p><p><b>Attention</b> : il faut le <b>nourrir avec de la viande au moins tous les 2 jours</b>. La viande s'achète chez le <b>marchand ambulant</b>. Le marchand t'offre déjà un premier morceau.</p><p class="sub">Il ne s'en va jamais, mais s'il a faim depuis plus de 2 jours, il ne t'apporte plus d'os dorés tant qu'il n'a pas mangé. Chaque jour, quand tu lui rends visite, il t'apporte 3 os dorés.</p>`,
-    `<img src="img/wolf.png?v=${ART_V}" alt="" style="height:96px;transform:scale(.8)"><h2>A baby wolf has arrived!</h2><p>You came back <b>${PUP_DAYS} days in a row</b>: an adorable pup has moved into the <b>sheepfold</b>, to the right of the road near your den.</p><p><b>Careful</b>: you must <b>feed it meat at least every 2 days</b>. Meat is sold by the <b>traveling merchant</b>, who gives you a first piece for free.</p><p class="sub">It never leaves, but if it has been hungry for more than 2 days, it stops bringing you golden bones until it eats. Every day you visit, it brings you 3 golden bones.</p>`),
+    `<img src="img/wolf.png?v=${ART_V}" alt="" style="height:96px;transform:scale(.8)"><h2>A baby wolf has arrived!</h2><p>You came back <b>${PUP_DAYS} days in a row</b>: an adorable pup has moved into the <b>sheepfold</b>, to the right of the road near your den.</p><p><b>Careful</b>: you must <b>feed it meat at least every 2 days</b>. Meat is sold by the <b>traveling merchant</b>, who gives you a first piece for free.</p><p class="sub">It never leaves, but if it has been hungry for more than 2 days, it stops bringing you golden bones until it eats. Every day you visit, it brings you 3 golden bones.</p>`) + `<p class="sub"><b>${PUP_ROLES[0]}</b><br>${L('Entre deux sorties, il rentre dormir dans la bergerie.', 'Between outings, it goes back to sleep in the sheepfold.')}</p>`,
     [{ label: L('Aller le voir', 'Go see it'), cls: 'orange', fn: () => { G.pupGuide = true; } }]);
 }
 function showDaily() {
@@ -5887,13 +5965,13 @@ async function init() {
   RAW_SAVE = await Platform.loadSave();
   Platform.progress(35);
   resize(); load(); RAW_SAVE = null;
-  // écran titre : on annonce le bébé loup des 7 jours de connexion d'affilée
+  // écran titre : on annonce le bébé loup des 3 jours de connexion d'affilée
   { const pn = $('#pup-note'), n = Math.min(PUP_DAYS, curStreak());
     const img = `<img src="img/wolf.png?v=${ART_V}" alt="">`, hl = pupLeft(), rn = pupRetN();
     if (pn) pn.innerHTML = S.pup ? (hl < 24 * 3600e3 ? L(`${img}<span>Ton <b>bébé loup</b> a faim ! Donne-lui de la viande du marchand.<small>${hl <= 0 ? 'Affamé : plus d\'os dorés tant qu\'il n\'a pas mangé' : 'À nourrir dans ' + fmtH(hl)}</small></span>`, `${img}<span>Your <b>baby wolf</b> is hungry! Give it meat from the merchant.<small>${hl <= 0 ? 'Starving: no golden bones until it eats' : 'Feed it within ' + fmtH(hl)}</small></span>`)
         : L(`${img}<span>Ton <b>bébé loup</b> t'attend dans la bergerie !<small>Nourris-le avec de la viande au moins tous les 2 jours</small></span>`, `${img}<span>Your <b>baby wolf</b> is waiting in the sheepfold!<small>Feed it meat at least every 2 days</small></span>`))
-      : S.pupGone ? L(`${img}<span>Ton <b>bébé loup</b> est reparti dans la forêt. Reviens jouer <b>7 jours de suite</b> pour qu'il revienne !<small>Retour : ${rn}/7</small></span>`, `${img}<span>Your <b>baby wolf</b> went back to the forest. Come back and play <b>7 days in a row</b> to bring it back!<small>Return: ${rn}/7</small></span>`)
-      : L(`${img}<span>Reviens jouer <b>7 jours de suite</b> : un <b>bébé loup</b> viendra vivre dans ta bergerie ! Il faudra le nourrir tous les 2 jours.<small>Série actuelle : ${n}/7 jour${n > 1 ? 's' : ''}</small></span>`, `${img}<span>Come back and play <b>7 days in a row</b>: a <b>baby wolf</b> will come and live in your sheepfold! You'll feed it every 2 days.<small>Current streak: ${n}/7 day${n !== 1 ? 's' : ''}</small></span>`); }
+      : S.pupGone ? L(`${img}<span>Ton <b>bébé loup</b> est reparti dans la forêt. Reviens jouer <b>3 jours de suite</b> pour qu'il revienne !<small>Retour : ${rn}/3</small></span>`, `${img}<span>Your <b>baby wolf</b> went back to the forest. Come back and play <b>3 days in a row</b> to bring it back!<small>Return: ${rn}/3</small></span>`)
+      : L(`${img}<span>Reviens jouer <b>3 jours de suite</b> : un <b>bébé loup</b> viendra vivre dans ta bergerie ! Il faudra le nourrir tous les 2 jours.<small>Série actuelle : ${n}/3 jour${n > 1 ? 's' : ''}</small></span>`, `${img}<span>Come back and play <b>3 days in a row</b>: a <b>baby wolf</b> will come and live in your sheepfold! You'll feed it every 2 days.<small>Current streak: ${n}/3 day${n !== 1 ? 's' : ''}</small></span>`); }
   Platform.progress(55);
   genWorld(); spawnNPCs(); syncBonusDogs(false);
   Platform.progress(85);

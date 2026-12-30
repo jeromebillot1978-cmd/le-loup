@@ -281,3 +281,8 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - **Pause de la plateforme (3.3.4)** : `holdSync()` fige tout (partie, minuteries `pSet`, heure du jeu `nowMs`, animations CSS, son, commandes) tant que Bridge n'a pas annoncé la reprise. Un clic ne lève plus la pause. Dans le code du jeu, utiliser `pSet`/`pClear`/`nowMs` au lieu de `setTimeout`/`clearTimeout`/`Date.now`.
 - **Défilement (1.6.3)** : page fixe, barres du navigateur masquées partout, barre dessinée par le jeu (`.sbar`) dans les menus et fenêtres.
 - 1.10.3 : Bridge met aussi en pause quand la fenêtre du jeu perd le focus (clic en dehors). Ne jamais bloquer (`preventDefault`) les appuis pendant la pause, sinon le jeu ne retrouve pas le focus et reste bloqué.
+
+## Trois louveteaux, trois rôles (1.11.0, 30 décembre)
+- 3 louveteaux au maximum, après 3, 6 puis 9 jours de suite (`PUP_DAYS`, `PUP_MAX`). Rouge : ramasse la pluie d'or. Bleu : suit le loup et arrête les chiens. Vert : court et saute autour de la bergerie.
+- Siestes dans la bergerie (`PUP_REST`, `PUP_AWAKE`) : 40 s après la pluie d'or, 45 s toutes les 4 min pour le gardien, 25 s toutes les minutes pour le joueur. Affamés, ils restent au nid.
+- Pluie d'or : le compteur, l'annonce et la bannière sont de nouveau remis à zéro à chaque averse (la ligne était avalée par un commentaire).
