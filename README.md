@@ -276,3 +276,7 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 ## Sauvegarde PC / téléphone (1.10.1)
 - Sur Playgama, l'ordinateur écrit dans `save_pc`, le téléphone et la tablette dans `save_tel` : l'un ne peut plus écraser l'autre. L'ancienne case `save` est encore lue. Au démarrage, la partie la plus avancée est gardée.
 - Au retour sur un jeu resté ouvert, une partie plus avancée jouée ailleurs est rechargée. La Bridge garde en mémoire les clés déjà lues : `remoteScore()` demande une clé jamais lue pour l'obliger à relire l'état en ligne.
+
+## Retour de modération Playgama du 30 décembre (1.10.2)
+- **Pause de la plateforme (3.3.4)** : `holdSync()` fige tout (partie, minuteries `pSet`, heure du jeu `nowMs`, animations CSS, son, commandes) tant que Bridge n'a pas annoncé la reprise. Un clic ne lève plus la pause. Dans le code du jeu, utiliser `pSet`/`pClear`/`nowMs` au lieu de `setTimeout`/`clearTimeout`/`Date.now`.
+- **Défilement (1.6.3)** : page fixe, barres du navigateur masquées partout, barre dessinée par le jeu (`.sbar`) dans les menus et fenêtres.

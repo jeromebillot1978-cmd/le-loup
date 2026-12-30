@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.10.1';
+const GAME_VERSION = '1.10.2';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -615,9 +615,9 @@ function load() {
   } catch (e) { S = DEFAULT(); }
   G.newPlayer = !RAW_SAVE || (S.intro === 0 && !(S.playTime > 0));   // nouvelle partie : on entre directement dans le jeu
   if (G.newPlayer) G.rainNext = 15;   // nouveau joueur : une pluie d'or dès les premières secondes pour l'accrocher
-  if (S.pup && !S.pupFed) S.pupFed = Date.now();
+  if (S.pup && !S.pupFed) S.pupFed = nowMs();
   if ((S.pup || S.pupGone) && !S.pupN) S.pupN = 1;
-  if (!S.pup && S.pupGone) { S.pup = S.pupGone; S.pupGone = 0; S.pupFed = Date.now() - PUP_HUNGER - 1; }   // plus de départ : le louveteau parti est de retour, mais affamé   // ancienne sauvegarde : un seul louveteau
+  if (!S.pup && S.pupGone) { S.pup = S.pupGone; S.pupGone = 0; S.pupFed = nowMs() - PUP_HUNGER - 1; }   // plus de départ : le louveteau parti est de retour, mais affamé   // ancienne sauvegarde : un seul louveteau
   if (!S.pupRet) S.pupRet = { last: 0, n: 0 };
   while (S.plots.length < PLOT_N) S.plots.push({ s: -1, w: false, p: 0 });
   S.plots.forEach(p => { if (!p.c) p.c = 'wheat'; });
@@ -683,6 +683,7 @@ const Platform = {
       G.platMute = bridge.platform.isAudioEnabled === false; applyMute();
       bridge.platform.on(bridge.EVENT_NAME.AUDIO_STATE_CHANGED, on => { G.platMute = !on; applyMute(); });
       bridge.platform.on(bridge.EVENT_NAME.PAUSE_STATE_CHANGED, p => { G.platPause = !!p; applyMute(); if (p) save(true); else resumeAfterAd(); });
+      G.platPause = !!bridge.platform.isPaused; applyMute();
       const inter = st => { G.interOpen = st === 'opened'; if (G.interOpen) G.interAt = performance.now(); applyMute(); if (st === 'closed' || st === 'failed') resumeAfterAd(); };
       inter(bridge.advertisement.interstitialState);
       bridge.advertisement.on(bridge.EVENT_NAME.INTERSTITIAL_STATE_CHANGED, inter);
@@ -903,16 +904,48 @@ const Tel = {
 // après une pub (ou une pause de la plateforme), le jeu repart tout seul : la page hôte garde souvent
 // le focus clavier après la pub, on le reprend sans attendre un clic du joueur, et on relâche les touches
 function resumeAfterAd() {
-  if (!document.hidden) G.platPause = false;
+  // la pause demandée par la plateforme n'est levée que par la plateforme (PAUSE_STATE_CHANGED = false), jamais par le jeu
   applyMute();
+  if (platformHold()) return;
   try { for (const k in keys) keys[k] = false; } catch (e) { }
   try { window.focus(); const cv = document.getElementById('game'); if (cv) { cv.tabIndex = -1; cv.focus({ preventScroll: true }); } } catch (e) { }
   try { if (AC && AC.state === 'suspended') AC.resume().catch(() => { }); } catch (e) { }
   try { last = performance.now(); } catch (e) { }
 }
 // le jeu se tait quand la plateforme le demande, pendant une pub, ou quand il est en pause
-function applyMute() { setMute(!!(G.platMute || G.platPause || G.adPause || G.interOpen)); }
+function applyMute() { setMute(!!(G.platMute || G.platPause || G.adPause || G.interOpen)); holdSync(); }
 const platformHold = () => !!(G.adPause || G.platPause || G.interOpen);
+/* Pause complète (plateforme ou pub) : partie, minuteries, comptes à rebours, animations, son et commandes sont figés,
+   puis tout repart exactement au même point. */
+let clkOff = 0, clkAt = 0, clkHid = false, pId = 0;
+const pTimers = new Map();
+// heure du jeu : arrêtée pendant une pause
+const nowMs = () => (clkAt || Date.now()) - clkOff;
+function pArm(id, o) { o.at = Date.now(); o.h = setTimeout(() => { pTimers.delete(id); o.fn(); }, o.left); }
+// comme setTimeout / clearTimeout, mais le temps restant est gardé pendant une pause
+function pSet(fn, ms) { const id = ++pId, o = { fn, left: Math.max(0, ms || 0), h: 0, at: 0 }; pTimers.set(id, o); if (!clkAt) pArm(id, o); return id; }
+function pClear(id) { const o = pTimers.get(id); if (o) { clearTimeout(o.h); pTimers.delete(id); } }
+function holdSync() {
+  const h = platformHold();
+  document.body.classList.toggle('plat-pause', !!(G.platPause && !G.adPause && !G.interOpen));
+  if (h && document.hidden) clkHid = true;
+  if (h === !!clkAt) return;
+  document.body.classList.toggle('held', h);
+  if (h) {
+    clkAt = Date.now(); clkHid = document.hidden;
+    for (const o of pTimers.values()) { clearTimeout(o.h); o.left = Math.max(0, o.left - (clkAt - o.at)); }
+    for (const k in keys) keys[k] = false;
+    touchSprint = false; JOY.on = false; JOY.x = JOY.y = 0; joyKnob.style.transform = ''; joyBase.classList.remove('on'); $('#pw-sprint').classList.remove('active');
+    if (AC && AC.state === 'running') AC.suspend().catch(() => { });
+  } else {
+    const d = Date.now() - clkAt; clkAt = 0;
+    // onglet caché plus de 5 min : c'est une vraie absence, les longues attentes (arbres, chantiers…) avancent comme jeu fermé
+    if (!(clkHid && d > 300000)) clkOff += d;
+    for (const [id, o] of [...pTimers]) pArm(id, o);
+    last = performance.now();
+    if (AC && AC.state === 'suspended' && !document.hidden) AC.resume().catch(() => { });
+  }
+}
 
 /* ================= Audio =================
    Sons d'origine (bips) remis à la demande du 24/12 ; la musique folk composée a été retirée. */
@@ -925,7 +958,7 @@ function audio() {
       musicGain = AC.createGain(); musicGain.gain.value = .5; musicGain.connect(master);
     } catch (e) { AC = null; }
   }
-  if (AC && AC.state === 'suspended') AC.resume();
+  if (AC && AC.state === 'suspended' && !platformHold()) AC.resume();
   return AC;
 }
 function setMute(m) { G.muted = m; if (master) master.gain.value = m ? 0 : 1; }
@@ -1007,9 +1040,9 @@ function statSnap() { const s = S.stats; return { coins: s.coinsEarned || 0, pic
 function endCard(html, cls, ms) {
   let el = document.getElementById('endcard'); if (el) el.remove();
   el = document.createElement('div'); el.id = 'endcard'; el.className = cls || ''; el.innerHTML = html; document.body.appendChild(el);
-  const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 350); };
+  const close = () => { el.classList.add('out'); pSet(() => el.remove(), 350); };
   el.addEventListener('click', e => { if (e.target.closest('[data-close]') || !el.classList.contains('big')) close(); });
-  if (ms) setTimeout(close, ms);
+  if (ms) pSet(close, ms);
   return el;
 }
 function showDaySummary() {
@@ -1023,7 +1056,7 @@ function showDaySummary() {
 function newDay() { S.dayN = (S.dayN || 1) + 1; G.daySnap = statSnap(); }
 function checkVictory() {
   if (S.wonBook || bookPct() < 100) return;
-  S.wonBook = true; setTimeout(showVictory, 900);
+  S.wonBook = true; pSet(showVictory, 900);
   Tel.send('game_completed', { den_level: S.den, play_min: Math.round((S.playTime || 0) / 60) });
 }
 function showVictory() {
@@ -1035,7 +1068,7 @@ function showVictory() {
     <p>${L('Le Livre des recettes est complet à 100 %. Du simple chapardage au festin légendaire, le loup est devenu le plus grand chef fermier du royaume.', 'The Recipe Book is 100% complete. From petty snatching to legendary feasts, the wolf has become the greatest farmer chef in the realm.')}</p>
     <div class="eod-g">${[['🪙', fmt(s.coinsEarned || 0), L('pièces gagnées', 'coins earned')], ['🧺', fmt(s.pick || 0), L('objets chapardés', 'items snatched')], ['🍽️', fmt(s.craft || 0), L('plats cuisinés', 'dishes cooked')], ['🏠', S.den, L('niveau de tanière', 'den level')], ['🐕', s.caught || 0, L('fois attrapé', 'times caught')], ['⏱️', mins + ' min', L('de jeu', 'played')]].map(([e, v, l]) => `<div class="eod-r"><span>${e}</span><b>${v}</b><small>${l}</small></div>`).join('')}</div>
     <button class="btn" data-close>${L('Continuer à jouer', 'Keep playing')}</button></div>`, 'big vic');
-  sfx('legend'); setTimeout(() => sfx('level'), 700); setTimeout(() => sfx('jackpot'), 1400);
+  sfx('legend'); pSet(() => sfx('level'), 700); pSet(() => sfx('jackpot'), 1400);
 }
 
 /* ================= Monde ================= */
@@ -1419,7 +1452,7 @@ function syncBonusDogs(announce) {
     while ((blocked(x, y, 20) || dist(x, y, DEPOSIT.x, DEPOSIT.y) < 520 || RELAYS.some(q => dist(x, y, q.x, q.y) < 350) || inReserved(x, y, 80) || dist(x, y, P.x, P.y) < 400 || (z.water && x > WATER.x - 40)) && t < 150);
     guards.push({ x, y, hx: x, hy: y, zone: zi, state: 'patrol', wx: x, wy: y, face: 1, t: r() * 10, lost: 0, timer: 0, chased: false,
       spd: 1 + z.tier * .03, det: 1 + z.tier * .03, moving: false, bonus: true });
-    if (announce) setTimeout(() => toast(L(`🐕 Un chien de garde de plus patrouille : ${z.ico} ${z.n}. Méfie-toi !`, `🐕 One more guard dog is on patrol: ${z.ico} ${z.n}. Watch out!`), 'bad', 4000), 2200);
+    if (announce) pSet(() => toast(L(`🐕 Un chien de garde de plus patrouille : ${z.ico} ${z.n}. Méfie-toi !`, `🐕 One more guard dog is on patrol: ${z.ico} ${z.n}. Watch out!`), 'bad', 4000), 2200);
   }
 }
 
@@ -1706,7 +1739,7 @@ const tbCost = (t, lv) => { const c = denCost(ZONES[t.zi].lvl), f = [0, .6, 1.6,
 const tbFront = t => ({ x: t.site.x + t.site.w / 2, y: t.site.y + t.site.h + 26 });
 const TB_RES = { coins: '🪙', wood: '🪵', stone: '🪨', bones: '🦴', frag: '🧩', mythseed: '🌠' };
 // fin de chantier : on récolte d'abord la production de l'ancien niveau, puis le niveau monte
-function tbCheck(t, now = Date.now()) {
+function tbCheck(t, now = nowMs()) {
   const st = tbS(t); if (!st.end || now < st.end) return;
   st.lv++; st.end = 0; st.t = now;
   if (G.state === 'play') { toast(L(`${t.e} ${t.n} : niveau ${st.lv} terminé !`, `${t.e} ${t.n}: level ${st.lv} done!`), 'gold', 3800); sfx('legend'); }
@@ -1726,7 +1759,7 @@ function tbCollect(t, quiet) {
     const st = tbS(b); if (!st.lv || !unlocked(b.zi)) continue;
     const r = b.rate(st.lv);
     for (const k in r) { st.acc[k] = (st.acc[k] || 0) + r[k] * 24; const n = Math.floor(st.acc[k]); st.acc[k] -= n; if (n) tot[k] = (tot[k] || 0) + n; }
-    st.t = Date.now();
+    st.t = nowMs();
   }
   const got = [];
   for (const k in tot) {
@@ -1746,13 +1779,13 @@ function tbCollect(t, quiet) {
 function tbBuild(id) {
   const t = TBMAP[id]; if (!t || !unlocked(t.zi)) return; const st = tbS(t); if (st.end || st.lv >= 3) return;
   const c = tbCost(t, st.lv + 1); if (S.coins < c.c || S.wood < c.w || S.stone < c.s) { sfx('no'); return; }
-  S.coins -= c.c; S.wood -= c.w; S.stone -= c.s; st.end = Date.now() + TB_TIME[st.lv + 1] * 1000;
+  S.coins -= c.c; S.wood -= c.w; S.stone -= c.s; st.end = nowMs() + TB_TIME[st.lv + 1] * 1000;
   sfx('level'); toast(L(`🔨 Chantier lancé : ${t.n} niveau ${st.lv + 1} (${fmtDur(TB_TIME[st.lv + 1])})`, `🔨 Construction started: ${t.n} level ${st.lv + 1} (${fmtDur(TB_TIME[st.lv + 1])})`), 'gold', 3500);
   Tel.send('progression_started', { step_id: 'building', building: t.id, level: st.lv + 1, den_level: S.den }); save();
 }
-function tbUpdate() { const now = Date.now(); for (const t of TBS) tbCheck(t, now); }
+function tbUpdate() { const now = nowMs(); for (const t of TBS) tbCheck(t, now); }
 function drawTB(b) {
-  const t = TBMAP[b.id], st = tbS(t), s = t.site, cx = s.x + s.w / 2, bot = s.y + s.h, now = Date.now();
+  const t = TBMAP[b.id], st = tbS(t), s = t.site, cx = s.x + s.w / 2, bot = s.y + s.h, now = nowMs();
   ctx.fillStyle = 'rgba(120,85,45,.28)'; ctx.beginPath(); ctx.ellipse(cx, bot - 6, s.w * .6, 34, 0, 0, TAU); ctx.fill();
   let top = bot - 120;
   if (st.lv) { castShadow(s.x + 10, s.y, s.w - 20, s.h, 80, .22); if (ART[t.art]) top = drawArtW(t.art, cx, bot + 6, s.w * t.sc); }
@@ -1772,7 +1805,7 @@ function drawTB(b) {
   if (st.lv) { const pd = tbPending(t), k = Object.keys(pd).find(k => pd[k] > 0); if (k) { const by = Math.max(top, s.y - 120) - 10 + Math.sin(G.t * 3) * 3; ell(cx, by, 18, 18, '#fff8e6'); ctx.strokeStyle = OUT; ctx.lineWidth = 1.5; ctx.stroke(); drawEmo(TB_RES[k], 22, cx, by); } }
 }
 function tbHTML() {
-  const now = Date.now();
+  const now = nowMs();
   let h = L(`<div class="box" id="s-tb" style="margin-top:14px"><h2>🔨 Grands bâtiments des territoires</h2><p class="sub">Chaque territoire du sud a son chantier. Construis-le, puis améliore-le jusqu'au niveau 3 : il produit tout seul, même quand tu n'es pas là. <b>Une récolte par jour</b> (une journée entière de production) : passe devant n'importe lequel et tu récoltes <b>tous tes grands bâtiments d'un coup</b>.</p></div>`,
     `<div class="box" id="s-tb" style="margin-top:14px"><h2>🔨 Great territory buildings</h2><p class="sub">Each southern territory has a building site. Build it, then upgrade it up to level 3: it produces on its own, even while you're away. <b>One harvest a day</b> (a full day of production): walk past any of them to collect <b>all your great buildings at once</b>.</p></div>`);
   h += '<div class="grid">';
@@ -2166,7 +2199,7 @@ function ctxAction() {
   openWorks(btn.dataset.id);
 }
 function orchardHTML() {
-  const now = Date.now();
+  const now = nowMs();
   let h = L(`<div class="box" id="s-orch" style="margin-top:14px"><h2>🌳 Vergers magiques</h2>
     <p class="sub">Chaque graine spéciale se plante dans son verger et devient un arbre magnifique. Arrose-le, attends, puis reviens réclamer sa récolte. Après la récolte, l'arbre meurt : replante une graine. Chaque verger a ${ORCH_N} emplacements. Plus la graine est rare, plus l'attente est longue et plus la récompense est grosse.</p>
     <p class="sub">Graines : 🔆 <b>${invQ('rareseed')}</b> rare${invQ('rareseed') > 1 ? 's' : ''} · 💠 <b>${invQ('epicseed')}</b> épique${invQ('epicseed') > 1 ? 's' : ''} · 🌟 <b>${invQ('legseed')}</b> légendaire${invQ('legseed') > 1 ? 's' : ''} · 🌠 <b>${invQ('mythseed')}</b> exceptionnelle${invQ('mythseed') > 1 ? 's' : ''} (Palais du Festin, défis, marchand). On les achète au <b>marchand ambulant</b> 🦡 (Garde-manger) ; on en trouve aussi dans les cadeaux.</p>`, `<div class="box" id="s-orch" style="margin-top:14px"><h2>🌳 Magic orchards</h2>
@@ -2196,7 +2229,7 @@ function orchardHTML() {
 }
 function treeHint(t) { if (G.time - (G.lastTreeHint || -9) > 2.5) { G.lastTreeHint = G.time; floatText(P.x, P.y - 64, t, '#fff3c4'); } }
 function treeStep(o, i) {
-  const T = orchS(o).trees[i], sp = treeSpot(o, i), pal = o.pal[i % o.pal.length], sd = info(o.seed), now = Date.now();
+  const T = orchS(o).trees[i], sp = treeSpot(o, i), pal = o.pal[i % o.pal.length], sd = info(o.seed), now = nowMs();
   G.farmCD = .4;
   if (!T.lv) {
     if (invQ(o.seed) <= 0) { treeHint(L(`${sd.e} Il faut une ${sd.n.toLowerCase()} (marchand ambulant)`, `${sd.e} You need a ${sd.n.toLowerCase()} (traveling merchant)`)); return; }
@@ -2431,10 +2464,10 @@ function genMerchant() {
   if (unlocked(OMAP.myth.zi)) offers.push({ k: 'mythseed', n: 1, price: 140, cur: 'b' });
   if (R() < .35 && S.den >= 4) { const k3 = pick(LEG_RES.slice(0, 2)); offers.push({ k: k3, n: 1, price: 12, cur: 'b' }); }
   else { const k3 = pick(pool), n3 = 5 + Math.floor(R() * 4); offers.push({ k: k3, n: n3, price: Math.round(info(k3).v * n3 * 1.8 * f), cur: 'c' }); }
-  S.merchant = { t: Date.now() + 30 * 60000, offers };
+  S.merchant = { t: nowMs() + 30 * 60000, offers };
 }
 function checkMerchant() {
-  if (!S.merchant.offers.length || Date.now() >= S.merchant.t) { genMerchant(); return; }
+  if (!S.merchant.offers.length || nowMs() >= S.merchant.t) { genMerchant(); return; }
   // offres d'une ancienne version (ou verger tout juste débloqué) : on ajoute les graines spéciales qui manquent
   const f = 1 + .4 * (S.den - 1), o = S.merchant.offers, has = k => o.some(x => x.k === k);
   if (S.den >= ZONES[OMAP.epic.zi].lvl && !has('epicseed')) o.push({ k: 'epicseed', n: 1, price: Math.round(2500 * f), cur: 'c' });
@@ -2529,12 +2562,43 @@ if (HAS_TOUCH()) document.body.classList.add('touch');
 addEventListener('mousedown', e => { const b = e.target.closest && e.target.closest('button, .btn'); if (b) e.preventDefault(); }, true);
 addEventListener('scroll', () => { if (scrollX || scrollY) scrollTo(0, 0); });
 document.body.addEventListener('scroll', () => { if (document.body.scrollTop) document.body.scrollTop = 0; });
-// sécurité : si la plateforme a mis le jeu en pause et n'a jamais envoyé la reprise, un appui du joueur sur le jeu
-// (page visible, aucune pub ouverte) le relance
-addEventListener('pointerdown', () => {
-  if (G.interOpen && performance.now() - (G.interAt || 0) > 30000) G.interOpen = false; // pub « ouverte » sans fermeture annoncée
-  if (G.platPause && !G.adPause && !G.interOpen && !document.hidden) resumeAfterAd();
-}, true);
+// pub « ouverte » dont la fermeture n'a jamais été annoncée : un appui la lève au bout de 30 s (jamais une pause de la plateforme)
+addEventListener('pointerdown', () => { if (G.interOpen && performance.now() - (G.interAt || 0) > 30000) { G.interOpen = false; applyMute(); } }, true);
+// pendant une pause : aucune commande (souris, doigt, clavier, molette)
+['pointerdown', 'mousedown', 'touchstart', 'click', 'keydown', 'input', 'wheel', 'touchmove'].forEach(ev => addEventListener(ev, e => {
+  if (!platformHold()) return;
+  e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+}, { capture: true, passive: false }));
+// la molette ne fait jamais défiler la page autour du jeu : seulement les menus du jeu
+addEventListener('wheel', e => {
+  const t = e.target.closest && e.target.closest('.tabs');
+  if (t && !e.deltaX) t.scrollLeft += e.deltaY;
+  const b = e.target.closest && e.target.closest('.content, .popbox, .vic-box');
+  if ((!b || b.scrollHeight <= b.clientHeight) && e.cancelable) e.preventDefault();
+}, { passive: false });
+/* Barre de défilement du jeu (celle du navigateur est masquée partout) : menus et fenêtres, à la souris */
+const SBARS = [['#modal', '#panel-content'], ['#popup', '#popbox']].map(([w, b]) => {
+  const el = document.createElement('div'); el.className = 'sbar'; el.innerHTML = '<i></i>'; $(w).appendChild(el);
+  const o = { wrap: $(w), box: $(b), el, th: el.firstChild, y0: null, s0: 0 };
+  const ratio = () => (o.box.scrollHeight - o.box.clientHeight) / Math.max(1, el.clientHeight - o.th.offsetHeight);
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation(); el.setPointerCapture(e.pointerId);
+    if (e.target !== o.th) o.box.scrollTop = (e.clientY - el.getBoundingClientRect().top - o.th.offsetHeight / 2) * ratio();
+    o.y0 = e.clientY; o.s0 = o.box.scrollTop;
+  });
+  el.addEventListener('pointermove', e => { if (o.y0 !== null) o.box.scrollTop = o.s0 + (e.clientY - o.y0) * ratio(); });
+  ['pointerup', 'pointercancel'].forEach(ev => el.addEventListener(ev, () => { o.y0 = null; }));
+  el.addEventListener('click', e => e.stopPropagation());
+  o.box.addEventListener('scroll', () => sbarOne(o), { passive: true });
+  return o;
+});
+function sbarOne(o) {
+  const b = o.box, on = !o.wrap.classList.contains('hidden') && b.scrollHeight > b.clientHeight + 2;
+  o.el.style.display = on ? 'block' : 'none'; if (!on) return;
+  const r = b.getBoundingClientRect(), H = r.height - 16, h = Math.max(36, H * b.clientHeight / b.scrollHeight);
+  o.el.style.left = (r.right - 13) + 'px'; o.el.style.top = (r.top + 8) + 'px'; o.el.style.height = H + 'px';
+  o.th.style.height = h + 'px'; o.th.style.transform = `translateY(${(H - h) * b.scrollTop / (b.scrollHeight - b.clientHeight)}px)`;
+}
 addEventListener('contextmenu', e => e.preventDefault());
 // indication de touche clavier, seulement sur ordinateur
 const kh = k => document.body.classList.contains('touch') ? '' : ` (${k})`;
@@ -3663,7 +3727,7 @@ function drawOrchardOne(o, vx0, vy0, vx1, vy1) {
 function drawMagicTree([o, i]) {
   const T = orchS(o).trees[i]; if (!T.lv) return;
   { const sp0 = treeSpot(o, i); light(sp0.x, sp0.y - 80, 120 * o.scale, o.aura); }
-  const sp = treeSpot(o, i), pal = o.pal[i % o.pal.length], now = Date.now(), ready = T.w && now >= T.t;
+  const sp = treeSpot(o, i), pal = o.pal[i % o.pal.length], now = nowMs(), ready = T.w && now >= T.t;
   const pr = T.w ? Math.max(0, Math.min(1, 1 - (T.t - now) / o.day)) : 0;
   const s = (.45 + T.lv * .042) * (.92 + pr * .08) * o.scale, x = sp.x, y = sp.y, sw = Math.sin(G.t * 1.1 + i * 1.7) * 2.5 * s;
   if (ready || o.mult > 1) {
@@ -4740,7 +4804,7 @@ function applyUI() {
     el.classList.toggle('ui-off', !on);
     if (on && !S.uiSeen[sel]) {
       S.uiSeen[sel] = 1;
-      if (!G.uiQuiet && G.state === 'play' && was === false) { el.classList.add('ui-new'); setTimeout(() => el.classList.remove('ui-new'), 4000); if (name) toast(L(`✨ Nouveau : ${name}`, `✨ New: ${name}`), 'gold', 3200); }
+      if (!G.uiQuiet && G.state === 'play' && was === false) { el.classList.add('ui-new'); pSet(() => el.classList.remove('ui-new'), 4000); if (name) toast(L(`✨ Nouveau : ${name}`, `✨ New: ${name}`), 'gold', 3200); }
     }
   }
   G.uiQuiet = false;
@@ -4790,12 +4854,12 @@ function toast(txt, cls = '', dur = 2800) {
   const box = $('#toasts'), small = SMALL_UI();
   // le même message déjà affiché : on le prolonge au lieu d'en empiler un deuxième
   const same = [...box.children].find(c => c.dataset.txt === txt && !c.classList.contains('out'));
-  if (same && dur < 15000) { clearTimeout(+same.dataset.tm); same.dataset.tm = setTimeout(() => { same.classList.add('out'); setTimeout(() => same.remove(), 400); }, small ? Math.max(1800, dur * .75) : dur); return same; }
+  if (same && dur < 15000) { pClear(+same.dataset.tm); same.dataset.tm = pSet(() => { same.classList.add('out'); pSet(() => same.remove(), 400); }, small ? Math.max(1800, dur * .75) : dur); return same; }
   const el = document.createElement('div'); el.className = 'toast ' + cls; el.textContent = txt; el.dataset.txt = txt; box.appendChild(el);
   if (dur >= 15000) el.dataset.sticky = '1';   // une offre longue (ex. « Tout arroser ») n'est pas chassée par les autres messages
   while (box.children.length > (small ? 2 : 3)) { const old = [...box.children].find(c => !c.dataset.sticky) || box.firstChild; old.remove(); }
   if (small && dur < 15000) dur = Math.max(1800, dur * .75);
-  el.dataset.tm = setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, dur);
+  el.dataset.tm = pSet(() => { el.classList.add('out'); pSet(() => el.remove(), 400); }, dur);
   toastPlace();
   return el;
 }
@@ -5106,7 +5170,7 @@ function renderPanel() {
       const lock = f.id !== 'home' && !unlocked(f.zi), N = f.id === 'home' ? PLOT_N : FIELD_N;
       const cs = f.id === 'home' ? CROPS : CROPS.filter(c => c.zi === f.zi);
       h += `<div class="wcard ${lock ? 'locked' : ''}"><div class="top"><div class="ic">${f.id === 'home' ? '🏡' : ZONES[f.zi].ico}</div><div style="flex:1"><b>${f.name}</b> <span class="lv">${lock ? L('🔒 Tanière niv ', '🔒 Den level ') + ZONES[f.zi].lvl : L(`${f.own}/${N} parcelles`, `${f.own}/${N} plots`)}</span></div>
-        ${!lock && f.own < N ? (() => { const c2 = f.id === 'home' ? plotCost(f.own) : fieldPlotCost(f.zi, f.own); return L(`<button class="btn small orange" data-act="buyplot" data-id="${f.id}" ${S.coins >= c2 ? '' : 'disabled'}>＋ Parcelle 🪙 ${fmt(c2)}</button>${S.coins < c2 && Date.now() > (S.adCD.plot || 0) ? `<button class="btn small purple" data-act="plotad" data-id="${f.id}">▶ Débloquer maintenant (pub)</button>` : ''}`, `<button class="btn small orange" data-act="buyplot" data-id="${f.id}" ${S.coins >= c2 ? '' : 'disabled'}>＋ Plot 🪙 ${fmt(c2)}</button>${S.coins < c2 && Date.now() > (S.adCD.plot || 0) ? `<button class="btn small purple" data-act="plotad" data-id="${f.id}">▶ Unlock now (ad)</button>` : ''}`); })() : ''}</div>
+        ${!lock && f.own < N ? (() => { const c2 = f.id === 'home' ? plotCost(f.own) : fieldPlotCost(f.zi, f.own); return L(`<button class="btn small orange" data-act="buyplot" data-id="${f.id}" ${S.coins >= c2 ? '' : 'disabled'}>＋ Parcelle 🪙 ${fmt(c2)}</button>${S.coins < c2 && nowMs() > (S.adCD.plot || 0) ? `<button class="btn small purple" data-act="plotad" data-id="${f.id}">▶ Débloquer maintenant (pub)</button>` : ''}`, `<button class="btn small orange" data-act="buyplot" data-id="${f.id}" ${S.coins >= c2 ? '' : 'disabled'}>＋ Plot 🪙 ${fmt(c2)}</button>${S.coins < c2 && nowMs() > (S.adCD.plot || 0) ? `<button class="btn small purple" data-act="plotad" data-id="${f.id}">▶ Unlock now (ad)</button>` : ''}`); })() : ''}</div>
         <div class="row">${cs.map(c => { const av = f.id === 'home' ? cropAvail(c) : !lock; return `<button class="seed ${f.sel === c.id ? 'on' : ''}" data-act="seed" data-id="${f.id}:${c.id}" ${av ? '' : 'disabled'} title="${c.n}">${c.e}<small>${av ? c.n : '🔒'}</small><i>${fmtT(growTime(c) * 3)}</i></button>`; }).join('')}</div></div>`;
     }
     h += L(`<h3>Outils de la ferme</h3><div class="grid">`, `<h3>Farm tools</h3><div class="grid">`);
@@ -5200,7 +5264,7 @@ function renderPanel() {
   if (curPanel === 'pantry') {
     checkMerchant();
     h += L(`<button class="btn purple small" data-act="tab" data-id="troc" style="margin:0 0 10px">🔄 Magasin de troc : échange tes produits</button>`, `<button class="btn purple small" data-act="tab" data-id="troc" style="margin:0 0 10px">🔄 Barter shop: trade your products</button>`);
-    const left = Math.max(0, (S.merchant.t - Date.now()) / 1000);
+    const left = Math.max(0, (S.merchant.t - nowMs()) / 1000);
     h += L(`<div class="box den-head" id="s-merch" style="margin-top:18px"><div class="den-ico">🦡</div><div style="flex:1"><h2>Marchand ambulant</h2><p class="sub">Achète-lui des ingrédients rares et des graines spéciales : <b>rares 🔆</b>, <b>épiques 💠</b> et <b>légendaires 🌟</b>. Chacune se plante dans son verger magique et devient un arbre qui donne des pièces. Il se trouve à côté du Jardin du Royaume.</p>
       <p class="sub">Nouvelles offres dans <b>${fmtT(left)}</b>.</p></div></div>
       <div class="row" style="margin:10px 0"><button class="btn purple small" data-act="merchreroll" ${G.time - (G.lastMerchAd || -999) > 120 ? '' : 'disabled'}>🔄 Faire revenir le marchand maintenant ▶ pub</button></div><div class="grid">`, `<div class="box den-head" id="s-merch" style="margin-top:18px"><div class="den-ico">🦡</div><div style="flex:1"><h2>Traveling merchant</h2><p class="sub">Buy rare ingredients and special seeds from him: <b>rare 🔆</b>, <b>epic 💠</b> and <b>legendary 🌟</b>. Each one is planted in its magic orchard and becomes a tree that gives coins. He stands next to the Royal Garden.</p>
@@ -5426,7 +5490,7 @@ $('#panel-content').addEventListener('click', e => {
   if (act === 'buildad') Platform.rewarded(() => { const w = S.works[id]; if (w) { if (w.build > 0) w.build = .01; if (w.up > 0) w.up = .01; tickBuild(.02); renderPanel(); } });
   if (act === 'grow10') { G.lastGrowAd = G.time; Platform.rewarded(() => { const n = speedCrops(600); toast(L(`⏩ ${n} culture${n > 1 ? 's' : ''} avancée${n > 1 ? 's' : ''} de 10 minutes !`, `⏩ ${n} crop${n > 1 ? 's' : ''} sped up by 10 minutes!`), 'gold'); renderPanel(); }); }
   if (act === 'seedad') { G.lastSeedAd = G.time; Platform.rewarded(() => { const n = WEV.adx3 ? 2 : 1; addInv('rareseed', n); toast(L(`🔆 +${n} Graine${n > 1 ? 's' : ''} rare${n > 1 ? 's' : ''} !`, `🔆 +${n} Rare seed${n > 1 ? 's' : ''}!`), 'gold'); renderPanel(); }); }
-  if (act === 'plotad') Platform.rewarded(() => { S.adCD.plot = Date.now() + 20 * 60000; if (id === 'home') { if (S.plotsOwned < PLOT_N) S.plotsOwned++; } else { const st = S.fields[id]; if (st.own < FIELD_N) st.own++; } toast(L('🌾 Parcelle débloquée !', '🌾 Plot unlocked!'), 'gold'); renderPanel(); });
+  if (act === 'plotad') Platform.rewarded(() => { S.adCD.plot = nowMs() + 20 * 60000; if (id === 'home') { if (S.plotsOwned < PLOT_N) S.plotsOwned++; } else { const st = S.fields[id]; if (st.own < FIELD_N) st.own++; } toast(L('🌾 Parcelle débloquée !', '🌾 Plot unlocked!'), 'gold'); renderPanel(); });
   if (act === 'buydeco') buyDeco(id);
   if (act === 'buyoffer') buyOffer(+id);
   if (act === 'buymeat') buyMeat(+id || 1);
@@ -5481,9 +5545,9 @@ function upgradeDen() {
   S.coins -= c.c; S.wood -= c.w; S.stone -= c.s; S.den++;
   syncBonusDogs(true);
   sfx('level'); toast(L(`🏠 Tanière niveau ${S.den} !`, `🏠 Den level ${S.den}!`), 'gold'); confetti(DEN.x + DEN.w / 2, DEN.y, 60);
-  ZONES.forEach((z, zi) => { if (z.lvl === S.den) setTimeout(() => { const cs = CROPS.filter(c => c.zi === zi); toast(L(`🗺️ Nouveau territoire : ${z.ico} ${z.n} !${cs.length ? ' Nouvelles cultures : ' + cs.map(c => c.e + ' ' + c.n).join(', ') : ''}`, `🗺️ New territory: ${z.ico} ${z.n}!${cs.length ? ` New crops: ${cs.map(c => c.e + ' ' + c.n).join(', ')}` : ''}`), 'legend', 5000); sfx('legend'); }, 600); });
-  RELAYS.forEach(r => { if (ZONES[r.zi].lvl === S.den) setTimeout(() => toast(L(`🏠 Nouveau terrier relais (${r.n}) : tu peux y déposer ton butin !`, `🏠 New relay burrow (${r.n}): you can drop off your loot there!`), 'gold', 4500), 1400); });
-  if (!ZONES.some(z => z.lvl === S.den) && S.den > 10) setTimeout(() => toast(L(`✨ Bonus global de la tanière : +${Math.round((denBoost() - 1) * 100)} % production et cultures !`, `✨ Den global bonus: +${Math.round((denBoost() - 1) * 100)}% production and crops!`), 'legend', 4000), 600);
+  ZONES.forEach((z, zi) => { if (z.lvl === S.den) pSet(() => { const cs = CROPS.filter(c => c.zi === zi); toast(L(`🗺️ Nouveau territoire : ${z.ico} ${z.n} !${cs.length ? ' Nouvelles cultures : ' + cs.map(c => c.e + ' ' + c.n).join(', ') : ''}`, `🗺️ New territory: ${z.ico} ${z.n}!${cs.length ? ` New crops: ${cs.map(c => c.e + ' ' + c.n).join(', ')}` : ''}`), 'legend', 5000); sfx('legend'); }, 600); });
+  RELAYS.forEach(r => { if (ZONES[r.zi].lvl === S.den) pSet(() => toast(L(`🏠 Nouveau terrier relais (${r.n}) : tu peux y déposer ton butin !`, `🏠 New relay burrow (${r.n}): you can drop off your loot there!`), 'gold', 4500), 1400); });
+  if (!ZONES.some(z => z.lvl === S.den) && S.den > 10) pSet(() => toast(L(`✨ Bonus global de la tanière : +${Math.round((denBoost() - 1) * 100)} % production et cultures !`, `✨ Den global bonus: +${Math.round((denBoost() - 1) * 100)}% production and crops!`), 'legend', 4000), 600);
   checkAch(); save(); Platform.happy();
   Tel.send('progression_completed', { step_id: 'den', step_index: S.den, den_level: S.den, play_min: Math.round(S.playTime / 60) });
   G.adOwed = true;   // pub à la prochaine fermeture de menu
@@ -5519,7 +5583,7 @@ function pupGuard(g) {
   g.state = 'eat'; g.timer = 2.6 + .5 * n; g.chased = false; g.moving = false;
   floatText(P.x, P.y - 70, L('🐺 Wouf ! Tes louveteaux te protègent', '🐺 Woof! Your pups protect you'), '#ffd34a', 1.1);
   floatText(g.x, g.y - 50, '😵', '#fff', 1.3);
-  tone(520, .09, 'square', .06); setTimeout(() => tone(620, .1, 'square', .06), 110);
+  tone(520, .09, 'square', .06); pSet(() => tone(620, .1, 'square', .06), 110);
   track('pupBark'); return true;
 }
 // noms des louveteaux (26/12) : choisis par le joueur, gardés seulement dans sa sauvegarde (jamais envoyés ailleurs)
@@ -5653,7 +5717,7 @@ function updatePup(dt) {
   const sp = PUP.near ? 80 : 38; PUP.x += dx / d * Math.min(d, sp * dt); PUP.y += dy / d * Math.min(d, sp * dt); PUP.moving = true; if (Math.abs(dx) > 1) PUP.face = dx > 0 ? 1 : -1;
 }
 const fmtH = ms => { const h = Math.max(0, Math.ceil(ms / 3600e3)); return h >= 24 ? L(`${Math.floor(h / 24)} j ${h % 24} h`, `${Math.floor(h / 24)}d ${h % 24}h`) : `${h} h`; };
-const pupLeft = () => S.pup ? PUP_HUNGER - (Date.now() - (S.pupFed || Date.now())) : Infinity;
+const pupLeft = () => S.pup ? PUP_HUNGER - (nowMs() - (S.pupFed || nowMs())) : Infinity;
 const pupRetN = () => { const dn = dayNum(), r = S.pupRet || { last: 0, n: 0 }; return r.last === dn || r.last === dn - 1 ? r.n : 0; };
 const MEAT_PRICE = () => Math.round(60 * (1 + .4 * (S.den - 1)));
 // plus de 2 jours sans manger : le louveteau repart dans la forêt chercher à manger
@@ -5670,7 +5734,7 @@ function countPupReturn() {
   if (r.last === dn) return;
   r.n = r.last === dn - 1 ? r.n + 1 : 1; r.last = dn; save();
   if (r.n < PUP_DAYS) { toast(L(`Retour du louveteau : jour ${r.n}/${PUP_DAYS}. Reviens demain !`, `Pup's return: day ${r.n}/${PUP_DAYS}. Come back tomorrow!`), 'gold', 3600); return; }
-  S.pup = dn; S.pupGone = 0; S.pupFed = Date.now(); S.pupMeat += 1; save(true);
+  S.pup = dn; S.pupGone = 0; S.pupFed = nowMs(); S.pupMeat += 1; save(true);
   Tel.send('pup_returned', { days: r.n });
   popup(L(`<img src="img/wolf.png?v=${ART_V}" alt="" style="height:96px;transform:scale(.8)"><h2>Ton louveteau est revenu !</h2><p>Tu es revenu ${PUP_DAYS} jours de suite : il a retrouvé le chemin de la bergerie. Le marchand t'offre un morceau de viande pour fêter ça.</p><p class="sub">N'oublie pas : de la viande au moins tous les 2 jours.</p>`,
     `<img src="img/wolf.png?v=${ART_V}" alt="" style="height:96px;transform:scale(.8)"><h2>Your pup is back!</h2><p>You came back ${PUP_DAYS} days in a row: it found its way back to the sheepfold. The merchant gives you a piece of meat to celebrate.</p><p class="sub">Don't forget: meat at least every 2 days.</p>`),
@@ -5679,7 +5743,7 @@ function countPupReturn() {
 function feedPup() {
   if (!S.pup) return;
   if (S.pupMeat < 1) { sfx('no'); toast(L('Tu n\'as pas de viande : achète-en chez le marchand ambulant !', "You have no meat: buy some from the traveling merchant!"), 'bad', 3200); openPanel('merchant'); return; }
-  const wasStarving = pupLeft() <= 0; S.pupMeat--; S.pupFed = Date.now(); G.pupStarveSaid = false; if (wasStarving) PUP.near = false; sfx('legend'); PUPS.forEach(q => q.sleep = 0);
+  const wasStarving = pupLeft() <= 0; S.pupMeat--; S.pupFed = nowMs(); G.pupStarveSaid = false; if (wasStarving) PUP.near = false; sfx('legend'); PUPS.forEach(q => q.sleep = 0);
   for (let i = 0; i < 14; i++) G.parts.push({ x: PUP.x + (R() - .5) * 20, y: PUP.y - 30, vx: (R() - .5) * 60, vy: -50 - R() * 30, t: 0, life: 1, c: i % 2 ? '#ff7a9a' : '#ffd34a', s: 3, g: 40 });
   toast(pupCount() > 1 ? L(`Miam ! Tes ${pupCount()} louveteaux sont rassasiés pour 2 jours. (viande restante : ${S.pupMeat})`, `Yum! Your ${pupCount()} pups are full for 2 days. (meat left: ${S.pupMeat})`) : L(`Miam ! Ton louveteau est rassasié pour 2 jours. (viande restante : ${S.pupMeat})`, `Yum! Your pup is full for 2 days. (meat left: ${S.pupMeat})`), 'legend', 3200);
   Tel.send('pup_fed', { meat: Math.min(99, S.pupMeat) }); updateHUD(); save();
@@ -5692,7 +5756,7 @@ function buyMeat(n) {
 // 7 jours de suite : le louveteau arrive (appelé quand la série du jour est comptée)
 function checkPup() {
   if (S.pup || S.pupGone || S.daily.streak < PUP_DAYS) return;
-  S.pup = dayNum(); S.pupFed = Date.now(); S.pupMeat += 1; save(true);
+  S.pup = dayNum(); S.pupFed = nowMs(); S.pupMeat += 1; save(true);
   Tel.send('pup_unlocked', { streak: Math.min(S.daily.streak, 99) });
   popup(L(`<img src="img/wolf.png?v=${ART_V}" alt="" style="height:96px;transform:scale(.8)"><h2>Un bébé loup est arrivé !</h2><p>Tu es revenu <b>${PUP_DAYS} jours de suite</b> : un adorable louveteau s'est installé dans la <b>bergerie</b>, à droite de la route près de ta tanière.</p><p><b>Attention</b> : il faut le <b>nourrir avec de la viande au moins tous les 2 jours</b>. La viande s'achète chez le <b>marchand ambulant</b>. Le marchand t'offre déjà un premier morceau.</p><p class="sub">Il ne s'en va jamais, mais s'il a faim depuis plus de 2 jours, il ne t'apporte plus d'os dorés tant qu'il n'a pas mangé. Chaque jour, quand tu lui rends visite, il t'apporte 3 os dorés.</p>`,
     `<img src="img/wolf.png?v=${ART_V}" alt="" style="height:96px;transform:scale(.8)"><h2>A baby wolf has arrived!</h2><p>You came back <b>${PUP_DAYS} days in a row</b>: an adorable pup has moved into the <b>sheepfold</b>, to the right of the road near your den.</p><p><b>Careful</b>: you must <b>feed it meat at least every 2 days</b>. Meat is sold by the <b>traveling merchant</b>, who gives you a first piece for free.</p><p class="sub">It never leaves, but if it has been hungry for more than 2 days, it stops bringing you golden bones until it eats. Every day you visit, it brings you 3 golden bones.</p>`),
@@ -5702,8 +5766,8 @@ function showDaily() {
   const dn = dayNum();
   if (S.daily.claimed === dn) return;
   if (S.daily.last !== dn) { S.daily.streak = S.daily.last === dn - 1 ? S.daily.streak + 1 : 1; S.daily.last = dn; checkAch(); }
-  if (!S.pup && S.daily.streak >= PUP_DAYS) setTimeout(checkPup, 50);
-  else if (S.pup && S.daily.streak >= PUP_DAYS && S.daily.streak % PUP_DAYS === 0) setTimeout(addPup, 60);
+  if (!S.pup && S.daily.streak >= PUP_DAYS) pSet(checkPup, 50);
+  else if (S.pup && S.daily.streak >= PUP_DAYS && S.daily.streak % PUP_DAYS === 0) pSet(addPup, 60);
   const day = (S.daily.streak - 1) % 30 + 1, r = calReward(day);
   let cells = '';
   for (let d = 1; d <= 30; d++) { const c = calReward(d); cells += L(`<div class="day ${d < day ? 'past' : d === day ? 'cur' : ''} ${[7, 14, 21, 30].includes(d) ? 'big' : ''}">J${d}<div class="de">${d < day ? '✅' : c.e}</div></div>`, `<div class="day ${d < day ? 'past' : d === day ? 'cur' : ''} ${[7, 14, 21, 30].includes(d) ? 'big' : ''}">D${d}<div class="de">${d < day ? '✅' : c.e}</div></div>`); }
@@ -5740,11 +5804,15 @@ function genQuests() {
 function resize() {
   DPR = Math.max(1, Math.min(document.body.classList.contains('touch') ? 1.5 : 2, window.devicePixelRatio || 1) * (G.qual || 1)); VW = innerWidth; VH = innerHeight;
   cvs.width = Math.round(VW * DPR); cvs.height = Math.round(VH * DPR); cvs.style.width = VW + 'px'; cvs.style.height = VH + 'px';
-  SCALE = clamp(Math.min(VW / 980, VH / 640), .58, 1.3);
+  SCALE = clamp(Math.min(VW / 980, VH / 640), .58, 1.3); G.holdDraw = true;
 }
 addEventListener('resize', resize);
 let last = performance.now();
 function frame(now) {
+  holdSync();
+  // pause de la plateforme ou pub : l'image reste figée, rien n'avance
+  if (clkAt) { last = now; if (G.holdDraw) { G.holdDraw = false; render(); } Tel.tick(); Tel.frame(performance.now(), false); requestAnimationFrame(frame); return; }
+  if ((G.sbT = (G.sbT || 0) + 1) % 6 === 0) SBARS.forEach(sbarOne);
   const rawDt = (now - last) / 1000, dt = Math.min(.05, rawDt); last = now;
   G.t += dt;
   // qualité adaptative : si l'appareil peine (moins de ~40 images/s pendant 4 s), on baisse la résolution de rendu
@@ -5786,7 +5854,7 @@ function startGame() {
   genQuests(); updateHUD(); updateBadges(); drawMinimap();
   checkOffline();
   checkPupHunger(); countPupReturn();
-  if (S.pup && pupLeft() < 24 * 3600e3) setTimeout(() => toast(L(`Ton louveteau a faim : nourris-le dans moins de ${fmtH(pupLeft())} (viande chez le marchand).`, `Your pup is hungry: feed it within ${fmtH(pupLeft())} (meat at the merchant).`), 'gold', 4500), 1500);
+  if (S.pup && pupLeft() < 24 * 3600e3) pSet(() => toast(L(`Ton louveteau a faim : nourris-le dans moins de ${fmtH(pupLeft())} (viande chez le marchand).`, `Your pup is hungry: feed it within ${fmtH(pupLeft())} (meat at the merchant).`), 'gold', 4500), 1500);
   // calendrier : tout de suite pour un joueur qui revient, après 3 min de jeu pour une nouvelle partie
   if (S.intro >= 3 && S.playTime >= 180) showDaily(); else G.calPending = true;
   S.guideSeen = true;      // plus de fenêtre « Besoin d'aide ? » : le tuto se fait en jouant, le bouton ❓ arrive ensuite
@@ -5798,7 +5866,7 @@ function startGame() {
 addEventListener('pagehide', () => { try { Tel.exit(); } catch (e) { } });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { save(true); if (G.state === 'play') Platform.stop(); if (AC) AC.suspend(); }
-  else { if (G.state === 'play') Platform.start(); if (AC) AC.resume(); Platform.resync(); }
+  else { if (G.state === 'play') Platform.start(); if (AC && !platformHold()) AC.resume(); Platform.resync(); }
 });
 // jeu laissé affiché sans y toucher (3 min) : on revérifie aussi au premier geste
 { let last = Date.now(); const act = () => { const n = Date.now(); if (n - last > 180000) Platform.resync(); last = n; }; addEventListener('pointerdown', act, true); addEventListener('keydown', act, true); }
@@ -5807,6 +5875,7 @@ addEventListener('pagehide', () => save(true));
 document.addEventListener('freeze', () => save(true));
 
 async function init() {
+  { const h = document.createElement('div'); h.id = 'hold'; h.innerHTML = `<b>${L('Pause', 'Paused')}</b>`; document.body.appendChild(h); }
   // 1. le SDK d'abord, avant de charger quoi que ce soit du jeu
   await Platform.init();
   Platform.progress(10);
