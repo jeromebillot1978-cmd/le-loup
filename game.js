@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.11.0';
+const GAME_VERSION = '1.11.1';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -5710,7 +5710,7 @@ function drawBergGround(vx0, vy0, vx1, vy1) {
   ctx.font = '700 11px system-ui,"Segoe UI",Roboto,sans-serif'; ctx.fillStyle = '#ffe3a0';
   const hl = pupLeft(), hungry = S.pup && hl < 12 * 3600e3;
   if (hungry) ctx.fillStyle = Math.floor(G.t * 2) % 2 ? '#ff9a7a' : '#ffd0b0';
-  ctx.fillText(S.pup ? (hl <= 0 ? L('Affamé ! Nourris-le pour retrouver les os dorés', 'Starving! Feed it to get golden bones back') : hungry ? L(`Il a faim ! Nourris-le (reste ${fmtH(hl)})`, `It's hungry! Feed it (${fmtH(hl)} left)`) : L(`Rassasié · à nourrir dans ${fmtH(hl)}`, `Full · feed it within ${fmtH(hl)}`))
+  ctx.fillText(S.pup ? (hl <= 0 ? L('Affamé ! Nourris-le pour retrouver les os dorés', 'Starving! Feed it to get golden bones back') : hungry ? L(`Il a faim ! Nourris-le (reste ${fmtH(hl)})`, `It's hungry! Feed it (${fmtH(hl)} left)`) : pupNextIn() >= 0 && G.t % 8 < 4 ? (pupNextIn() > 1 ? L(`Prochain bébé loup dans ${pupNextIn()} jours`, `Next baby wolf in ${pupNextIn()} days`) : L('Prochain bébé loup : demain !', 'Next baby wolf: tomorrow!')) : L(`Rassasié · à nourrir dans ${fmtH(hl)}`, `Full · feed it within ${fmtH(hl)}`))
     : S.pupGone ? L(`Il revient dans ${PUP_DAYS - pupRetN()} jour${PUP_DAYS - pupRetN() > 1 ? 's' : ''} de suite`, `Back after ${PUP_DAYS - pupRetN()} more day${PUP_DAYS - pupRetN() > 1 ? 's' : ''} in a row`)
     : L(`Série de connexion : ${Math.min(PUP_DAYS, curStreak())}/${PUP_DAYS} jours`, `Login streak: ${Math.min(PUP_DAYS, curStreak())}/${PUP_DAYS} days`), sx, B.y + 17);
 }
@@ -5765,10 +5765,18 @@ function movePup(Q, B, near, inside, dt) {
   if (d < 3) { Q.moving = false; Q.wait = .8 + R() * 2.5; if (near && inside) { Q.tx = clamp(P.x + (R() - .5) * 90, B.x + 30, B.x + B.w - 30); Q.ty = clamp(P.y + 10 + (R() - .5) * 40, B.y + 60, B.y + B.h - 18); Q.wait = .4 + R() * .6; } return; }
   const sp = near ? 80 : 38; Q.x += dx / d * Math.min(d, sp * dt); Q.y += dy / d * Math.min(d, sp * dt); Q.moving = true; if (Math.abs(dx) > 1) Q.face = dx > 0 ? 1 : -1;
 }
-// un nouveau louveteau rejoint la portée (appelé quand la série du jour atteint un multiple de 3)
+// jours restants avant le prochain louveteau (0 = il est dû, -1 = portée complète) :
+// un par tranche de 3 jours de série ; sinon 3 jours après le dernier arrivé, avec au moins 3 jours de suite
+function pupNextIn() {
+  const n = pupCount(), st = curStreak(); if (n >= PUP_MAX) return -1;
+  if (!n) return Math.max(0, PUP_DAYS - st);
+  if (Math.floor(st / PUP_DAYS) > n) return 0;
+  return Math.max(0, PUP_DAYS - st, PUP_DAYS - (dayNum() - Math.max(S.pup, S.pupAdd || 0)));
+}
+// un nouveau louveteau rejoint la portée dès qu'il est dû (vérifié à l'ouverture et toutes les 5 s)
 function addPup() {
   const dn = dayNum();
-  if (!S.pup || S.pup === dn || S.pupAdd === dn || pupCount() >= PUP_MAX || S.daily.streak < PUP_DAYS || S.daily.streak % PUP_DAYS) return;
+  if (!S.pup || S.daily.last !== dn || pupNextIn() !== 0) return;
   S.pupN = pupCount() + 1; S.pupAdd = dn; S.pupMeat += 1; save(true);
   const bd = BANDANAS[S.pupN - 1], Q = PUPS[S.pupN - 1]; Q.x = BERG.x + 120; Q.y = BERG.y + 130;
   Tel.send('pup_unlocked', { streak: Math.min(S.daily.streak, 99), pups: S.pupN });
@@ -5778,7 +5786,7 @@ function addPup() {
 }
 // petit comportement du louveteau, et accueil quand le loup entre dans l'enclos
 function updatePup(dt) {
-  G.pupChk = (G.pupChk || 0) - dt; if (G.pupChk <= 0) { G.pupChk = 5; checkPupHunger(); countPupReturn(); }
+  G.pupChk = (G.pupChk || 0) - dt; if (G.pupChk <= 0) { G.pupChk = 5; checkPupHunger(); countPupReturn(); addPup(); }
   const B = BERG, inside = inRect(P.x, P.y, { x: B.x - 20, y: B.y + 10, w: B.w + 40, h: B.h + 30 });
   if (inside && !PUP.near) {
     PUP.near = true;
@@ -5849,7 +5857,7 @@ function showDaily() {
   if (S.daily.claimed === dn) return;
   if (S.daily.last !== dn) { S.daily.streak = S.daily.last === dn - 1 ? S.daily.streak + 1 : 1; S.daily.last = dn; checkAch(); }
   if (!S.pup && S.daily.streak >= PUP_DAYS) pSet(checkPup, 50);
-  else if (S.pup && S.daily.streak >= PUP_DAYS && S.daily.streak % PUP_DAYS === 0) pSet(addPup, 60);
+  else if (S.pup) pSet(addPup, 60);
   const day = (S.daily.streak - 1) % 30 + 1, r = calReward(day);
   let cells = '';
   for (let d = 1; d <= 30; d++) { const c = calReward(d); cells += L(`<div class="day ${d < day ? 'past' : d === day ? 'cur' : ''} ${[7, 14, 21, 30].includes(d) ? 'big' : ''}">J${d}<div class="de">${d < day ? '✅' : c.e}</div></div>`, `<div class="day ${d < day ? 'past' : d === day ? 'cur' : ''} ${[7, 14, 21, 30].includes(d) ? 'big' : ''}">D${d}<div class="de">${d < day ? '✅' : c.e}</div></div>`); }

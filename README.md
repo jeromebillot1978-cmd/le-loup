@@ -286,3 +286,4 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - 3 louveteaux au maximum, après 3, 6 puis 9 jours de suite (`PUP_DAYS`, `PUP_MAX`). Rouge : ramasse la pluie d'or. Bleu : suit le loup et arrête les chiens. Vert : court et saute autour de la bergerie.
 - Siestes dans la bergerie (`PUP_REST`, `PUP_AWAKE`) : 40 s après la pluie d'or, 45 s toutes les 4 min pour le gardien, 25 s toutes les minutes pour le joueur. Affamés, ils restent au nid.
 - Pluie d'or : le compteur, l'annonce et la bannière sont de nouveau remis à zéro à chaque averse (la ligne était avalée par un commentaire).
+- 1.11.1 : un louveteau est donné dès qu'il est dû (`pupNextIn`), même si la série a déjà dépassé 6 ou 9 jours ; la bergerie affiche les jours restants.
