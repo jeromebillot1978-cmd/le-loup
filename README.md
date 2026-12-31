@@ -288,3 +288,4 @@ Quand la plateforme ne propose pas de pubs récompensées (test local, Vercel), 
 - Pluie d'or : le compteur, l'annonce et la bannière sont de nouveau remis à zéro à chaque averse (la ligne était avalée par un commentaire).
 - 1.11.1 : un louveteau est donné dès qu'il est dû (`pupNextIn`), même si la série a déjà dépassé 6 ou 9 jours ; la bergerie affiche les jours restants.
 - 1.11.2 : le louveteau bleu part de temps en temps (toutes les 20 à 35 s) courser un chien proche, qui détale 4 s (état `flee`) puis reprend sa ronde. Les chiens qui poursuivent le loup fuient aussi.
+- 1.11.3 : si minuit passe pendant une partie, le nouveau jour de connexion compte tout de suite (`checkMidnight`), puis le calendrier s'ouvre au calme.

@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.11.2';
+const GAME_VERSION = '1.11.3';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -5821,7 +5821,7 @@ function addPup() {
 }
 // petit comportement du louveteau, et accueil quand le loup entre dans l'enclos
 function updatePup(dt) {
-  G.pupChk = (G.pupChk || 0) - dt; if (G.pupChk <= 0) { G.pupChk = 5; checkPupHunger(); countPupReturn(); addPup(); }
+  G.pupChk = (G.pupChk || 0) - dt; if (G.pupChk <= 0) { G.pupChk = 5; checkPupHunger(); countPupReturn(); checkMidnight(); if (!G.dayPop && !dogChasing()) addPup(); }
   const B = BERG, inside = inRect(P.x, P.y, { x: B.x - 20, y: B.y + 10, w: B.w + 40, h: B.h + 30 });
   if (inside && !PUP.near) {
     PUP.near = true;
@@ -5887,10 +5887,26 @@ function checkPup() {
     `<img src="img/wolf.png?v=${ART_V}" alt="" style="height:96px;transform:scale(.8)"><h2>A baby wolf has arrived!</h2><p>You came back <b>${PUP_DAYS} days in a row</b>: an adorable pup has moved into the <b>sheepfold</b>, to the right of the road near your den.</p><p><b>Careful</b>: you must <b>feed it meat at least every 2 days</b>. Meat is sold by the <b>traveling merchant</b>, who gives you a first piece for free.</p><p class="sub">It never leaves, but if it has been hungry for more than 2 days, it stops bringing you golden bones until it eats. Every day you visit, it brings you 3 golden bones.</p>`) + `<p class="sub"><b>${PUP_ROLES[0]}</b><br>${L('Entre deux sorties, il rentre dormir dans la bergerie.', 'Between outings, it goes back to sleep in the sheepfold.')}</p>`,
     [{ label: L('Aller le voir', 'Go see it'), cls: 'orange', fn: () => { G.pupGuide = true; } }]);
 }
+// compte le jour de connexion en cours. Horloge revenue un jour en arrière (voyage, fuseau horaire) : on ne touche à rien.
+function countDay() {
+  const dn = dayNum(), l = S.daily.last; if (l === dn || l === dn + 1) return false;
+  S.daily.streak = l === dn - 1 ? S.daily.streak + 1 : 1; S.daily.last = dn; checkAch(); return true;
+}
+// minuit passe pendant la partie : le nouveau jour compte tout de suite si le joueur est vraiment là (un geste depuis moins de 2 min),
+// puis le calendrier s'ouvre dès que le moment est calme (aucune fenêtre, aucun chien aux trousses, pas de pluie d'or)
+function checkMidnight() {
+  if (S.intro < 3 || S.playTime < 180 || !S.daily.last || G.calPending) return;
+  if (Date.now() - (G.actT || 0) < 120000 && countDay()) { G.dayPop = true; updateBadges(); save(true); }
+  if (!G.dayPop) return;
+  if (!$('#popup').classList.contains('hidden') || !$('#modal').classList.contains('hidden') || dogChasing() || G.rainT > 0) return;
+  G.dayPop = false;
+  if (!S.quests.list.some(q => q.done && !q.claimed)) genQuests();   // une quête finie mais pas encore récupérée n'est pas perdue
+  updateHUD(); updateBadges(); showDaily();
+}
 function showDaily() {
   const dn = dayNum();
-  if (S.daily.claimed === dn) return;
-  if (S.daily.last !== dn) { S.daily.streak = S.daily.last === dn - 1 ? S.daily.streak + 1 : 1; S.daily.last = dn; checkAch(); }
+  if (S.daily.claimed === dn || S.daily.claimed === dn + 1) return;
+  countDay();
   if (!S.pup && S.daily.streak >= PUP_DAYS) pSet(checkPup, 50);
   else if (S.pup) pSet(addPup, 60);
   const day = (S.daily.streak - 1) % 30 + 1, r = calReward(day);
@@ -5994,7 +6010,7 @@ document.addEventListener('visibilitychange', () => {
   else { if (G.state === 'play') Platform.start(); if (AC && !platformHold()) AC.resume(); Platform.resync(); }
 });
 // jeu laissé affiché sans y toucher (3 min) : on revérifie aussi au premier geste
-{ let last = Date.now(); const act = () => { const n = Date.now(); if (n - last > 180000) Platform.resync(); last = n; }; addEventListener('pointerdown', act, true); addEventListener('keydown', act, true); }
+{ let last = Date.now(); const act = () => { const n = Date.now(); if (n - last > 180000) Platform.resync(); last = G.actT = n; }; addEventListener('pointerdown', act, true); addEventListener('keydown', act, true); }
 addEventListener('pagehide', () => save(true));
 // Chrome gèle la page quand on ferme le capot ou qu'il met l'onglet en veille : on sauvegarde juste avant
 document.addEventListener('freeze', () => save(true));
