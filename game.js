@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.12.0';
+const GAME_VERSION = '1.12.1';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -925,15 +925,36 @@ const Platform = {
    aucune donnée personnelle. Les événements que Bridge envoie déjà (session, game_ready, level_started, pubs) ne sont pas doublés.
    Entonnoir : tutorial_step (intro : start, apple, deposit, plant ; farm_guide : farm_plant…farm_flour) → tutorial_completed
    → progression_started/completed/failed (sorties « heist » avec leur zone, niveaux de tanière, défis ; « abandoned » si la page se ferme)
-   → day_completed → game_completed, plus performance_sample toutes les ~30 s de jeu actif. */
+   → day_completed → game_completed, plus performance_sample toutes les ~30 s de jeu actif.
+   Niveaux : « den » = un niveau de tanière (started quand il devient l'objectif, completed quand il est atteint, step_index = niveau visé).
+   tutorial_stuck : le joueur est resté bloqué trop longtemps sur une étape du début (une seule fois par étape).
+   play_sec = temps de jeu total à l'instant de l'événement : Bridge envoie par paquets de 30 s, l'heure de réception n'est donc pas assez précise. */
 const Tel = {
-  send(name, data) { try { if (Platform.pg && bridge.analytics && bridge.analytics.send) bridge.analytics.send(name, Object.assign({ game_version: GAME_VERSION }, data || {})); } catch (e) { } },
+  send(name, data) { try { if (Platform.pg && bridge.analytics && bridge.analytics.send) bridge.analytics.send(name, Object.assign({ game_version: GAME_VERSION }, name === 'performance_sample' ? {} : { play_sec: Math.round(Math.min(S.playTime || 0, 1e7)) }, data || {})); } catch (e) { } },
   // une « sortie » (heist) commence quand le sac vide reçoit son premier objet, et finit au dépôt (réussite) ou à la capture (échec)
-  heistT: 0, heistOn: false,
-  heistTick() { if (!this.heistOn && S.bag.length) { this.heistOn = true; this.heistT = G.time; this.heistZ = zoneAt(P.x, P.y); this.send('progression_started', { step_id: 'heist', den_level: S.den, zone: this.heistZ }); } },
+  // une sortie de moins de 3 s (un objet ramassé au pied du dépôt) n'est pas comptée, sauf si un chien attrape le loup
+  heistT: 0, heistOn: false, heistSent: false,
+  heistStart() { this.heistSent = true; this.send('progression_started', { step_id: 'heist', den_level: S.den, zone: this.heistZ }); },
+  heistTick() {
+    if (!this.heistOn) { if (S.bag.length) { this.heistOn = true; this.heistSent = false; this.heistT = G.time; this.heistZ = zoneAt(P.x, P.y); } }
+    else if (!this.heistSent && G.time - this.heistT >= 3) this.heistStart();
+  },
   heistEnd(ok, items, extra) {
     if (!this.heistOn) return; this.heistOn = false;
+    if (!this.heistSent) { if (ok) return; this.heistStart(); }
     this.send(ok ? 'progression_completed' : 'progression_failed', Object.assign({ step_id: 'heist', den_level: S.den, zone: this.heistZ || 0, items: Math.min(items, 99), duration_sec: Math.round(Math.min(3600, G.time - this.heistT)) }, extra || {}));
+  },
+  // niveau de tanière : début et réussite, avec la durée et le nombre de captures pendant ce niveau
+  denTick() {
+    if (S.intro < 3 || S.den >= DEN_MAX || (S.telDen && S.telDen.l === S.den)) return;
+    const resumed = !S.telDen && S.den > 1;   // partie commencée avant cette version : la durée du niveau n'est pas connue
+    S.telDen = { l: S.den, t: Math.round(S.playTime || 0), c: S.stats.caught || 0, r: resumed ? 1 : 0 };
+    this.send('progression_started', { step_id: 'den', step_index: S.den + 1, den_level: S.den, resumed });
+  },
+  denDone() {
+    const o = S.telDen, d = { step_id: 'den', step_index: S.den, den_level: S.den, play_min: Math.round((S.playTime || 0) / 60) };
+    if (o && o.l === S.den - 1 && !o.r) Object.assign(d, { duration_sec: Math.round(Math.max(0, (S.playTime || 0) - o.t)), caught: Math.min(99, Math.max(0, (S.stats.caught || 0) - o.c)) });
+    this.send('progression_completed', d);
   },
   // étapes clés du début de partie (entonnoir) : où en est le joueur, et à quelle étape il quitte
   // stage() = étape en cours, bornée : tutorial (pomme, dépôt, plantation) → farm_guide (planter, arroser, récolter, farine) → den_2 → free
@@ -945,9 +966,26 @@ const Tel = {
   },
   FT_IDS: ['farm_plant', 'farm_water', 'farm_harvest', 'farm_flour'],
   lastFt: -1, startSent: false,
+  // étape précise attendue du joueur au début : [tuto, étape, numéro]
+  waiting() {
+    if (S.intro < 3) return ['intro', ['apple', 'deposit', 'plant'][S.intro] || 'other', S.intro + 1];
+    if (S.ftut < FTUTO.length) return ['farm_guide', this.FT_IDS[S.ftut] || 'farm_other', S.ftut + 1];
+    return null;
+  },
+  wKey: '', wT: 0,
+  stuckTick() {
+    const w = this.waiting(); if (!w) return;
+    const key = w[0] + '/' + w[1], now = S.playTime || 0;
+    if (key !== this.wKey) { this.wKey = key; this.wT = now; return; }
+    // le blé met quelques minutes à pousser : on laisse plus de temps à la ferme
+    if (now - this.wT < (w[0] === 'intro' ? 45 : 240)) return;
+    this.wT = Infinity; S.telStk = S.telStk || {}; if (S.telStk[key]) return; S.telStk[key] = 1;
+    this.send('tutorial_stuck', { tutorial: w[0], step_id: w[1], step_index: w[2], den_level: S.den, caught: Math.min(99, S.stats.caught || 0) });
+  },
   tick() {
     // première entrée dans le jeu d'un nouveau joueur
     if (!this.startSent && G.state === 'play') { this.startSent = true; if (S.intro === 0 && !S.telStart) { S.telStart = 1; this.send('tutorial_step', { tutorial: 'intro', step_id: 'start', step_index: 0 }); } }
+    if (G.state === 'play') { this.denTick(); this.stuckTick(); }
     // guide de la ferme : une étape franchie = un événement (une seule fois par partie)
     if (this.lastFt < 0) this.lastFt = S.ftut;
     while (this.lastFt < S.ftut) {
@@ -961,7 +999,8 @@ const Tel = {
   exit() {
     if (this.exited || G.state !== 'play') return; this.exited = true;
     if (this.heistOn) this.heistEnd(false, S.bag.length, { reason: 'abandoned', items_left: Math.min(S.bag.length, 99) });
-    const st = this.stage(); if (st) this.send('progression_failed', Object.assign(st, { reason: 'abandoned', den_level: S.den, play_min: Math.round((S.playTime || 0) / 60) }));
+    if (G.defi) this.send('progression_failed', { step_id: 'challenge', challenge: G.defi.i + 1, stars: 0, den_level: S.den, reason: 'abandoned' });
+    const st = this.stage(), w = this.waiting(); if (st) this.send('progression_failed', Object.assign(st, { reason: 'abandoned', waiting_for: w ? w[1] : 'den_2', den_level: S.den, play_min: Math.round((S.playTime || 0) / 60) }));
   },
   // performance_sample : mesures locales, un échantillon agrégé environ toutes les 30 s de jeu actif et visible
   pf: { ft: [], t0: 0, active: 0, last: 0 },
@@ -1875,7 +1914,7 @@ const TB_RES = { coins: '🪙', wood: '🪵', stone: '🪨', bones: '🦴', frag
 // fin de chantier : on récolte d'abord la production de l'ancien niveau, puis le niveau monte
 function tbCheck(t, now = nowMs()) {
   const st = tbS(t); if (!st.end || now < st.end) return;
-  st.lv++; st.end = 0; st.t = now;
+  st.lv++; st.end = 0; st.t = now; Tel.send('progression_completed', { step_id: 'building', building: t.id, level: st.lv, den_level: S.den });
   if (G.state === 'play') { toast(L(`${t.e} ${t.n} : niveau ${st.lv} terminé !`, `${t.e} ${t.n}: level ${st.lv} done!`), 'gold', 3800); sfx('legend'); }
 }
 // 26/12 : une récolte par jour (une journée entière de production), et une récolte ramasse TOUS les grands bâtiments d'un coup
@@ -2066,7 +2105,7 @@ function defiEnd(why) {
   const coins = gain ? Math.round(denCost(D.req).c * .2 * gain) : 0, bones = gain;
   if (coins) addCoins(coins); if (bones) S.bones += bones;
   const myth = st === 3 && old < 3 && d.i >= 14 ? 1 : 0; if (myth) addInv('mythseed', 1);
-  Tel.send(st ? 'progression_completed' : 'progression_failed', { step_id: 'challenge', challenge: d.i + 1, stars: st, den_level: S.den });
+  Tel.send(st ? 'progression_completed' : 'progression_failed', Object.assign({ step_id: 'challenge', challenge: d.i + 1, stars: st, den_level: S.den, progress_pct: Math.min(200, Math.round(100 * d.p / d.goal)) }, st ? {} : { reason: d.fail ? 'caught' : 'time_up' }));
   const stars = '⭐'.repeat(st) + '☆'.repeat(3 - st);
   if (st) {
     sfx('legend'); confetti(P.x, P.y - 30, 40);
@@ -5745,7 +5784,7 @@ function upgradeDen() {
   RELAYS.forEach(r => { if (ZONES[r.zi].lvl === S.den) pSet(() => toast(L(`🏠 Nouveau terrier relais (${r.n}) : tu peux y déposer ton butin !`, `🏠 New relay burrow (${r.n}): you can drop off your loot there!`), 'gold', 4500), 1400); });
   if (!ZONES.some(z => z.lvl === S.den) && S.den > 10) pSet(() => toast(L(`✨ Bonus global de la tanière : +${Math.round((denBoost() - 1) * 100)} % production et cultures !`, `✨ Den global bonus: +${Math.round((denBoost() - 1) * 100)}% production and crops!`), 'legend', 4000), 600);
   checkAch(); save(); Platform.happy();
-  Tel.send('progression_completed', { step_id: 'den', step_index: S.den, den_level: S.den, play_min: Math.round(S.playTime / 60) });
+  Tel.denDone();
   G.adOwed = true;   // pub à la prochaine fermeture de menu
 }
 

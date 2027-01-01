@@ -2,6 +2,13 @@
 
 Jeu navigateur HTML5 (canvas 2D, sans dépendance). Un loup malin et gourmand chaparde la meilleure nourriture, cultive ses champs, cuisine dans ses ateliers et devient le plus grand chef fermier du royaume.
 
+## 1.12.1 — statistiques plus claires
+
+- Niveau de tanière : `progression_started` (step_id `den`) quand il devient l'objectif ; `progression_completed` donne la durée et le nombre de captures.
+- `tutorial_stuck` : joueur bloqué plus de 45 s sur une étape du tuto (4 min à la ferme), une fois par étape.
+- Défis : raison de l'échec (`caught`, `time_up`, `abandoned`) et `progress_pct`. Grands bâtiments : `progression_completed`.
+- `play_sec` dans chaque événement ; les sorties de moins de 3 s ne sont plus envoyées (66 % des sorties terminées, du bruit).
+
 ## 1.12.0 — cinq territoires nature à l'ouest
 
 - 21 territoires : Jardin des Cerisiers (tanière 6), Vallée des Lavandes (9), Forêt de Bambous (20), Cascades d'Émeraude (22), Bois d'Automne (25). Ils sont à gauche de la tanière (x négatif, `X_MIN = -1400`), qui devient plus centrale sur la carte. L'ancien monde ne bouge pas.
