@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.11.3';
+const GAME_VERSION = '1.12.0';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -118,7 +118,8 @@ function shade(hex, amt) {
 
 /* ================= Données ================= */
 const W_WORLD = 3600, H_WORLD = 5100;   // une rangée de grands territoires ajoutée au sud (y 3600 à 5100)
-const DEN_MAX = 20;
+const X_MIN = -1400;   // territoires nature ajoutés à l'ouest (janv. 2027) : la tanière se retrouve plus au centre de la carte
+const DEN_MAX = 25;
 const RARITY = [
   { n: L('Commun', 'Common'), c: '#9aa5b1', w: 62 },
   { n: L('Rare', 'Rare'), c: '#3fa7ff', w: 26 },
@@ -139,6 +140,13 @@ const ITEMS = {
   royalcake: { n: L('Pièce montée', 'Tiered cake'), e: '🎂', r: 3, v: 180 }, gigot: { n: L('Gigot royal', 'Royal leg of lamb'), e: '🍖', r: 3, v: 220 }, turkey: { n: L('Dinde dorée', 'Golden turkey'), e: '🦃', r: 3, v: 200 },
   crystal: { n: L('Sucre de cristal', 'Crystal sugar'), e: '🍬', r: 3, v: 190 }, amphora: { n: L('Miel antique', 'Ancient honey'), e: '🏺', r: 3, v: 240 }, oyster: { n: L('Huître perlière', 'Pearl oyster'), e: '🦪', r: 3, v: 260 },
   flan: { n: L('Flan doré', 'Golden flan'), e: '🍮', r: 3, v: 280 },
+  // ---- territoires nature (ouest)
+  onigiri: { n: L('Onigiri', 'Onigiri'), e: '🍘', r: 0, v: 7 }, sakuramochi: { n: L('Mochi au cerisier', 'Sakura mochi'), e: '🍡', r: 1, v: 18 },
+  lavcookie: { n: L('Biscuit à la lavande', 'Lavender cookie'), e: '🥮', r: 0, v: 8 }, lavhoney: { n: L('Miel de lavande', 'Lavender honey'), e: '🫙', r: 2, v: 52 },
+  bamboobun: { n: L('Brioche vapeur', 'Steamed bun'), e: '🥟', r: 0, v: 11 }, springroll: { n: L('Rouleau de printemps', 'Spring roll'), e: '🌯', r: 1, v: 24 },
+  watercress: { n: L('Cresson', 'Watercress'), e: '🥗', r: 0, v: 11 }, trout: { n: L('Truite', 'Trout'), e: '🐡', r: 1, v: 26 },
+  roastchestnuts: { n: L('Châtaignes grillées', 'Roasted chestnuts'), e: '🥜', r: 0, v: 12 }, maplesyrup: { n: L('Sirop d\'érable', 'Maple syrup'), e: '🥞', r: 2, v: 62 },
+  goldlotus: { n: L('Lotus d\'or', 'Golden lotus'), e: '🎗️', r: 3, v: 340 },
 };
 const ITEM_KEYS = Object.keys(ITEMS);
 const RES = { wood: { n: L('Bois', 'Wood'), e: '🪵' }, stone: { n: L('Pierre', 'Stone'), e: '🪨' }, coin: { n: L('Pièces', 'Coins'), e: '🪙' } };
@@ -177,6 +185,23 @@ const ZONES = [
     items: ['croissant', 'milk', 'cake', 'honey', 'oyster', 'crystal', 'royalcake', 'flan'], res: { wood: 2, stone: 4, coin: 7 } },
   { n: L('Le Grand Festin du Roi', 'The King\'s Great Feast'), ico: '👑', x: 2700, y: 3600, w: 900, h: 1500, lvl: 19, tier: 7, g: '#c9b07c', d: [], ground: 'plaza', style: 'stall', nb: 24, nt: 8, nbush: 8, guards: 6, rivals: ['🦚', '🐴', '🦁'], tree: 'golden',
     items: ['lobster', 'sushi', 'steak', 'cake', 'royalcake', 'gigot', 'turkey', 'oyster', 'amphora', 'flan'], res: { wood: 2, stone: 4, coin: 9 } },
+  // ---- colonne ouest (janv. 2027) : cinq territoires nature, à gauche de la tanière. Toujours ajouter à la FIN : les sauvegardes utilisent les numéros.
+  // trees = arbres peints, blds = [image, largeur, hauteur au sol, nombre], tint = force de la teinte du sol, flowers = couleurs des fleurs
+  { n: L('Le Jardin des Cerisiers', 'The Cherry Blossom Garden'), ico: '🎎', x: -1400, y: 900, w: 1400, h: 900, lvl: 6, tier: 3, g: '#a9bd78', d: [], ground: 'grass', tint: .3, style: 'nature', nb: 0, nt: 34, nbush: 12, guards: 3, rivals: ['🦩', '🐢', '🦥'], trees: ['sakura_big', 'sakura_big', 'sakura_small'],
+    blds: [['pond+redbridge', 250, 130, 1], ['teahouse', 150, 84, 3], ['koipond', 170, 78, 2]], flowers: ['#f7b6cf', '#ffd9e6', '#f4f0e6', '#e88fb2'],
+    items: ['onigiri', 'cherries', 'grapes', 'sakuramochi', 'strawberry', 'sushi', 'cake', 'oyster'], res: { wood: 4, stone: 2, coin: 4 } },
+  { n: L('La Vallée des Lavandes', 'The Lavender Valley'), ico: '🪻', x: -1400, y: 1800, w: 1400, h: 900, lvl: 9, tier: 4, g: '#8fae62', d: [], ground: 'grass', tint: .22, style: 'nature', nb: 0, nt: 12, nbush: 12, guards: 3, rivals: ['🐝', '🦋', '🦔'], trees: ['lavtree'],
+    blds: [['farmstone', 140, 84, 3]], flowers: ['#9a7fd0', '#b79be8', '#7f63b8', '#f0e6ff'],
+    items: ['lavcookie', 'bread', 'cheese', 'croissant', 'lavhoney', 'honey', 'pie', 'amphora'], res: { wood: 2, stone: 4, coin: 5 } },
+  { n: L('La Forêt de Bambous', 'The Bamboo Forest'), ico: '🐼', x: -1400, y: 0, w: 1400, h: 900, lvl: 20, tier: 7, g: '#6f9a52', d: [], ground: 'forest', tint: .34, style: 'nature', nb: 0, nt: 58, nbush: 14, guards: 5, rivals: ['🐼', '🐨', '🐒'], trees: ['bamboo_big', 'bamboo_big', 'bamboo_small'],
+    blds: [['pond+', 210, 105, 2], ['bamboohut', 120, 80, 3]], flowers: ['#e8f0c8', '#f4f0e6', '#c8e09a'],
+    items: ['bamboobun', 'mushroom', 'springroll', 'shrimp', 'sushi', 'lobster', 'goldlotus'], res: { wood: 7, stone: 2, coin: 7 } },
+  { n: L('Les Cascades d\'Émeraude', 'The Emerald Falls'), ico: '🏞️', x: -1400, y: 2700, w: 1400, h: 1200, lvl: 22, tier: 8, g: '#5f9a6a', d: [], ground: 'grass', tint: .36, style: 'nature', nb: 0, nt: 32, nbush: 16, guards: 6, rivals: ['🦦', '🐸', '🐦'], trees: ['mosstree'],
+    blds: [['pond+waterfall', 250, 130, 3], ['watermill_moss', 150, 88, 3]], flowers: ['#bfe8f0', '#f4f0e6', '#9adbb0'],
+    items: ['watercress', 'fish', 'trout', 'shrimp', 'lobster', 'sushi', 'oyster', 'goldlotus'], res: { wood: 3, stone: 7, coin: 8 } },
+  { n: L('Le Bois d\'Automne', 'The Autumn Woods'), ico: '🍁', x: -1400, y: 3900, w: 1400, h: 1200, lvl: 25, tier: 8, g: '#b9813f', d: [], ground: 'forest', tint: .42, style: 'nature', nb: 0, nt: 60, nbush: 16, guards: 6, rivals: ['🐈', '🦌', '🐿️'], trees: ['maple_red', 'maple_orange', 'birch_gold', 'maple_red'],
+    blds: [['autumncabin', 140, 84, 5]], flowers: ['#e8a33d', '#d9622b', '#f0cc5a'],
+    items: ['roastchestnuts', 'mushroom', 'apple', 'chestnut', 'maplesyrup', 'pie', 'gigot', 'turkey', 'goldlotus'], res: { wood: 8, stone: 4, coin: 9 } },
 ];
 ZONES.forEach(z => { z.d = [shade(z.g, -.08), shade(z.g, .07), shade(z.g, -.16)]; });
 ZONES[3].ings = ['berries', 'berries', 'berries'];
@@ -184,6 +209,7 @@ ZONES[2].ings = ['berries'];
 const DEN = { x: 120, y: 1215, w: 210, h: 125, kind: 'den' };
 const DEPOSIT = { x: 240, y: 1430, r: 85 };
 // terriers relais : un point de dépôt toutes les 2 zones (placé dans la zone débloquée en premier)
+const LAV_FIELDS = [[-636, 1828, 300, 160], [-290, 1990, 270, 190], [-1390, 2310, 210, 130], [-950, 2306, 190, 180], [-1380, 2550, 220, 130], [-200, 2310, 190, 190], [-640, 2305, 380, 100]].map(([x, y, w, h]) => ({ x, y, w, h }));
 const RELAYS = [
   { x: 450, y: 2600, zi: 3, n: L('Forêt · Montagne', 'Forest · Mountain') },
   { x: 2200, y: 1700, zi: 1, n: L('Marché · Collines', 'Market · Hills') },
@@ -194,11 +220,18 @@ const RELAYS = [
   { x: 2630, y: 4250, zi: 14, n: L('Nuages · Festin', 'Clouds · Feast') },
   { x: 1350, y: 4950, zi: 13, n: L('Désert des Épices', 'Spice Desert') },
   { x: 3250, y: 4950, zi: 15, n: L('Grand Festin', 'Great Feast') },
+  { x: -1050, y: 1650, zi: 16, n: L('Cerisiers', 'Cherry Trees') },
+  { x: -1050, y: 2500, zi: 17, n: L('Lavandes', 'Lavender') },
+  { x: -1050, y: 720, zi: 18, n: L('Bambous', 'Bamboo') },
+  { x: -1050, y: 3620, zi: 19, n: L('Cascades', 'Falls') },
+  { x: -1050, y: 4640, zi: 20, n: L('Automne', 'Autumn') },
 ];
 RELAYS.forEach(r => { r.r = 70; r.area = { x: r.x - 90, y: r.y - 110, w: 180, h: 200 }; });
 const depots = () => [DEPOSIT, ...RELAYS.filter(r => S.den >= ZONES[r.zi].lvl)];
 const nearDepot = (x, y, d) => depots().some(p => dist(x, y, p.x, p.y) < d);
-const ROADS = [{ x1: 330, y1: 1430, x2: 3260, y2: 1430 }, { x1: 700, y1: 0, x2: 700, y2: 5100 }, { x1: 2000, y1: 0, x2: 2000, y2: 5100 }, { x1: 60, y1: 3150, x2: 3540, y2: 3150 }, { x1: 60, y1: 4050, x2: 3540, y2: 4050 }, { x1: 60, y1: 4760, x2: 3540, y2: 4760 }];
+const ROADS = [{ x1: 330, y1: 1430, x2: 3260, y2: 1430 }, { x1: 700, y1: 0, x2: 700, y2: 5100 }, { x1: 2000, y1: 0, x2: 2000, y2: 5100 }, { x1: 60, y1: 3150, x2: 3540, y2: 3150 }, { x1: 60, y1: 4050, x2: 3540, y2: 4050 }, { x1: 60, y1: 4760, x2: 3540, y2: 4760 },
+  // chemins de l'ouest
+  { x1: -1340, y1: 1430, x2: 330, y2: 1430 }, { x1: -700, y1: 0, x2: -700, y2: 5100 }, { x1: -1340, y1: 450, x2: -60, y2: 450 }, { x1: -1340, y1: 2250, x2: -60, y2: 2250 }, { x1: -1340, y1: 3150, x2: 60, y2: 3150 }, { x1: -1340, y1: 4050, x2: 60, y2: 4050 }, { x1: -1340, y1: 4760, x2: 60, y2: 4760 }];
 // Ferme du loup et ateliers (au village, autour de la tanière)
 const FARM = { x: 30, y: 1540, w: 615, h: 245 };
 const WORKS = { x: 30, y: 940, w: 615, h: 185 };
@@ -236,6 +269,42 @@ const ORCHS = [
       { n: L('Arbre de sucre filé', 'Cotton Candy Tree'), leaf: ['#e07ab8', '#f7b0dc', '#fff0fa'], trunk: '#6a4a58' },
       { n: L('Arbre-comète', 'Comet Tree'), leaf: ['#3a3f9e', '#6f7ff0', '#e4e8ff'], trunk: '#33304a' },
       { n: L('Arbre-soleil', 'Sun Tree'), leaf: ['#d8781a', '#ffc23a', '#fff6c0'], trunk: '#5e3e1c' }] },
+  // ---- un verger par territoire nature (les noms ne doivent pas finir par un chiffre)
+  { id: 'rareb', n: L('Verger des Pétales', 'Petal Orchard'), ico: '✨', seed: 'rareseed', zi: 16, rect: { x: -1300, y: 970, w: 480, h: 290 }, hours: 24, mult: 1, water: 3, scale: 1,
+    cost: [0, 3000, 15000, 50000], where: L('dans le Jardin des Cerisiers', 'in the Cherry Blossom Garden'), col: '#f0a8c4', aura: '255,190,215', fruit: ['#ffd0e0', '#b0487a'], ground: 'rgba(200,120,150,.28)',
+    pal: [
+      { n: L('Cerisier du matin', 'Morning Cherry'), leaf: ['#d0789c', '#f3aac6', '#ffe0ec'], trunk: '#5a4038' },
+      { n: L('Prunier blanc', 'White Plum'), leaf: ['#b8a8b4', '#e8dce6', '#ffffff'], trunk: '#4e4038' },
+      { n: L('Pommier rose', 'Pink Apple Tree'), leaf: ['#b5485c', '#e8788a', '#ffc0c8'], trunk: '#5e4630' },
+      { n: L('Pin zen', 'Zen Pine'), leaf: ['#3f6e4a', '#6aa070', '#b8dca8'], trunk: '#5a4430' }] },
+  { id: 'epicb', n: L('Bosquet mauve', 'Mauve Grove'), ico: '💜', seed: 'epicseed', zi: 17, rect: { x: -1300, y: 1870, w: 480, h: 290 }, hours: 48, mult: 3, water: 4, scale: 1.07, bones: 6,
+    cost: [0, 25000, 90000, 250000], where: L('dans la Vallée des Lavandes', 'in the Lavender Valley'), col: '#a98ae0', aura: '190,150,255', fruit: ['#d8baff', '#5d3a9a'], ground: 'rgba(110,80,160,.3)',
+    pal: [
+      { n: L('Arbre à miel', 'Honey Tree'), leaf: ['#b8862a', '#e8bc4e', '#fff0b0'], trunk: '#5a4028' },
+      { n: L('Lilas géant', 'Giant Lilac'), leaf: ['#8058b4', '#b48ae4', '#ecd8ff'], trunk: '#4d3a44' },
+      { n: L('Olivier d\'argent', 'Silver Olive'), leaf: ['#6f8478', '#a4b8a8', '#e4f0e0'], trunk: '#5a5044' },
+      { n: L('Arbre du soir', 'Evening Tree'), leaf: ['#48408c', '#7a70c8', '#c8c0ff'], trunk: '#3a3446' }] },
+  { id: 'legb', n: L('Clairière légendaire', 'Legendary Glade'), ico: '👑', seed: 'legseed', zi: 18, rect: { x: -1300, y: 70, w: 480, h: 290 }, hours: 72, mult: 8, water: 6, scale: 1.13, frag: 3, bones: 15,
+    cost: [0, 150000, 500000, 1500000], where: L('dans la Forêt de Bambous', 'in the Bamboo Forest'), col: '#f0c040', aura: '220,255,140', fruit: ['#ffe060', '#6a8a1c'], ground: 'rgba(90,120,40,.32)',
+    pal: [
+      { n: L('Bambou de jade', 'Jade Bamboo'), leaf: ['#1e7a54', '#3cba84', '#b4f4d4'], trunk: '#3e5a30' },
+      { n: L('Arbre du panda', 'Panda Tree'), leaf: ['#4a4e54', '#9aa2a8', '#ffffff'], trunk: '#2c2c30' },
+      { n: L('Arbre-lanterne', 'Lantern Tree'), leaf: ['#b8401c', '#f0803a', '#ffd880'], trunk: '#4a2e1e' },
+      { n: L('Arbre du dragon', 'Dragon Tree'), leaf: ['#8a1c2c', '#d43c3c', '#ffb060'], trunk: '#3a2420' }] },
+  { id: 'mythb', n: L('Jardin des Eaux', 'Water Garden'), ico: '🌠', seed: 'mythseed', zi: 19, rect: { x: -1300, y: 2770, w: 480, h: 290 }, hours: 48, mult: 22, water: 8, scale: 1.2, frag: 6, bones: 30,
+    cost: [0, 400000, 1200000, 3000000], where: L('aux Cascades d\'Émeraude', 'at the Emerald Falls'), col: '#5ad0c0', aura: '140,255,230', fruit: ['#a0fff0', '#1c7a80'], ground: 'rgba(40,120,120,.3)',
+    pal: [
+      { n: L('Arbre d\'émeraude', 'Emerald Tree'), leaf: ['#0e7a50', '#2cc488', '#b8ffe0'], trunk: '#3a4a34' },
+      { n: L('Arbre-cascade', 'Waterfall Tree'), leaf: ['#2a78b0', '#5cb8e8', '#dcf6ff'], trunk: '#40464e' },
+      { n: L('Arbre de nacre', 'Pearl Tree'), leaf: ['#b0a8c8', '#e4dcf0', '#ffffff'], trunk: '#6a6068' },
+      { n: L('Arbre des brumes', 'Mist Tree'), leaf: ['#5a8a8c', '#98c4c4', '#eafcf8'], trunk: '#48504c' }] },
+  { id: 'mythc', n: L('Jardin des Feuilles d\'or', 'Golden Leaf Garden'), ico: '🌠', seed: 'mythseed', zi: 20, rect: { x: -1300, y: 4200, w: 480, h: 290 }, hours: 48, mult: 22, water: 8, scale: 1.2, frag: 6, bones: 30,
+    cost: [0, 400000, 1200000, 3000000], where: L('dans le Bois d\'Automne', 'in the Autumn Woods'), col: '#ff9a40', aura: '255,190,110', fruit: ['#ffd070', '#a04a10'], ground: 'rgba(160,80,30,.3)',
+    pal: [
+      { n: L('Érable de feu', 'Fire Maple'), leaf: ['#a8201c', '#e84a2c', '#ffb070'], trunk: '#4a2e20' },
+      { n: L('Ginkgo d\'or', 'Golden Ginkgo'), leaf: ['#c08a14', '#f4c62c', '#fff4a0'], trunk: '#5e4826' },
+      { n: L('Hêtre de cuivre', 'Copper Beech'), leaf: ['#8a4420', '#c8743c', '#f8c090'], trunk: '#4e3424' },
+      { n: L('Arbre du souvenir', 'Memory Tree'), leaf: ['#7a3a6a', '#b8689c', '#f4c0dc'], trunk: '#463040' }] },
 ];
 const SEEDS_SP = ['rareseed', 'epicseed', 'legseed', 'mythseed'];
 const OMAP = Object.fromEntries(ORCHS.map(o => [o.id, o]));
@@ -248,7 +317,7 @@ ORCHS.forEach(o => {
 const treeSpot = (o, i) => i < 4 ? { x: o.rect.x + 70 + i * 108, y: o.rect.y + 230 } : { x: o.rect.x + 20 + (i - 4) * 108 + (i > 4 ? 0 : 0), y: o.rect.y + 140 };   // 2e rangée derrière, en quinconce
 const orchS = o => S.orchards[o.id];
 const treeGain = (o, lv) => Math.round((600 + 350 * S.den) * o.mult * (1 + .25 * (lv - 1)) * (1 + deco('harvest')));
-const treeExtra = (o, lv) => ({ b: o.bones ? Math.round(o.bones * (1 + .25 * (lv - 1))) : 0, frag: o.frag ? o.frag + (lv >= TREE_MAX ? 1 : 0) : 0, seed: o.id === 'leg' ? 1 : 0 });
+const treeExtra = (o, lv) => ({ b: o.bones ? Math.round(o.bones * (1 + .25 * (lv - 1))) : 0, frag: o.frag ? o.frag + (lv >= TREE_MAX ? 1 : 0) : 0, seed: o.seed === 'legseed' ? 1 : 0 });
 const extraTxt = x => [x.b ? `${x.b} 🦴` : '', x.frag ? `${x.frag} 🧩` : '', x.seed ? `${x.seed} 🔆` : ''].filter(Boolean).join(' + ');
 const fmtDur = sec => { sec = Math.max(0, Math.ceil(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return h ? `${h} h ${String(m).padStart(2, '0')}` : m ? `${m} min ${String(sec % 60).padStart(2, '0')}` : `${sec} s`; };
 const DOG_DET = 150;
@@ -390,6 +459,8 @@ const ING = {
   dates: { n: L('Dattes', 'Dates'), e: '🌰', v: 60, r: 2 }, saffron: { n: L('Safran', 'Saffron'), e: '🏵️', v: 75, r: 2 },
   cloudcotton: { n: L('Coton des nuages', 'Cloud cotton'), e: '☁️', v: 80, r: 2 }, skyberry: { n: L('Baie céleste', 'Sky berry'), e: '💠', v: 90, r: 2 },
   kingtruffle: { n: L('Truffe royale', 'Royal truffle'), e: '🌰', v: 110, r: 2 }, goldgrape: { n: L('Raisin d\'or', 'Golden grapes'), e: '🍇', v: 100, r: 2 }, volcspice: { n: L('Épice volcanique', 'Volcanic spice'), e: '♨️', v: 42, r: 2 },
+  matcha: { n: L('Thé matcha', 'Matcha tea'), e: '🫛', v: 16, r: 1 }, lavender: { n: L('Lavande', 'Lavender'), e: '🪻', v: 30, r: 1 }, bambooshoot: { n: L('Pousse de bambou', 'Bamboo shoot'), e: '🎍', v: 115, r: 2 },
+  lotus: { n: L('Lotus', 'Lotus'), e: '🪴', v: 125, r: 2 }, cranberry: { n: L('Airelle', 'Cranberry'), e: '🔴', v: 135, r: 2 },
 };
 // cultures : zi = territoire d'origine (champ régional), t = durée d'un stade après arrosage
 const CROPS = [
@@ -431,10 +502,17 @@ const CROPS = [
   { id: 'kingtruffle', n: L('Truffe royale', 'Royal truffle'), e: '🌰', zi: 15, t: 150, out: 'kingtruffle', art: 'truffle' },
   { id: 'goldgrape', n: L('Raisin d\'or', 'Golden grapes'), e: '🍇', zi: 15, t: 145, out: 'goldgrape', art: 'royalgrape' },
   { id: 'volcspice', n: L('Épice volcanique', 'Volcanic spice'), e: '♨️', zi: 11, t: 130, out: 'volcspice' },
+  // ---- cultures des territoires nature
+  { id: 'matcha', n: L('Thé matcha', 'Matcha tea'), e: '🫛', zi: 16, t: 85, out: 'matcha' },
+  { id: 'lavender', n: L('Lavande', 'Lavender'), e: '🪻', zi: 17, t: 105, out: 'lavender' },
+  { id: 'bambooshoot', n: L('Pousse de bambou', 'Bamboo shoot'), e: '🎍', zi: 18, t: 150, out: 'bambooshoot' },
+  { id: 'lotus', n: L('Lotus', 'Lotus'), e: '🪴', zi: 19, t: 155, out: 'lotus' },
+  { id: 'cranberry', n: L('Airelle', 'Cranberry'), e: '🔴', zi: 20, t: 160, out: 'cranberry' },
 ];
 const CMAP = Object.fromEntries(CROPS.map(c => [c.id, c]));
 // champ régional de chaque territoire (coin haut-gauche)
-const FIELD_POS = { 12: [80, 4440], 13: [1080, 4250], 14: [2160, 4250], 15: [2960, 4250], 2: [880, 560], 3: [880, 2380], 4: [2700, 1530], 5: [3050, 560], 6: [2300, 2380], 7: [70, 2780], 8: [790, 2780], 9: [1480, 2780], 10: [2200, 2780], 11: [2930, 2780] };
+const FIELD_POS = { 12: [80, 4440], 13: [1080, 4250], 14: [2160, 4250], 15: [2960, 4250], 2: [880, 560], 3: [880, 2380], 4: [2700, 1530], 5: [3050, 560], 6: [2300, 2380], 7: [70, 2780], 8: [790, 2780], 9: [1480, 2780], 10: [2200, 2780], 11: [2930, 2780],
+  16: [-560, 1560], 17: [-560, 2440], 18: [-560, 620], 19: [-560, 3380], 20: [-560, 4230] };
 const FIELD_N = 6, FIELD_FREE = 3;
 const FIELDS = Object.entries(FIELD_POS).map(([zi, [x, y]]) => ({ zi: +zi, rect: { x, y, w: 340, h: 180 }, well: { x: x + 276, y: y + 52, w: 50, h: 38, kind: 'well' } }));
 // petits potagers répartis sur toute la carte (2 parcelles, gratuits), générés avec le monde
@@ -444,6 +522,7 @@ const fPlotRect = (f, i) => ({ x: f.rect.x + 14 + (i % 3) * 84, y: f.rect.y + 36
 const LEG_RES = ['goldwheat', 'prism', 'phoenix'];
 // aliments du monde gardés comme ingrédients (une fois le moulin construit)
 const FOOD_ING = ['egg', 'honey', 'milk', 'cheese', 'strawberry', 'cherries', 'corn', 'steak', 'mushroom', 'fish'];
+const FOOD_KEEP = [...FOOD_ING, 'trout'];   // gardés au dépôt, mais jamais proposés ailleurs (marchand, hibou, cadeaux)
 const BUILDINGS = [
   { id: 'moulin', n: L('Moulin', 'Mill'), e: '🌀', den: 1, c: 160, w: 6, s: 0, wall: '#e6dac2', roof: '#94503a' },
   { id: 'boulangerie', n: L('Boulangerie', 'Bakery'), e: '🥖', den: 2, c: 600, w: 14, s: 10, wall: '#e8d6ba', roof: '#a6623f' },
@@ -488,6 +567,11 @@ const RECIPES = [
   { id: 'tartecitrouille', n: L('Tarte à la Citrouille', 'Pumpkin Pie'), e: '🎃', b: 'patisserie', in: { farine: 2, pumpkin: 1, egg: 1 }, t: 120, v: 280, tier: 1, cost: 4000, den: 10 },
   { id: 'sorbet', n: L('Sorbet Polaire', 'Polar Sorbet'), e: '🍧', b: 'patisserie', in: { polarberry: 2, frostflower: 1 }, t: 140, v: 440, tier: 1, cost: 8000, den: 11 },
   { id: 'fondue', n: L('Fondue du Volcan', 'Volcano Fondue'), e: '🫕', b: 'cuisine', in: { firetomato: 2, volcspice: 1, potato: 1 }, t: 160, v: 540, tier: 1, cost: 12000, den: 13 },
+  { id: 'matchacake', n: L('Gâteau au Matcha', 'Matcha Cake'), e: '🍥', b: 'patisserie', in: { matcha: 2, farine: 1, egg: 1 }, t: 100, v: 260, tier: 1, cost: 2800, den: 6 },
+  { id: 'lavicecream', n: L('Glace à la Lavande', 'Lavender Ice Cream'), e: '🍨', b: 'patisserie', in: { lavender: 2, milk: 1, honey: 1 }, t: 120, v: 360, tier: 1, cost: 5500, den: 9 },
+  { id: 'bamboosoup', n: L('Soupe du Panda', 'Panda\'s Soup'), e: '🍜', b: 'cuisine', in: { bambooshoot: 2, mushroom: 1, nobleherb: 1 }, t: 170, v: 820, tier: 1, cost: 30000, den: 20 },
+  { id: 'troutplate', n: L('Truite des Cascades', 'Trout of the Falls'), e: '🍱', b: 'cuisine', in: { trout: 1, lotus: 2, lemon: 1 }, t: 180, v: 950, tier: 1, cost: 40000, den: 22 },
+  { id: 'autumntart', n: L('Tarte d\'Automne', 'Autumn Tart'), e: '🥘', b: 'patisserie', in: { farine: 2, cranberry: 2, egg: 1 }, t: 190, v: 1100, tier: 1, cost: 60000, den: 25 },
   // ---- secrètes (chaudron ou parchemin trouvé en explorant)
   { id: 'painarc', n: L('Pain Arc-en-ciel', 'Rainbow Bread'), e: '🌈', in: { pain: 1, prism: 1, strawberry: 1 }, t: 240, v: 1000, zone: 6, hint: L('Un pain qui a capturé toutes les couleurs du ciel… et une touche de fruit rouge.', 'A bread that captured every color of the sky… with a touch of red fruit.') },
   { id: 'painvolcan', n: L('Pain Volcanique', 'Volcanic Bread'), e: '🌋', in: { pain: 1, lavapepper: 1, ember: 1 }, t: 240, v: 900, zone: 11, hint: L('Un pain cuit au cœur de la montagne de feu.', 'A bread baked in the heart of the fire mountain.') },
@@ -1018,8 +1102,9 @@ const CLOUD = document.createElement('canvas'); CLOUD.width = CLOUD.height = 640
   for (let i = 0; i < 7; i++) {
     const cx = r() * 640, cy = r() * 640, n = 4 + (r() * 4 | 0);
     for (let k = 0; k < n; k++) {
-      for (const [ox, oy] of [[0, 0], [-640, 0], [640, 0], [0, -640], [0, 640]]) {
-        const x = cx + (r() - .5) * 140 + ox, y = cy + (r() - .5) * 70 + oy, rad = 50 + r() * 60;
+      const x0 = cx + (r() - .5) * 140, y0 = cy + (r() - .5) * 70, rad = 50 + r() * 60;   // même boule sur chaque bord : plus de ligne visible
+      for (const ox of [-640, 0, 640]) for (const oy of [-640, 0, 640]) {
+        const x = x0 + ox, y = y0 + oy;
         const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, 'rgba(20,40,60,.16)'); gr.addColorStop(1, 'rgba(20,40,60,0)');
         g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
       }
@@ -1111,6 +1196,10 @@ function rectFree(x, y, w, h, pad) {
   for (const r of RF.res) if (x < r.x + r.w + pad + 40 && x + w + pad + 40 > r.x && y < r.y + r.h + pad + 50 && y + h + pad > r.y - 60) return false;
   return true;
 }
+// territoires nature : comme rectFree, mais en respectant aussi les champs de lavande
+const natFree = (x, y, w, h, pad) => rectFree(x, y, w, h, pad) && !LAV_FIELDS.some(f => x < f.x + f.w + 8 && x + w + 8 > f.x && y < f.y + f.h + 8 && y + h + 8 > f.y - 10);
+// un arbre haut juste devant un champ, un potager ou un verger le cacherait
+const hidesPlot = (x, y) => [...FIELDS, ...PATCHES, ...ORCHS].some(f => x > f.rect.x - 50 && x < f.rect.x + f.rect.w + 50 && y > f.rect.y && y < f.rect.y + f.rect.h + 105);
 const HOUSE_WALLS = ['#e6d8bf', '#dccab0', '#d4c4a6', '#e8d3b4', '#cfc0a8', '#e2d6c6'];
 const HOUSE_ROOFS = ['#9a4b3c', '#a6623f', '#5d6e84', '#6b5876', '#7a5236', '#4f6a52', '#8a4636'];
 const DOORS = ['#6b4a2b', '#5a4632', '#4f5e4a', '#7a3e2e', '#3f4f62'];
@@ -1169,9 +1258,19 @@ function genMacro() {
   }
   // transitions douces entre régions
   ZONES.forEach(z => {
+    if (z.x < 0) return;
     g.strokeStyle = 'rgba(30,25,15,.10)'; g.lineWidth = 3; g.strokeRect(z.x / k, z.y / k, z.w / k, z.h / k);
   });
-  MACRO = c;
+  // l'ouest est peint à part, pour que l'ancien monde garde exactement ses ombres
+  const W = -X_MIN / k, c2 = document.createElement('canvas'); c2.width = c.width + W; c2.height = c.height; const h = c2.getContext('2d'), r2 = mulberry32(4343);
+  for (let i = 0; i < 210; i++) {
+    const x = r2() * W, y = r2() * c.height, rad = 8 + r2() * 28, light = r2() < .45;
+    const gr = h.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, light ? 'rgba(255,248,215,.10)' : 'rgba(20,30,10,.14)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    h.fillStyle = gr; h.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  h.strokeStyle = 'rgba(30,25,15,.10)'; h.lineWidth = 3; ZONES.forEach(z => { if (z.x < 0) h.strokeRect((z.x - X_MIN) / k, z.y / k, z.w / k, z.h / k); });
+  h.drawImage(c, W, 0);
+  MACRO = c2;
 }
 const hills = [], props = [];
 function genWorld() {
@@ -1192,13 +1291,28 @@ function genWorld() {
     { const rec = []; groundTile(z, () => { const v = r(); rec.push(v); return v; }, true); z._grec = rec; z.pat = null; const t = groundArtTile(z); if (t) z.pat = ctx.createPattern(t, 'repeat'); }
     // château
     if (z.style === 'castle') rects.push({ x: 2480, y: 230, w: 460, h: 240, kind: 'castle', zone: zi });
+    // territoires nature : bâtiments peints et plans d'eau (« pond+x » = un étang avec x posé dessus)
+    const natBuild = early => {
+      for (const [art, w, h, cnt] of z.blds || []) if (art.startsWith('pond') === early) for (let n = 0; n < cnt; n++) for (let t = 0; t < 2400; t++) {
+        const x = z.x + m + r() * (z.w - 2 * m - w), top = art.startsWith('pond+waterfall') ? 150 : 60, y = z.y + m + top + r() * (z.h - 2 * m - top - h);
+        if (!natFree(x, y - (top - 60), w, h + top - 60, t < 600 ? 56 : t < 1200 ? 30 : t < 1800 ? 10 : -14)) continue;
+        if (art.startsWith('pond+')) {
+          rects.push({ x, y, w, h, kind: 'pool', pool: 'clear', zone: zi, ph: r() * TAU });
+          const on = art.slice(5);
+          if (on === 'redbridge') rects.push({ x: x + w / 2 - 95, y: y + h / 2 - 14, w: 190, h: 56, kind: 'nat', art: on, zone: zi });
+          if (on === 'waterfall') rects.push({ x: x + w / 2 - 105, y: y - 50, w: 210, h: 92, kind: 'nat', art: on, zone: zi });
+        } else rects.push({ x, y, w, h, kind: 'nat', art, zone: zi });
+        break;
+      }
+    };
+    natBuild(true);
     // petits potagers (tirage fixe : toujours au même endroit d'une partie à l'autre)
     {
       const pr = mulberry32(9100 + zi * 31), crops = CROPS.filter(c => c.zi === zi), W = 184, H = 100;
       const cnt = PATCH_PER_ZONE + (z.w * z.h > 1.6e6 ? 1 : 0);
       for (let n = 0; n < cnt; n++) for (let t = 0; t < 400; t++) {
         const x = z.x + 90 + pr() * (maxX - z.x - 180 - W), y = z.y + 110 + pr() * (z.h - 200 - H);
-        if (!rectFree(x, y, W, H, t < 200 ? 34 : 18)) continue;
+        if (!rectFree(x, y, W, H, t < 200 ? 34 : z.trees ? 4 : 18) || (z.trees && !natFree(x, y, W, H, 4))) continue;
         const crop = crops.length ? crops[n % crops.length].id : 'wheat';
         PATCHES.push({ id: 'p' + zi + '_' + n, zi, crop, rect: { x, y, w: W, h: H } }); break;
       }
@@ -1236,6 +1350,7 @@ function genWorld() {
         }
       }
     }
+    natBuild(false);
     // mares (lave, marais, glace, cristal)
     for (let n = 0; n < (z.pools || 0); n++) {
       for (let t = 0; t < 40; t++) {
@@ -1244,13 +1359,18 @@ function genWorld() {
         if (rectFree(x, y, w, h, 40)) { rects.push({ x, y, w, h, kind: 'pool', pool: z.pool, zone: zi, ph: r() * TAU }); break; }
       }
     }
+    // buissons des territoires nature, posés avant les arbres serrés pour qu'il reste toujours des cachettes
+    if (z.trees) for (let n = 0, t = 0; n < z.nbush && t < 4000; t++) {
+      const x = z.x + 60 + r() * (z.w - 120), y = z.y + 60 + r() * (z.h - 120);
+      if (natFree(x - 30, y - 30, 60, 60, t < 1500 ? 6 : -10) && !bushes.some(b => dist(b.x, b.y, x, y) < 120)) { bushes.push({ x, y, r: 30 + r() * 8, zone: zi, berry: r() < .4 }); n++; }
+    }
     // arbres
-    for (let n = 0, t = 0; n < z.nt && t < z.nt * 25; t++) {
+    for (let n = 0, t = 0; n < z.nt && t < z.nt * (z.trees ? 120 : 25); t++) {
       const x = z.x + 40 + r() * (maxX - z.x - 80), y = z.y + 60 + r() * (z.h - 90);
-      if (rectFree(x - 22, y - 22, 44, 44, 14)) { trees.push({ x, y, cr: 13, s: .8 + r() * .5, type: z.tree, fruit: r() < .25, zone: zi, ph: r() * TAU, j: (r() - .5) * .22, v: Math.floor(r() * 3) }); n++; }
+      if (z.trees ? natFree(x - 22, y - 22, 44, 44, t < z.nt * 50 ? 6 : -16) && !hidesPlot(x, y) && !bushes.some(b => dist(b.x, b.y, x, y) < 62) : rectFree(x - 22, y - 22, 44, 44, 14)) { trees.push({ x, y, cr: 13, s: .8 + r() * .5, type: z.trees ? pick(z.trees, r) : z.tree, fruit: r() < .25, zone: zi, ph: r() * TAU, j: (r() - .5) * .22, v: Math.floor(r() * 3) }); n++; }
     }
     // buissons (cachettes)
-    for (let n = 0, t = 0; n < z.nbush && t < 400; t++) {
+    if (!z.trees) for (let n = 0, t = 0; n < z.nbush && t < 400; t++) {
       const x = z.x + 60 + r() * (maxX - z.x - 120), y = z.y + 60 + r() * (z.h - 120);
       if (rectFree(x - 30, y - 30, 60, 60, 6) && !bushes.some(b => dist(b.x, b.y, x, y) < 90)) { bushes.push({ x, y, r: 30 + r() * 8, zone: zi, berry: r() < .4 }); n++; }
     }
@@ -1260,7 +1380,7 @@ function genWorld() {
       if (nearRoad(x, y, 46) || inReserved(x, y, 30)) continue;
       const t = r();
       const grassy = ['grass', 'meadow', 'forest', 'marsh'].includes(z.ground);
-      decor.push({ x, y, type: grassy ? (t < .45 ? 'flower' : t < .65 ? 'rock' : 'tuft') : (t < .55 ? 'rock' : t < .75 ? 'pebbles' : 'tuft'), c: pick(z.ground === 'forest' ? ['#e8e0f0', '#c8b8e0', '#f0d080'] : ['#e86a7a', '#f0cc5a', '#f4f0e6', '#a88ad0', '#e8904a', '#7aa8e0'], r), s: .7 + r() * .6, n: 3 + Math.floor(r() * 4) });
+      decor.push({ x, y, type: grassy ? (t < .45 ? 'flower' : t < .65 ? 'rock' : 'tuft') : (t < .55 ? 'rock' : t < .75 ? 'pebbles' : 'tuft'), c: pick(z.flowers ? z.flowers : z.ground === 'forest' ? ['#e8e0f0', '#c8b8e0', '#f0d080'] : ['#e86a7a', '#f0cc5a', '#f4f0e6', '#a88ad0', '#e8904a', '#7aa8e0'], r), s: .7 + r() * .6, n: 3 + Math.floor(r() * 4) });
     }
   });
   genScenery(); genMacro(); genRelief();
@@ -1340,10 +1460,22 @@ function genScenery() {
   hill(11, 8, 120, 220, '#4f4042', true); add(11, 'boulder', 12, 30, 22); add(11, 'vent', 7, 26, 18);
   // panneaux aux carrefours
   for (const [x, y] of [[770, 1500], [2070, 1500], [770, 3220], [2070, 3220], [770, 860], [2070, 860], [770, 4120], [2070, 4120], [770, 4830], [2070, 4830]]) props.push({ t: 'sign', x, y, zone: zoneAt(x, y), s: 1 });
+  // Cerisiers : jardin japonais
+  add(16, 'stonelantern', 9, 26, 20); add(16, 'bonsai', 5, 40, 22); add(16, 'bambooftn', 4, 40, 24); add(16, 'azalea', 14, 44, 24); add(16, 'steppingstones', 9, 50, 24); add(16, 'mossrock', 5, 40, 24); add(16, 'petals', 26, 50, 24);
+  // Lavandes : champs violets, murets, brouettes
+  for (const f of LAV_FIELDS) for (let yy = f.y + 52, j = 0; yy <= f.y + f.h; yy += 38, j++) for (let xx = f.x + 46; xx <= f.x + f.w - 40; xx += 78) props.push({ t: 'lavrow', x: xx, y: yy, zone: 17, s: 1, v: 0, f: 1, ph: 0 });
+  add(17, 'lavbarrow', 5, 50, 26); add(17, 'oldwall', 8, 80, 30); add(17, 'hay', 3, 34, 24); add(17, 'lavbush', 16, 30, 20); add(17, 'mossrock', 3, 40, 24);
+  // Bambous : lanternes, fontaines, pandas de pierre
+  add(18, 'paperlantern', 10, 26, 18); add(18, 'pandastatue', 4, 40, 26); add(18, 'bambooftn', 4, 40, 24); add(18, 'fern', 18, 30, 18); add(18, 'mossrock', 7, 40, 24); add(18, 'steppingstones', 8, 50, 24); add(18, 'mosslog', 4, 60, 24);
+  // Cascades : rochers moussus et fougères
+  add(19, 'mossrock', 20, 40, 24); add(19, 'mosslog', 8, 60, 24); add(19, 'fern', 20, 30, 18); add(19, 'steppingstones', 8, 50, 24); add(19, 'reeds', 10, 26, 16); add(19, 'azalea', 4, 44, 24);
+  // Automne : tas de feuilles, champignons, paniers
+  add(20, 'leafpile', 24, 50, 24); add(20, 'redshroom', 16, 26, 18); add(20, 'acornbasket', 7, 34, 22); add(20, 'autumnbush', 14, 46, 26); add(20, 'mosslog', 6, 60, 24); add(20, 'stump', 6, 24, 18); add(20, 'woodpile', 3, 30, 18); add(20, 'mossrock', 4, 40, 24);
+  for (const [x, y] of [[-630, 1500], [-630, 2320], [-630, 520], [-630, 3220], [-630, 4120], [-630, 4830]]) props.push({ t: 'sign', x, y, zone: zoneAt(x, y), s: 1 });
   props.forEach(p => { if (!p.s) p.s = 1; if (!p.f) p.f = 1; if (p.v == null) p.v = 0; if (p.ph == null) p.ph = 0; });
 }
 function blocked(x, y, r) {
-  if (x < r || y < r || x > W_WORLD - r || y > H_WORLD - r) return true;
+  if (x < X_MIN + r || y < r || x > W_WORLD - r || y > H_WORLD - r) return true;
   for (const b of rects) {
     const cx = x < b.x ? b.x : x > b.x + b.w ? b.x + b.w : x, cy = y < b.y ? b.y : y > b.y + b.h ? b.y + b.h : y;
     const dx = x - cx, dy = y - cy; if (dx * dx + dy * dy < r * r) return true;
@@ -1474,7 +1606,9 @@ const UPG_CAP = 15;
 const upgCapAt = d => d <= 8 ? Math.min(10, d + 2) : Math.min(UPG_CAP, 10 + Math.floor((d - 10) / 2) + 1);
 const upgMax = () => upgCapAt(S.den);
 const upgDenNeed = lv => { for (let d = 1; d <= DEN_MAX; d++) if (upgCapAt(d) >= lv) return d; return DEN_MAX; };
-function denCost(l) { if (l === 1) return { c: 60, w: 4, s: 0 };   // 1er agrandissement plus facile (presque aucun joueur n'y arrivait)
+function denCost(l) {
+  if (l > 19) { const b = denCost(19), d = l - 19; return { c: Math.round(b.c * Math.pow(1.28, d)), w: Math.round(b.w * Math.pow(1.12, d)), s: Math.round(b.s * Math.pow(1.1, d)) }; }
+  if (l === 1) return { c: 60, w: 4, s: 0 };   // 1er agrandissement plus facile (presque aucun joueur n'y arrivait)
   return { c: Math.round(80 * Math.pow(1.85, l - 1)), w: Math.round(6 * Math.pow(1.5, l - 1)), s: l >= 2 ? Math.round(8 * Math.pow(1.65, l - 2)) : 0 }; }
 const discCount = () => ITEM_KEYS.filter(k => S.disc[k]).length;
 
@@ -1598,7 +1732,7 @@ function deposit(at = DEPOSIT) {
   for (const it of S.bag) {
     const m = it.m || 1;
     if (it.k === 'wood') wood += it.a; else if (it.k === 'stone') stone += it.a;
-    else if (ING[it.k] || (S.works.moulin && FOOD_ING.includes(it.k))) { addInv(it.k, 1); ning++; xp += 2; if (m > 1) { const b = Math.max(3, info(it.k).v) * (m - 1); cbonus += b; coins += b; } }
+    else if (ING[it.k] || (S.works.moulin && FOOD_KEEP.includes(it.k))) { addInv(it.k, 1); ning++; xp += 2; if (m > 1) { const b = Math.max(3, info(it.k).v) * (m - 1); cbonus += b; coins += b; } }
     else { const d = ITEMS[it.k]; let v = d.v; if (EV.cheese && it.k === 'cheese') v *= 1.2; coins += v * m; if (m > 1) cbonus += v * (m - 1); xp += Math.ceil(v / 2); n++; }
   }
   cbonus = Math.round(cbonus * valMul());
@@ -1891,8 +2025,8 @@ const DEFI_TYPES = {
 };
 const DEFI_ORDER = ['pick', 'coins', 'zone', 'harvest', 'clean'];
 const DEFIS = Array.from({ length: 30 }, (_, i) => {
-  const req = Math.min(DEN_MAX, 1 + Math.floor(i * (DEN_MAX - 1) / 29)), type = DEFI_ORDER[i % DEFI_ORDER.length];
-  let zone = 0; ZONES.forEach((z, zi) => { if (z.lvl <= req && z.lvl >= ZONES[zone].lvl) zone = zi; });
+  const req = Math.min(20, 1 + Math.floor(i * 19 / 29)), type = DEFI_ORDER[i % DEFI_ORDER.length];
+  let zone = 0; ZONES.forEach((z, zi) => { if (zi < 16 && z.lvl <= req && z.lvl >= ZONES[zone].lvl) zone = zi; });
   return { i, req, type, zone, hard: 1 + (i % 5) * .04 + Math.floor(i / 5) * .03 };
 });
 const defiStars = i => (S.defis && S.defis.st[i]) || 0;
@@ -3065,7 +3199,7 @@ const ECACHE = {};
 // ---------- Art peint : images du dossier img/ qui remplacent le dessin en code dès qu'elles sont chargées ----------
 // ART_LIST est tenue à jour par tools/slice.py : seuls les fichiers présents sont demandés (aucune erreur 404).
 const ART_V = '20261221b';
-const ART_LIST = ['ambroisie', 'amphora', 'anchor', 'apple', 'badger', 'bag', 'bakery', 'banner', 'barley', 'barn', 'barrel', 'basket', 'bat', 'beachhut', 'bear', 'bee', 'beehive', 'bench', 'berries', 'berrybush', 'biscuitelec', 'biscuits', 'blackberry', 'bone', 'bread', 'bridge', 'bucket', 'bunting', 'bush', 'butterfly', 'c_barley', 'c_barley_1', 'c_barley_2', 'c_berrybush', 'c_berrybush_1', 'c_berrybush_2', 'c_blackberry', 'c_blackberry_1', 'c_blackberry_2', 'c_cocoa', 'c_cocoa_1', 'c_cocoa_2', 'c_corncrop', 'c_corncrop_1', 'c_corncrop_2', 'c_edelweiss', 'c_edelweiss_1', 'c_edelweiss_2', 'c_firetomato', 'c_firetomato_1', 'c_firetomato_2', 'c_frostflower', 'c_frostflower_1', 'c_frostflower_2', 'c_glowcrop', 'c_glowcrop_1', 'c_glowcrop_2', 'c_hellpepper', 'c_hellpepper_1', 'c_hellpepper_2', 'c_honeyflower', 'c_honeyflower_1', 'c_honeyflower_2', 'c_lemon', 'c_lemon_1', 'c_lemon_2', 'c_marshflower', 'c_marshflower_1', 'c_marshflower_2', 'c_mint', 'c_mint_1', 'c_mint_2', 'c_mushcrop', 'c_mushcrop_1', 'c_mushcrop_2', 'c_nobleherb', 'c_nobleherb_1', 'c_nobleherb_2', 'c_oddroot', 'c_oddroot_1', 'c_oddroot_2', 'c_polarberry', 'c_polarberry_1', 'c_polarberry_2', 'c_potato', 'c_potato_1', 'c_potato_2', 'c_pumpkin', 'c_pumpkin_1', 'c_pumpkin_2', 'c_royalgrape', 'c_royalgrape_1', 'c_royalgrape_2', 'c_rye', 'c_rye_1', 'c_rye_2', 'c_seaspice', 'c_seaspice_1', 'c_seaspice_2', 'c_seaweed', 'c_seaweed_1', 'c_seaweed_2', 'c_sugarcrystal', 'c_sugarcrystal_1', 'c_sugarcrystal_2', 'c_sunflower', 'c_sunflower_1', 'c_sunflower_2', 'c_truffle', 'c_truffle_1', 'c_truffle_2', 'c_volcspice', 'c_volcspice_1', 'c_volcspice_2', 'c_wheat', 'c_wheat_1', 'c_wheat_2', 'cabbage', 'cabin', 'cake', 'carrot', 'carrotbunch', 'cart', 'castle', 'castle_full', 'caterpillar', 'chalet', 'cheese', 'cherries', 'chest', 'chestnut', 'chestopen', 'chocoardent', 'chocobar', 'chocochaud', 'chocolate', 'cliff', 'cocoa', 'coin', 'coinbag', 'confiture', 'construction', 'corn', 'cow', 'crate', 'crocodile', 'croissant', 'croissantdore', 'croissantgele', 'crystal', 'crystalcave', 'd_arch', 'd_banner', 'd_fountain', 'd_garden', 'd_lighttree', 'd_royalmill', 'd_statue', 'd_trophy', 'daisies', 'deadtree', 'deer', 'den', 'dog', 'donut', 'dragon', 'drumstick', 'duck', 'eagle', 'edelweiss', 'egg', 'ember', 'epicseed', 'farine', 'fence', 'fern', 'festin12', 'firetomato', 'firewood', 'fish', 'flan', 'flowerhill', 'flowerpot', 'fondue', 'fox', 'frites', 'frog', 'frostflower', 'fruittree', 'gate', 'gateau', 'ghostmist', 'gift', 'gigot', 'glowspore', 'goat', 'goldfish', 'goldwheat', 'grapes', 'ground_grass', 'ground_plaza', 'ground_road', 'hat_beret', 'hat_ninja', 'hat_pirate', 'hat_straw', 'hat_tophat', 'hat_toque', 'haybale', 'hedge', 'hedgehog', 'hedgehoghelper', 'hedgerow', 'hen', 'henhouse', 'hill_big', 'hill_small', 'honey', 'horse', 'house', 'huile', 'i_ach', 'i_bag', 'i_book', 'i_coins', 'i_dash', 'i_den', 'i_farm', 'i_lure', 'i_quests', 'i_settings', 'i_shadow', 'i_sniff', 'i_sprint', 'i_tuto', 'i_wardrobe', 'i_works', 'icefruit', 'igloo', 'kitchen', 'lantern', 'lavahouse', 'lavapepper', 'legseed', 'lemon', 'lighthouse', 'limonade', 'lizard', 'llama', 'lobster', 'log', 'marshflower', 'meadow', 'milk', 'mill', 'mint', 'moonflower', 'mound', 'muffin', 'mushroom', 'net', 'nobleherb', 'oak', 'oddroot', 'owl', 'oyster', 'pain', 'painanciens', 'painarc', 'painfantome', 'painmagique', 'painseigle', 'painvolcan', 'palm', 'pastry', 'peacock', 'peaksalt', 'penguin', 'phoenix', 'pie', 'pier', 'pig', 'pine', 'pizza', 'pizzacosmique', 'polarberry', 'pond', 'popcorn', 'potato', 'pretzel', 'prism', 'pumpkin', 'pumpkinbig', 'rabbit', 'raccoon', 'ram', 'rareseed', 'reeds', 'relay_cart', 'relay_post', 'relay_sign', 'relay_well', 'risotto', 'rocks', 'rowboat', 'royalcake', 'royalgrape', 'rye', 'sack', 'sailboat', 'sandwich', 'sausage', 'scarecrow', 'scorpion', 'scroll', 'seal', 'seaspice', 'seaweed', 'sheaf', 'sheep', 'shrimp', 'shrooms', 'signpost', 'snail', 'snowflake', 'snowman', 'snowpine', 'sorbet', 'soupe', 'sprout', 'squirrel', 'stalag', 'stall', 'statue', 'steak', 'stone', 'stonewall', 'stool', 'strawberry', 'stump', 'sucette', 'sugarcrystal', 'sunflower', 'sushi', 'sushiroll', 'swampherb', 'swan', 'tartebaies', 'tartecitrouille', 'tartelune', 'the', 'thunderberry', 'tisane', 'truffle', 'turkey', 'vent', 'volcspice', 'warehouse', 'water', 'water_anim', 'wateringcan', 'well', 'wheat', 'wheelbarrow', 'witheredplant', 'wolf', 'wood', 'workshop', 'youngplant'];
+const ART_LIST = ['acornbasket', 'ambroisie', 'amphora', 'anchor', 'apple', 'autumnbush', 'autumncabin', 'autumntart', 'azalea', 'badger', 'bag', 'bakery', 'bamboo_big', 'bamboo_small', 'bamboobun', 'bambooftn', 'bamboohut', 'bamboosoup', 'banner', 'barley', 'barn', 'barrel', 'basket', 'bat', 'beachhut', 'bear', 'bee', 'beehive', 'bench', 'berries', 'berrybush', 'birch_gold', 'biscuitelec', 'biscuits', 'blackberry', 'bone', 'bonsai', 'bread', 'bridge', 'bucket', 'bunting', 'bush', 'butterfly', 'c_bambooshoot', 'c_barley', 'c_barley_1', 'c_barley_2', 'c_berrybush', 'c_berrybush_1', 'c_berrybush_2', 'c_blackberry', 'c_blackberry_1', 'c_blackberry_2', 'c_cocoa', 'c_cocoa_1', 'c_cocoa_2', 'c_corncrop', 'c_corncrop_1', 'c_corncrop_2', 'c_cranberry', 'c_edelweiss', 'c_edelweiss_1', 'c_edelweiss_2', 'c_firetomato', 'c_firetomato_1', 'c_firetomato_2', 'c_frostflower', 'c_frostflower_1', 'c_frostflower_2', 'c_glowcrop', 'c_glowcrop_1', 'c_glowcrop_2', 'c_hellpepper', 'c_hellpepper_1', 'c_hellpepper_2', 'c_honeyflower', 'c_honeyflower_1', 'c_honeyflower_2', 'c_lavender', 'c_lemon', 'c_lemon_1', 'c_lemon_2', 'c_lotus', 'c_marshflower', 'c_marshflower_1', 'c_marshflower_2', 'c_matcha', 'c_mint', 'c_mint_1', 'c_mint_2', 'c_mushcrop', 'c_mushcrop_1', 'c_mushcrop_2', 'c_nobleherb', 'c_nobleherb_1', 'c_nobleherb_2', 'c_oddroot', 'c_oddroot_1', 'c_oddroot_2', 'c_polarberry', 'c_polarberry_1', 'c_polarberry_2', 'c_potato', 'c_potato_1', 'c_potato_2', 'c_pumpkin', 'c_pumpkin_1', 'c_pumpkin_2', 'c_royalgrape', 'c_royalgrape_1', 'c_royalgrape_2', 'c_rye', 'c_rye_1', 'c_rye_2', 'c_seaspice', 'c_seaspice_1', 'c_seaspice_2', 'c_seaweed', 'c_seaweed_1', 'c_seaweed_2', 'c_sugarcrystal', 'c_sugarcrystal_1', 'c_sugarcrystal_2', 'c_sunflower', 'c_sunflower_1', 'c_sunflower_2', 'c_truffle', 'c_truffle_1', 'c_truffle_2', 'c_volcspice', 'c_volcspice_1', 'c_volcspice_2', 'c_wheat', 'c_wheat_1', 'c_wheat_2', 'cabbage', 'cabin', 'cake', 'carrot', 'carrotbunch', 'cart', 'castle', 'castle_full', 'caterpillar', 'chalet', 'cheese', 'cherries', 'chest', 'chestnut', 'chestopen', 'chocoardent', 'chocobar', 'chocochaud', 'chocolate', 'cliff', 'cocoa', 'coin', 'coinbag', 'confiture', 'construction', 'corn', 'cow', 'crane', 'crate', 'crocodile', 'croissant', 'croissantdore', 'croissantgele', 'crystal', 'crystalcave', 'd_arch', 'd_banner', 'd_fountain', 'd_garden', 'd_lighttree', 'd_royalmill', 'd_statue', 'd_trophy', 'daisies', 'deadtree', 'deer', 'den', 'dog', 'donut', 'dragon', 'drumstick', 'duck', 'eagle', 'edelweiss', 'egg', 'ember', 'epicseed', 'farine', 'farmstone', 'fence', 'fern', 'festin12', 'firetomato', 'firewood', 'fish', 'flan', 'flowerhill', 'flowerpot', 'fondue', 'fox', 'foxwild', 'frites', 'frog', 'frostflower', 'fruittree', 'gate', 'gateau', 'ghostmist', 'gift', 'gigot', 'glowspore', 'goat', 'goldfish', 'goldlotus', 'goldwheat', 'grapes', 'ground_grass', 'ground_plaza', 'ground_road', 'hat_beret', 'hat_ninja', 'hat_pirate', 'hat_straw', 'hat_tophat', 'hat_toque', 'haybale', 'hedge', 'hedgehog', 'hedgehoghelper', 'hedgerow', 'hen', 'henhouse', 'hill_big', 'hill_small', 'honey', 'horse', 'house', 'huile', 'i_ach', 'i_bag', 'i_book', 'i_coins', 'i_dash', 'i_den', 'i_farm', 'i_lure', 'i_quests', 'i_settings', 'i_shadow', 'i_sniff', 'i_sprint', 'i_tuto', 'i_wardrobe', 'i_works', 'icefruit', 'igloo', 'kingfisher', 'kitchen', 'koipond', 'lantern', 'lavahouse', 'lavapepper', 'lavbarrow', 'lavcookie', 'lavhoney', 'lavicecream', 'lavrow', 'lavtree', 'leafpile', 'legseed', 'lemon', 'lighthouse', 'lilypads', 'limonade', 'lizard', 'llama', 'lobster', 'log', 'maple_orange', 'maple_red', 'maplesyrup', 'marshflower', 'matchacake', 'meadow', 'milk', 'mill', 'mint', 'monkey', 'moonflower', 'mosslog', 'mossrock', 'mosstree', 'mound', 'muffin', 'mushroom', 'net', 'nobleherb', 'oak', 'oddroot', 'oldwall', 'onigiri', 'otter', 'owl', 'oyster', 'pain', 'painanciens', 'painarc', 'painfantome', 'painmagique', 'painseigle', 'painvolcan', 'palm', 'panda', 'pandastatue', 'paperlantern', 'pastry', 'peacock', 'peaksalt', 'penguin', 'phoenix', 'pie', 'pier', 'pig', 'pine', 'pizza', 'pizzacosmique', 'polarberry', 'pond', 'popcorn', 'potato', 'pretzel', 'prism', 'pumpkin', 'pumpkinbig', 'rabbit', 'raccoon', 'ram', 'rareseed', 'redbridge', 'redpanda', 'redshroom', 'reeds', 'relay_cart', 'relay_post', 'relay_sign', 'relay_well', 'risotto', 'roastchestnuts', 'rocks', 'rowboat', 'royalcake', 'royalgrape', 'rye', 'sack', 'sailboat', 'sakura_big', 'sakura_small', 'sakuramochi', 'sandwich', 'sausage', 'scarecrow', 'scorpion', 'scroll', 'seal', 'seaspice', 'seaweed', 'sheaf', 'sheep', 'shrimp', 'shrooms', 'signpost', 'snail', 'snowflake', 'snowman', 'snowpine', 'sorbet', 'soupe', 'springroll', 'sprout', 'squirrel', 'stalag', 'stall', 'statue', 'steak', 'steppingstones', 'stone', 'stonelantern', 'stonewall', 'stool', 'strawberry', 'stump', 'sucette', 'sugarcrystal', 'sunflower', 'sushi', 'sushiroll', 'swampherb', 'swan', 'tanuki', 'tartebaies', 'tartecitrouille', 'tartelune', 'teahouse', 'the', 'thunderberry', 'tisane', 'trout', 'troutplate', 'truffle', 'turkey', 'turtle', 'vent', 'volcspice', 'warehouse', 'water', 'water_anim', 'watercress', 'waterfall', 'wateringcan', 'watermill_moss', 'well', 'wheat', 'wheelbarrow', 'witheredplant', 'wolf', 'wood', 'workshop', 'youngplant'];
 const ART = {};
 const EMOJI_ART = {};
 // sol peint : tuile en miroir 2×2 (aucun raccord visible), légèrement teintée à la couleur de la région
@@ -3074,7 +3208,7 @@ function groundArtTile(z) {
   if (z._gt) return z._gt;
   const n = im.width, c = document.createElement('canvas'); c.width = c.height = n * 2; const g = c.getContext('2d');
   for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { g.save(); g.translate(sx > 0 ? 0 : n * 2, sy > 0 ? 0 : n * 2); g.scale(sx, sy); g.drawImage(im, 0, 0); g.restore(); }
-  g.globalAlpha = .16; g.fillStyle = z.g; g.fillRect(0, 0, n * 2, n * 2);
+  g.globalAlpha = z.tint || .16; g.fillStyle = z.g; g.fillRect(0, 0, n * 2, n * 2);
   return z._gt = c;
 }
 // boutons du HUD : icônes peintes à la place des emojis
@@ -3116,7 +3250,7 @@ function mapEmojiArt() {
   for (const [e, n] of Object.entries(ART_EMOJI_EXTRA)) add(e, n);
 }
 // personnages et décors dessinés en emoji ailleurs
-const ART_EMOJI_EXTRA = { '🦊': 'fox', '🦡': 'badger', '🐰': 'rabbit', '🐇': 'rabbit', '🐑': 'sheep', '🐖': 'pig', '🐷': 'pig', '🐔': 'hen', '🐄': 'cow', '🐮': 'cow', '🐻': 'bear', '🦝': 'raccoon', '🦔': 'hedgehog', '🦉': 'owl', '🦆': 'duck', '🐧': 'penguin', '🦭': 'seal', '🦚': 'peacock', '🐴': 'horse', '🦢': 'swan', '🐐': 'goat', '🦙': 'llama', '🦅': 'eagle', '🐏': 'ram', '🐸': 'frog', '🐊': 'crocodile', '🦇': 'bat', '🐌': 'snail', '🐛': 'caterpillar', '🦌': 'deer', '🦎': 'lizard', '🐉': 'dragon', '🦂': 'scorpion', '🐿️': 'squirrel', '🐝': 'bee', '🐠': 'goldfish', '🦋': 'butterfly', '🦴': 'bone', '💧': 'water', '🏠': 'i_den', '📕': 'i_book', '🏆': 'i_ach', '⚙️': 'i_settings', '❓': 'i_tuto', '🏭': 'i_works', '🎩': 'i_wardrobe', '🎒': 'bag', '📜': 'scroll', '🧰': 'chest', '🌾': 'wheat', '🌱': 'sprout', '🎁': 'gift', '💰': 'coinbag' };
+const ART_EMOJI_EXTRA = { '🦊': 'fox', '🦡': 'badger', '🐰': 'rabbit', '🐇': 'rabbit', '🐑': 'sheep', '🐖': 'pig', '🐷': 'pig', '🐔': 'hen', '🐄': 'cow', '🐮': 'cow', '🐻': 'bear', '🦝': 'raccoon', '🦔': 'hedgehog', '🦉': 'owl', '🦆': 'duck', '🐧': 'penguin', '🦭': 'seal', '🦚': 'peacock', '🐴': 'horse', '🦢': 'swan', '🐐': 'goat', '🦙': 'llama', '🦅': 'eagle', '🐏': 'ram', '🐸': 'frog', '🐊': 'crocodile', '🦇': 'bat', '🐌': 'snail', '🐛': 'caterpillar', '🦌': 'deer', '🦎': 'lizard', '🐉': 'dragon', '🦂': 'scorpion', '🐿️': 'squirrel', '🐝': 'bee', '🐠': 'goldfish', '🦋': 'butterfly', '🦩': 'crane', '🐢': 'turtle', '🦥': 'tanuki', '🐼': 'panda', '🐨': 'redpanda', '🐒': 'monkey', '🦦': 'otter', '🐦': 'kingfisher', '🐈': 'foxwild', '🎎': 'sakura_small', '🏞️': 'waterfall', '🍁': 'maple_red', '🫛': 'c_matcha', '🪻': 'c_lavender', '🎍': 'c_bambooshoot', '🪴': 'c_lotus', '🔴': 'c_cranberry', '🦴': 'bone', '💧': 'water', '🏠': 'i_den', '📕': 'i_book', '🏆': 'i_ach', '⚙️': 'i_settings', '❓': 'i_tuto', '🏭': 'i_works', '🎩': 'i_wardrobe', '🎒': 'bag', '📜': 'scroll', '🧰': 'chest', '🌾': 'wheat', '🌱': 'sprout', '🎁': 'gift', '💰': 'coinbag' };
 mapEmojiArt();
 
 /* ================= Icônes dessinées (aucun emoji affiché) =================
@@ -3397,7 +3531,7 @@ const WORK_ART = { moulin: 'mill', boulangerie: 'bakery', patisserie: 'pastry', 
 // marche des personnages peints : le bas de l'image (les pattes) est coupé en deux moitiés
 // qui pivotent en sens opposé à la hanche, le haut du corps rebondit. Valeur = hauteur de la hanche
 // (fraction de l'image depuis le haut) ; 0 = pas de pattes (rampe, nage, vole : ondulation à la place)
-const LEG_CFG = { wolf: .62, dog: .62, fox: .7, badger: .66, bear: .68, raccoon: .7, rabbit: .74, hedgehog: .76, pig: .72, cow: .7, hen: .74, owl: .8, duck: .8, penguin: .84, seal: 0, peacock: .72, horse: .6, swan: .82, sheep: .66, goat: .62, llama: .66, eagle: .8, ram: .66, frog: 0, crocodile: 0, bat: 0, snail: 0, caterpillar: 0, deer: .6, lizard: 0, dragon: .72, scorpion: 0, squirrel: .74, bee: 0, goldfish: 0, butterfly: 0 };
+const LEG_CFG = { wolf: .62, dog: .62, fox: .7, badger: .66, bear: .68, raccoon: .7, rabbit: .74, hedgehog: .76, pig: .72, cow: .7, hen: .74, owl: .8, duck: .8, penguin: .84, seal: 0, peacock: .72, horse: .6, swan: .82, sheep: .66, goat: .62, llama: .66, eagle: .8, ram: .66, frog: 0, crocodile: 0, bat: 0, snail: 0, caterpillar: 0, deer: .6, lizard: 0, dragon: .72, scorpion: 0, squirrel: .74, bee: 0, goldfish: 0, butterfly: 0, crane: .74, turtle: .74, tanuki: .68, panda: .68, redpanda: .68, monkey: .66, otter: .7, kingfisher: .86, foxwild: .66 };
 function drawWalkArt(n, x, y, h, face, t, moving, o = {}) {
   const im = ART[n]; if (!im) return false;
   const iw = im.width, ih = im.height, w = h * iw / ih, L = LEG_CFG[n] ?? .66;
@@ -3489,6 +3623,7 @@ function drawBuilding(b) {
   const SH = { den: 90, castle: 170, works: 70, well: 40, igloo: 50, lavarock: 40, stall: 50, mill: 110, barn: 80, warehouse: 70, house: 70, cabin: 60 }[b.kind];
   if (SH && b.kind !== 'castle') castShadow(x, y, w, h, SH, b.kind === 'lavarock' ? .3 : .22);
   if (b.kind === 'tbsite') return drawTB(b);
+  if (b.kind === 'nat') return drawNature(b);
   const ba = BLD_ART[b.kind];
   if (ba && ART[ba] && !b.noArt) { const narrow = b.kind === 'mill'; drawArtW(ba, x + w / 2, y + h + 6, w * (narrow ? .95 : 1.18), (Math.floor(x) & 1) ? 1 : -1); return; }
   if (b.kind === 'den') return drawDen(b);
@@ -3501,6 +3636,21 @@ function drawBuilding(b) {
   if (b.kind === 'stall') return drawStall(b);
   if (b.kind === 'mill') return drawMill(b);
   drawHouseBody(b);
+}
+// bâtiments peints des territoires nature, pont et cascade (embruns et arc-en-ciel)
+function drawNature(b) {
+  const cx = b.x + b.w / 2, by = b.y + b.h;
+  if (b.art === 'waterfall') {
+    drawArtW('waterfall', cx, by + 14, b.w * 1.12);
+    if (R() < .25) G.parts.push({ x: cx + (R() - .5) * 90, y: by - 6, vx: (R() - .5) * 20, vy: -14 - R() * 12, t: 0, life: 1.6, c: 'rgba(235,250,255,.45)', s: 5 });
+    ctx.save(); ctx.lineWidth = 4; const a = (.20 + Math.sin(G.t * .6 + b.x) * .07) * (1 - NIGHT);
+    ['255,90,90', '255,170,70', '255,235,90', '110,220,120', '90,170,255', '170,120,255'].forEach((c, i) => { ctx.strokeStyle = `rgba(${c},${Math.max(0, a)})`; ctx.beginPath(); ctx.arc(cx + 30, by + 14, 126 - i * 4, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke(); });
+    ctx.restore(); return;
+  }
+  if (b.art === 'redbridge') { drawArtW('redbridge', cx, by + 8, b.w * 1.1); return; }
+  if (b.art === 'koipond') { drawArtW('koipond', cx, by + 10, b.w * 1.14); return; }
+  castShadow(b.x, b.y, b.w, b.h, 70, .2); light(cx, by - 18, 110, '255,190,100');
+  drawArtW(b.art, cx, by + 8, b.w * 1.18, b.art === 'watermill_moss' ? 1 : (Math.floor(b.x) & 1) ? 1 : -1);
 }
 function drawHouseBody(b) {
   const { x, y, w, h } = b, O = 'rgba(46,32,20,.9)';
@@ -3650,12 +3800,17 @@ function drawPools(vx0, vy0, vx1, vy1) {
   for (const b of rects) {
     if (b.kind !== 'pool' || b.x > vx1 || b.x + b.w < vx0 || b.y > vy1 || b.y + b.h < vy0) continue;
     const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-    const col = { lava: ['#ffb02e', '#e8401a', '#5a2010'], swamp: ['#6f8a4a', '#3f5a2a', '#2a3a1a'], ice: ['#e6f6ff', '#9fd0f0', '#5a8ab0'], crystal: ['#c9a8ff', '#6a4ad0', '#2a1a50'] }[b.pool];
+    const col = { lava: ['#ffb02e', '#e8401a', '#5a2010'], swamp: ['#6f8a4a', '#3f5a2a', '#2a3a1a'], ice: ['#e6f6ff', '#9fd0f0', '#5a8ab0'], crystal: ['#c9a8ff', '#6a4ad0', '#2a1a50'], clear: ['#9fe0e6', '#3f98ae', '#7f8a72'] }[b.pool];
     ell(cx, cy, b.w / 2 + 8, b.h / 2 + 6, col[2]);
     const g = ctx.createRadialGradient(cx - b.w * .15, cy - b.h * .15, 5, cx, cy, b.w / 2);
     g.addColorStop(0, col[0]); g.addColorStop(1, col[1]);
     ell(cx, cy, b.w / 2, b.h / 2, g);
     if (b.pool === 'lava') { for (let i = 0; i < 3; i++) { const t = (G.t * .7 + i / 3 + b.ph) % 1; ctx.globalAlpha = 1 - t; ell(cx + Math.sin(i * 2 + b.ph) * b.w * .25, cy + Math.cos(i * 3) * b.h * .2, 4 + t * 8, 3 + t * 6, '#ffe27a'); } ctx.globalAlpha = 1; }
+    if (b.pool === 'clear') { // étang clair : galets, reflets et nénuphars
+      for (let i = 0; i < 22; i++) { const a = i / 22 * TAU; ell(cx + Math.cos(a) * (b.w / 2 + 3), cy + Math.sin(a) * (b.h / 2 + 2), 9 + (i * 7 % 4), 6 + (i * 5 % 3), i % 3 ? '#9aa08e' : '#b3b6a4'); }
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { const t = (G.t * .25 + i / 3 + b.ph) % 1; ctx.globalAlpha = (1 - t) * .8; ctx.beginPath(); ctx.ellipse(cx, cy, b.w * .42 * t + 6, b.h * .38 * t + 4, 0, 0, TAU); ctx.stroke(); } ctx.globalAlpha = 1;
+      if (ART.lilypads) { drawArt('lilypads', cx - b.w * .27, cy + b.h * .3, 34, 1, { shadow: false }); drawArt('lilypads', cx + b.w * .3, cy + b.h * .18, 26, -1, { shadow: false }); }
+    }
     if (b.pool === 'swamp') { drawEmo('🪷', 18, cx - b.w * .2, cy); ell(cx + b.w * .2, cy - 6, 14, 6, '#5aa040'); }
     if (b.pool === 'ice') { ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx - b.w * .3, cy - 6); ctx.lineTo(cx - b.w * .1, cy + 4); ctx.lineTo(cx + b.w * .2, cy - 8); ctx.stroke(); }
     if (b.pool === 'crystal') { const gl = .4 + Math.sin(G.t * 2 + b.ph) * .2; ell(cx, cy, b.w * .3, b.h * .25, `rgba(255,255,255,${gl})`); }
@@ -3961,13 +4116,14 @@ function drawDocks() {
 }
 // ---------- éléments de décor
 // décors remplacés par une image peinte : [image, hauteur]
-const PROP_ART = { hay: ['haybale', 34], cart: ['cart', 44], woodpile: ['firewood', 30], barrel: ['barrel', 34], crates: ['crate', 34], boulder: ['stone', 30], lamp: ['lantern', 58], sign: ['signpost', 50], scarecrow: ['scarecrow', 56], fern: ['fern', 26], stump: ['stump', 26], shrooms: ['shrooms', 24], net: ['net', 24], anchor: ['anchor', 34], lighthouse: ['lighthouse', 120], banner: ['banner', 62], hedge: ['hedge', 34], statue: ['statue', 48], reeds: ['reeds', 34], stalag: ['stalag', 46], snowman: ['snowman', 44], vent: ['vent', 34], bunting: ['bunting', 40], log: ['log', 22] };
+const PROP_ART = { stonelantern: ['stonelantern', 62], bonsai: ['bonsai', 50], bambooftn: ['bambooftn', 54], azalea: ['azalea', 42], steppingstones: ['steppingstones', 30], mossrock: ['mossrock', 40], lavrow: ['lavrow', 62], lavbarrow: ['lavbarrow', 46], oldwall: ['oldwall', 52], lavbush: ['c_lavender', 38], paperlantern: ['paperlantern', 70], pandastatue: ['pandastatue', 56], mosslog: ['mosslog', 42], leafpile: ['leafpile', 32], redshroom: ['redshroom', 34], acornbasket: ['acornbasket', 36], autumnbush: ['autumnbush', 44], hay: ['haybale', 34], cart: ['cart', 44], woodpile: ['firewood', 30], barrel: ['barrel', 34], crates: ['crate', 34], boulder: ['stone', 30], lamp: ['lantern', 58], sign: ['signpost', 50], scarecrow: ['scarecrow', 56], fern: ['fern', 26], stump: ['stump', 26], shrooms: ['shrooms', 24], net: ['net', 24], anchor: ['anchor', 34], lighthouse: ['lighthouse', 120], banner: ['banner', 62], hedge: ['hedge', 34], statue: ['statue', 48], reeds: ['reeds', 34], stalag: ['stalag', 46], snowman: ['snowman', 44], vent: ['vent', 34], bunting: ['bunting', 40], log: ['log', 22] };
 function drawProp(p) {
   const x = p.x, y = p.y, s = p.s; ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(46,32,20,.85)';
   const shadow = (rx, ry = rx * .32, ox = 6) => ell(x + ox, y + 1, rx, ry, 'rgba(25,30,15,.22)');
   const pa = PROP_ART[p.t];
-  if (pa && ART[pa[0]] && !(p.t === 'boulder' && p.zone >= 9)) { drawArt(pa[0], x, y + 2, pa[1] * s, p.f || 1); if (p.t === 'lamp') { const lx = x + 9 * (p.f || 1); ell(lx, y - 30, 12, 12, `rgba(255,220,140,${.12 + NIGHT * .5 + Math.sin(G.t * 3 + p.ph) * .03})`); light(lx, y - 30, 135, '255,205,120'); } return; }
+  if (pa && ART[pa[0]] && !(p.t === 'boulder' && p.zone >= 9)) { drawArt(pa[0], x, y + 2, pa[1] * s, p.f || 1); if (p.t === 'lamp') { const lx = x + 9 * (p.f || 1); ell(lx, y - 30, 12, 12, `rgba(255,220,140,${.12 + NIGHT * .5 + Math.sin(G.t * 3 + p.ph) * .03})`); light(lx, y - 30, 135, '255,205,120'); } else if (p.t === 'paperlantern') { ell(x - 10 * (p.f || 1), y - 38, 18, 18, `rgba(255,150,70,${.1 + NIGHT * .3 + Math.sin(G.t * 2 + p.ph) * .03})`); light(x, y - 38, 130, '255,160,90'); } else if (p.t === 'stonelantern') light(x, y - 36, 100, '255,215,150'); return; }
   switch (p.t) {
+    case 'petals': { for (let i = 0; i < 9; i++) { const a = i * 2.4 + p.ph, d = 6 + i * 3.4; ell(x + Math.cos(a) * d, y + Math.sin(a) * d * .5, 2.6, 1.5, i % 2 ? 'rgba(255,190,214,.85)' : 'rgba(255,226,238,.85)'); } return; }
     case 'fenceH': {
       ctx.fillStyle = '#8a6a48';
       for (let fx = p.x; fx <= p.x + p.len; fx += 18) { ctx.fillRect(fx - 2, p.y - 16, 4, 18); }
@@ -4172,7 +4328,25 @@ function drawWeather() {
       if (p.y > VH + 5) p.y = -5; if (p.y < -5) p.y = VH + 5;
       ctx.fillStyle = snow ? 'rgba(255,255,255,.8)' : `rgba(255,${120 + (p.s * 30 | 0)},60,.7)`; ctx.beginPath(); ctx.arc(p.x, p.y, snow ? p.s : p.s * .6, 0, TAU); ctx.fill();
     }
+  } else if (zi === 16 || zi === 20) { // pétales de cerisier, feuilles d'automne
+    const petal = zi === 16, cols = petal ? ['#ffc4d8', '#ffe0ec', '#f7a8c4'] : ['#d9622b', '#e8a33d', '#b8341c', '#f0cc5a'], n = Math.round(clamp(VW * VH / 22000, 16, 46));
+    if (AMB.wxZone !== zi) AMB.wx.length = 0;
+    while (AMB.wx.length < n) AMB.wx.push({ x: R() * VW, y: R() * VH, s: petal ? 2.6 + R() * 2 : 4 + R() * 2.6, v: 22 + R() * 26, ph: R() * TAU, c: (R() * cols.length) | 0 });
+    for (const p of AMB.wx) {
+      p.ph += .03; p.y += p.v * .016; p.x += .5 + Math.sin(p.ph) * .8;
+      if (p.y > VH + 8) { p.y = -8; p.x = R() * VW; } if (p.x > VW + 8) p.x = -8;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.ph * .7); ctx.scale(1, .35 + Math.abs(Math.sin(p.ph)) * .65); ctx.fillStyle = cols[p.c] || cols[0]; ctx.globalAlpha = .88;
+      ctx.beginPath(); ctx.moveTo(0, -p.s); ctx.quadraticCurveTo(p.s * .95, 0, 0, p.s); ctx.quadraticCurveTo(-p.s * .95, 0, 0, -p.s); ctx.fill(); ctx.restore();
+    }
+  } else if (zi === 18) { // brume légère entre les bambous
+    if (AMB.wxZone !== zi) AMB.wx.length = 0;
+    while (AMB.wx.length < 6) AMB.wx.push({ x: R() * VW, y: VH * (.1 + AMB.wx.length * .16), s: 140 + R() * 120, v: 6 + R() * 8, ph: R() * TAU });
+    for (const p of AMB.wx) {
+      p.x += p.v * .016; p.ph += .004; if (p.x > VW + p.s * 2) p.x = -p.s * 2;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.scale(2, .45); const g = ctx.createRadialGradient(0, 0, 0, 0, 0, p.s); g.addColorStop(0, `rgba(235,245,230,${.17 + Math.sin(p.ph) * .05})`); g.addColorStop(1, 'rgba(235,245,230,0)'); ctx.fillStyle = g; ctx.fillRect(-p.s, -p.s, p.s * 2, p.s * 2); ctx.restore();
+    }
   } else AMB.wx.length = 0;
+  AMB.wxZone = zi;
 }
 function drawStall(b) {
   const { x, y, w, h } = b;
@@ -4268,6 +4442,11 @@ function drawDenDeco(b) {
 }
 function drawTree(t) {
   const s = t.s, x = t.x, y = t.y, sw = Math.sin(G.t * 1.2 + t.ph) * 1.2, j = t.j || 0, v = t.v || 0;
+  if (ZONES[t.zone] && ZONES[t.zone].trees) { // arbres peints des territoires nature
+    const H = { bamboo_big: 150, bamboo_small: 128, sakura_small: 116, birch_gold: 132 }[t.type] || 124;
+    ell(x + 4, y + 2, 16 * s, 5 * s, 'rgba(25,30,15,.3)'); ell(x + 24 * s, y + 6 * s, 32 * s, 11 * s, 'rgba(25,30,15,.16)');
+    if (drawArt(t.type, x, y + 3 * s, H * s * (1 + v * .06), (Math.floor(t.x) & 1) ? 1 : -1, { shadow: false, rot: sw * .01 })) return;
+  }
   { // version peinte
     const gold = t.type === 'golden', leafy = !t.type || t.type === 'golden' || t.type === 'oak' || t.type === 'round';
     const k = t.type === 'palm' ? 'palm' : t.type === 'dead' ? 'deadtree' : t.type === 'pine' ? 'pine' : t.type === 'snowpine' ? 'snowpine' : (leafy && t.fruit) ? 'fruittree' : leafy ? 'oak' : null;
@@ -4446,8 +4625,8 @@ function drawPlayer() {
 function drawGround(vx0, vy0, vx1, vy1) {
   ZONES.forEach(z => { if (z.x > vx1 || z.x + z.w < vx0 || z.y > vy1 || z.y + z.h < vy0) return; ctx.fillStyle = zonePat(z); ctx.fillRect(z.x, z.y, z.w, z.h); });
   if (MACRO) {
-    const k = 10, sx = clamp(vx0 / k, 0, MACRO.width), sy = clamp(vy0 / k, 0, MACRO.height), sw = clamp((vx1 - vx0) / k, 1, MACRO.width - sx), sh = clamp((vy1 - vy0) / k, 1, MACRO.height - sy);
-    if (sw > 1 && sh > 1) ctx.drawImage(MACRO, sx, sy, sw, sh, sx * k, sy * k, sw * k, sh * k);
+    const k = 10, mx = X_MIN / k, sx = clamp(vx0 / k - mx, 0, MACRO.width), sy = clamp(vy0 / k, 0, MACRO.height), sw = clamp((vx1 - vx0) / k, 1, MACRO.width - sx), sh = clamp((vy1 - vy0) / k, 1, MACRO.height - sy);
+    if (sw > 1 && sh > 1) ctx.drawImage(MACRO, sx, sy, sw, sh, (sx + mx) * k, sy * k, sw * k, sh * k);
   }
   drawHills(vx0, vy0, vx1, vy1);
   // champs
@@ -4771,9 +4950,9 @@ function pointer(wx, wy, col, icon, label) {
   ctx.restore();
 }
 function drawMinimap() {
-  const w = mm.width, h = mm.height, k = Math.min(w / W_WORLD, h / H_WORLD);
+  const w = mm.width, h = mm.height, k = Math.min(w / (W_WORLD - X_MIN), h / H_WORLD);
   mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.clearRect(0, 0, w, h); mctx.fillStyle = '#1e1b2c'; mctx.fillRect(0, 0, w, h);
-  mctx.setTransform(1, 0, 0, 1, (w - W_WORLD * k) / 2, (h - H_WORLD * k) / 2);
+  mctx.setTransform(1, 0, 0, 1, (w - (W_WORLD - X_MIN) * k) / 2 - X_MIN * k, (h - H_WORLD * k) / 2);
   ZONES.forEach((z, i) => { mctx.fillStyle = unlocked(i) ? z.g : '#3b3550'; mctx.fillRect(z.x * k, z.y * k, z.w * k, z.h * k); });
   mctx.fillStyle = '#2b7fc0'; mctx.fillRect(WATER.x * k, WATER.y * k, WATER.w * k, WATER.h * k);
   mctx.strokeStyle = '#e6cf9c'; mctx.lineWidth = 1.6; mctx.beginPath(); for (const r of ROADS) { mctx.moveTo(r.x1 * k, r.y1 * k); mctx.lineTo(r.x2 * k, r.y2 * k); } mctx.stroke();
@@ -4923,7 +5102,7 @@ function renderPanel() {
   $('#tabs').innerHTML = TABS.filter(([id]) => tabOn(id) || id === curPanel).map(([id, n]) => `<button data-tab="${id}" class="${id === curPanel ? 'on' : ''}">${n}</button>`).join('');
   const c = $('#panel-content'); let h = '';
   if (curPanel === 'den') {
-    const cost = denCost(S.den), next = ZONES.find(z => z.lvl === S.den + 1);
+    const cost = denCost(S.den), nexts = ZONES.filter(z => z.lvl === S.den + 1), next = nexts[0];
     const can = S.coins >= cost.c && S.wood >= cost.w && S.stone >= cost.s;
     h += L(`<div class="box den-head"><div class="den-ico">🏠</div><div style="flex:1"><h2>Tanière niveau ${S.den}/${DEN_MAX}</h2><div class="stars">${'★'.repeat(S.den)}${'☆'.repeat(DEN_MAX - S.den)}</div>
       <p class="sub">Revenu passif : <b>${denIncome()} 🪙/min</b> (même hors ligne, 8 h max) · Sac : <b>${bagCap()} places</b>${denBoost() > 1 ? ` · Bonus global : <b>+${Math.round((denBoost() - 1) * 100)} %</b> production et cultures, +${Math.round((denBoost() - 1) * 50)} % valeur` : ''}</p></div></div>`, `<div class="box den-head"><div class="den-ico">🏠</div><div style="flex:1"><h2>Den level ${S.den}/${DEN_MAX}</h2><div class="stars">${'★'.repeat(S.den)}${'☆'.repeat(DEN_MAX - S.den)}</div>
@@ -4931,11 +5110,11 @@ function renderPanel() {
     if (S.den < DEN_MAX) {
       const nb = BUILDINGS.filter(b => b.den === S.den + 1).map(b => b.e + ' ' + b.n);
       const nextBoost = (() => { const o = S.den; S.den++; const v = denBoost(); S.den = o; return v; })();
-      const ncrops = next ? CROPS.filter(c => c.zi === ZONES.indexOf(next)).map(c => c.e).join(' ') : '';
+      const ncrops = next ? CROPS.filter(c => nexts.includes(ZONES[c.zi])).map(c => c.e).join(' ') : '';
       h += L(`<h3>Prochain niveau</h3><div class="box"><div class="row">${costChip('🪙', cost.c, S.coins)}${costChip('🪵', cost.w, S.wood)}${cost.s ? costChip('🪨', cost.s, S.stone) : ''}</div>
-        <p class="sub" style="margin:8px 0">+2 places de sac · revenu ${Math.round(1.5 * Math.pow(S.den + 1, 1.45) * 10) / 10} 🪙/min${next ? ` · <b>Débloque ${next.ico} ${next.n}</b>${ncrops ? ' (cultures ' + ncrops + ')' : ''}` : nextBoost > denBoost() ? ` · <b>Bonus global +${Math.round((nextBoost - 1) * 100)} %</b> (vitesse de production, croissance, valeur)` : ''}${nb.length ? ` · <b>Atelier : ${nb.join(', ')}</b>` : ''} · améliorations du loup jusqu'au niv ${Math.min(10, S.den + 3)}</p>
+        <p class="sub" style="margin:8px 0">+2 places de sac · revenu ${Math.round(1.5 * Math.pow(S.den + 1, 1.45) * 10) / 10} 🪙/min${next ? ` · <b>Débloque ${nexts.map(z => z.ico + ' ' + z.n).join(' · ')}</b>${ncrops ? ' (cultures ' + ncrops + ')' : ''}` : nextBoost > denBoost() ? ` · <b>Bonus global +${Math.round((nextBoost - 1) * 100)} %</b> (vitesse de production, croissance, valeur)` : ''}${nb.length ? ` · <b>Atelier : ${nb.join(', ')}</b>` : ''} · améliorations du loup jusqu'au niv ${Math.min(10, S.den + 3)}</p>
         <button class="btn orange" data-act="den" ${can ? '' : 'disabled'}>⬆️ Agrandir la tanière</button></div>`, `<h3>Next level</h3><div class="box"><div class="row">${costChip('🪙', cost.c, S.coins)}${costChip('🪵', cost.w, S.wood)}${cost.s ? costChip('🪨', cost.s, S.stone) : ''}</div>
-        <p class="sub" style="margin:8px 0">+2 bag slots · income ${Math.round(1.5 * Math.pow(S.den + 1, 1.45) * 10) / 10} 🪙/min${next ? ` · <b>Unlocks ${next.ico} ${next.n}</b>${ncrops ? ` (crops ${ncrops})` : ''}` : nextBoost > denBoost() ? ` · <b>Global bonus +${Math.round((nextBoost - 1) * 100)}%</b> (production speed, growth, value)` : ''}${nb.length ? ` · <b>Workshop: ${nb.join(', ')}</b>` : ''} · wolf upgrades up to level ${Math.min(10, S.den + 3)}</p>
+        <p class="sub" style="margin:8px 0">+2 bag slots · income ${Math.round(1.5 * Math.pow(S.den + 1, 1.45) * 10) / 10} 🪙/min${next ? ` · <b>Unlocks ${nexts.map(z => z.ico + ' ' + z.n).join(' · ')}</b>${ncrops ? ` (crops ${ncrops})` : ''}` : nextBoost > denBoost() ? ` · <b>Global bonus +${Math.round((nextBoost - 1) * 100)}%</b> (production speed, growth, value)` : ''}${nb.length ? ` · <b>Workshop: ${nb.join(', ')}</b>` : ''} · wolf upgrades up to level ${Math.min(10, S.den + 3)}</p>
         <button class="btn orange" data-act="den" ${can ? '' : 'disabled'}>⬆️ Expand the den</button></div>`);
     } else h += L(`<h3>Niveau maximum atteint 👑</h3>`, `<h3>Maximum level reached 👑</h3>`);
     h += L(`<h3>Territoires</h3><div class="zones">${ZONES.map((z, i) => `<span class="zchip ${unlocked(i) ? '' : 'lock'}">${unlocked(i) ? z.ico : '🔒'} ${z.n}${unlocked(i) ? '' : L(` (niv ${z.lvl})`, ` (lv ${z.lvl})`)}</span>`).join('')}</div>`, `<h3>Territories</h3><div class="zones">${ZONES.map((z, i) => `<span class="zchip ${unlocked(i) ? '' : 'lock'}">${unlocked(i) ? z.ico : '🔒'} ${z.n}${unlocked(i) ? '' : L(` (niv ${z.lvl})`, ` (lv ${z.lvl})`)}</span>`).join('')}</div>`);
@@ -5123,22 +5302,24 @@ function renderPanel() {
       <p>🧩 <b>Chaque publicité donne 1 Fragment Déco.</b> Avec 10 / 50 / 200 / 500 fragments, installe des décorations communes, rares, épiques ou légendaires dans le Jardin du Royaume : elles donnent des bonus permanents (récolte, fabrication, XP, stockage, critique, découverte de recettes, objets rares).</p>
       <p>🦡 <b>Marchand ambulant</b> : à côté du jardin, tu lui achètes des graines rares 🔆, épiques 💠 (Tanière 4) et légendaires 🌟 (Tanière 8, contre des os), et des ingrédients rares. Ses offres changent toutes les 30 minutes.</p>
       <p>🌙 <b>Jour et nuit</b> : toutes les 10 minutes, la nuit tombe pendant environ 3 minutes (2 minutes de nuit noire). Les fenêtres des maisons, les lampadaires, le phare et les arbres magiques s'allument. Dans le noir, les chiens voient 20 % moins loin : c'est le bon moment pour voler !</p>
-      <p>🌱 <b>Petits potagers</b> : il y en a 1 à 3 dans chaque région (22 en tout), avec une culture locale (blé au Village et au Marché). Ils sont gratuits, ont 2 parcelles et poussent comme tes champs : marche dessus pour planter, arroser et récolter pendant tes vols. Remplis ton arrosoir à n'importe quel puits.</p>
+      <p>🌱 <b>Petits potagers</b> : il y en a 1 à 3 dans chaque région (38 en tout), avec une culture locale (blé au Village et au Marché). Ils sont gratuits, ont 2 parcelles et poussent comme tes champs : marche dessus pour planter, arroser et récolter pendant tes vols. Remplis ton arrosoir à n'importe quel puits.</p>
       <p>⏱️ <b>Commandes express</b> : toutes les minutes environ, un client apparaît près d'un point de dépôt (tanière ou relais) avec une commande chronométrée : voler des objets, apporter des récoltes ou des plats. Livre-la à temps pour une grosse prime en pièces et en os. Chaque commande réussie fait monter ta série (×1,5, ×2, ×2,5 puis ×3). Si tu rates, la série retombe à zéro, rien de plus.</p>
       <p>🔥 <b>Combo de butin</b> : ramasse des objets à moins de 2 secondes d'intervalle. Dès 3 objets, leur valeur passe à ×2, puis ×3 dès 6 et ×5 dès 10. Si un chien te poursuit pendant le combo, c'est « Butin chaud » : +50 % en plus. Le bonus est payé en pièces quand tu déposes ton sac.</p>
       <p>🌳 <b>Vergers magiques</b> : chaque graine spéciale devient un arbre magnifique dans son verger. Arrose-le, attends, puis reviens réclamer sa récolte. Après sa récolte, l'arbre disparaît : il faut replanter une graine. Chaque verger a 8 emplacements.</p>
       <p>✨ <b>Verger magique</b> (Village, à droite de ta ferme) : graine rare 🔆, 24 h, pièces.<br>💜 <b>Bosquet épique</b> (Forêt Profonde) : graine épique 💠, 48 h, environ 3 fois plus de pièces + des os.<br>👑 <b>Jardin légendaire</b> (pied du Château) : graine légendaire 🌟, 72 h, environ 8 fois plus de pièces + os, fragments 🧩 et une graine rare.</p>
+      <p>🎎 <b>Territoires nature</b> (à gauche de la tanière) : chacun a son verger, pour des graines rares, épiques, légendaires ou exceptionnelles.</p>
       <p>📅 <b>Calendrier de 30 jours</b> : coffre rare au jour 7, coffre épique au jour 14, décoration exclusive au jour 21, skin exclusif au jour 30.</p></div>`, `<h3 id="g9">🧩 9. Gifts, ads and decorations</h3><div class="box gstep">
       <p>🎁 <b>Session gifts</b>: while you play, a gift arrives at 3, 4, 5… 10 minutes (from the Small Gift to the Mythic Chest), then a chest every 10 minutes. The 🎁 button under your resources shows the time left.</p>
       <p>▶ <b>Optional ads</b>: they are never required, but save a lot of time: double a harvest, a sale, a quest or the daily reward, fill the watering can, speed up crops by 10 min, finish a recipe or a building, open one more chest, get a rare seed, bring back the merchant or replace a quest.</p>
       <p>🧩 <b>Each ad gives 1 Deco Fragment.</b> With 10 / 50 / 200 / 500 fragments, place common, rare, epic or legendary decorations in the Royal Garden: they give permanent bonuses (harvest, crafting, XP, storage, critical, recipe discovery, rare items).</p>
       <p>🦡 <b>Traveling merchant</b>: next to the garden, buy rare 🔆, epic 💠 (Den 4) and legendary 🌟 (Den 8, for bones) seeds from him, plus rare ingredients. His offers change every 30 minutes.</p>
       <p>🌙 <b>Day and night</b>: every 10 minutes, night falls for about 3 minutes (2 minutes of full darkness). House windows, street lamps, the lighthouse and the magic trees light up. In the dark, dogs see 20% less far: the perfect time to steal!</p>
-      <p>🌱 <b>Small gardens</b>: there are 1 to 3 in each region (22 in total), with a local crop (wheat in the Village and the Market). They are free, have 2 plots and grow like your fields: walk on them to plant, water and harvest during your raids. Fill your watering can at any well.</p>
+      <p>🌱 <b>Small gardens</b>: there are 1 to 3 in each region (38 in total), with a local crop (wheat in the Village and the Market). They are free, have 2 plots and grow like your fields: walk on them to plant, water and harvest during your raids. Fill your watering can at any well.</p>
       <p>⏱️ <b>Express orders</b>: about every minute, a customer appears near a drop-off point (den or relay) with a timed order: steal items, bring crops or dishes. Deliver it in time for a big bonus in coins and bones. Each successful order raises your streak (×1.5, ×2, ×2.5 then ×3). If you miss, the streak drops back to zero, nothing more.</p>
       <p>🔥 <b>Loot combo</b>: pick up items less than 2 seconds apart. From 3 items their value becomes ×2, then ×3 from 6 and ×5 from 10. If a dog is chasing you during the combo, it's "Hot loot": +50% more. The bonus is paid in coins when you drop off your bag.</p>
       <p>🌳 <b>Magic orchards</b>: each special seed becomes a magnificent tree in its orchard. Water it, wait, then come back to claim its harvest. After its harvest the tree is gone: plant a new seed. Each orchard has 8 slots.</p>
       <p>✨ <b>Magic Orchard</b> (Village, right of your farm): rare seed 🔆, 24 h, coins.<br>💜 <b>Epic Grove</b> (Deep Forest): epic seed 💠, 48 h, about 3 times more coins + bones.<br>👑 <b>Legendary Garden</b> (foot of the Castle): legendary seed 🌟, 72 h, about 8 times more coins + bones, fragments 🧩 and a rare seed.</p>
+      <p>🎎 <b>Nature territories</b> (left of the den): each one has its own orchard, for rare, epic, legendary or exceptional seeds.</p>
       <p>📅 <b>30-day calendar</b>: rare chest on day 7, epic chest on day 14, exclusive decoration on day 21, exclusive skin on day 30.</p></div>`);
   }
   if (curPanel === 'decos') {
@@ -5436,7 +5617,7 @@ function guideNext() {
   if (leg) return { e: '👑', t: L(`Prépare la recette légendaire ${leg.e} ${leg.n}`, `Cook the legendary recipe ${leg.e} ${leg.n}`), d: L('Ingrédients : ', 'Ingredients: ') + Object.entries(leg.in).map(([k, n]) => `${info(k).e}×${n}`).join(' '), tab: 'works' };
   const secN = RECIPES.filter(r => r.tier === 2 && S.book[r.id]).length;
   if (S.works.atelier && secN < 9 && RECIPES.some(r => r.tier === 2 && !S.book[r.id] && !S.revealed[r.id] && unlocked(r.zone))) return { e: '🧪', t: L(`Découvre les recettes secrètes (${secN}/9)`, `Discover the secret recipes (${secN}/9)`), d: L('Trouve les parchemins violets 📜 cachés dans les territoires, puis prépare-les à l\'Atelier légendaire.', 'Find the purple scrolls 📜 hidden in the territories, then cook them at the Legendary workshop.'), tab: 'book' };
-  const nz = ZONES.find((z, i) => !unlocked(i));
+  const nz = ZONES.filter((z, i) => !unlocked(i)).sort((a, b) => a.lvl - b.lvl)[0];
   if (nz) return { e: nz.ico, t: L(`Agrandis la tanière au niveau ${nz.lvl} pour débloquer ${nz.n}`, `Expand the den to level ${nz.lvl} to unlock ${nz.n}`), d: CROPS.filter(x => x.zi === ZONES.indexOf(nz)).length ? L('Nouvelles cultures : ', 'New crops: ') + CROPS.filter(x => x.zi === ZONES.indexOf(nz)).map(x => x.e + ' ' + x.n).join(', ') : '', tab: 'den' };
   if (S.den < DEN_MAX) return { e: '🏠', t: L(`Agrandis la tanière au niveau ${S.den + 1} (bonus global de production)`, `Expand the den to level ${S.den + 1} (global production bonus)`), tab: 'den' };
   if (secN < 9) return { e: '🧪', t: L(`Découvre les dernières recettes secrètes (${secN}/9)`, `Discover the last secret recipes (${secN}/9)`), d: L('Explore les territoires : des parchemins violets 📜 les révèlent.', 'Explore the territories: purple scrolls 📜 reveal them.'), tab: 'book' };
@@ -5974,7 +6155,7 @@ function frame(now) {
   }
   if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 30);
   const hw = VW / 2 / SCALE, hh = VH / 2 / SCALE;
-  G.cam.x = clamp(G.cam.x, hw - 200, W_WORLD - hw + 200); G.cam.y = clamp(G.cam.y, hh - 200, H_WORLD - hh + 200);
+  G.cam.x = clamp(G.cam.x, X_MIN + hw - 200, W_WORLD - hw + 200); G.cam.y = clamp(G.cam.y, hh - 200, H_WORLD - hh + 200);
   render();
   Tel.tick();
   Tel.frame(performance.now(), G.state === 'play' && !G.paused && !platformHold() && $('#modal').classList.contains('hidden'));

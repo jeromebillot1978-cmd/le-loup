@@ -2,6 +2,14 @@
 
 Jeu navigateur HTML5 (canvas 2D, sans dépendance). Un loup malin et gourmand chaparde la meilleure nourriture, cultive ses champs, cuisine dans ses ateliers et devient le plus grand chef fermier du royaume.
 
+## 1.12.0 — cinq territoires nature à l'ouest
+
+- 21 territoires : Jardin des Cerisiers (tanière 6), Vallée des Lavandes (9), Forêt de Bambous (20), Cascades d'Émeraude (22), Bois d'Automne (25). Ils sont à gauche de la tanière (x négatif, `X_MIN = -1400`), qui devient plus centrale sur la carte. L'ancien monde ne bouge pas.
+- Tanière jusqu'au niveau 25 (hausse de prix plus douce après 20), 11 nouveaux objets, 5 cultures, 5 recettes, 9 rivaux, 5 terriers relais, 9 petits potagers.
+- 5 nouveaux vergers : rare (Cerisiers), épique (Lavandes), légendaire (Bambous), exceptionnel (Cascades et Automne).
+- Ambiance : pétales, feuilles mortes, brume, cascades avec arc-en-ciel. `tools/slice.py --blue` découpe les planches sur fond bleu.
+- Nouvelles zones : toujours à la FIN de `ZONES` (les sauvegardes utilisent les numéros).
+
 ## 1.10.0 — langues, chargement, messages
 
 - 5 nouvelles langues : russe, portugais (Brésil), espagnol, turc, allemand (fichiers lang/xx.json, traduits à partir de l'anglais). Langue choisie selon la plateforme, modifiable dans les Réglages.

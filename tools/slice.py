@@ -10,10 +10,15 @@ import sys, os, re, glob
 import cv2, numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MAX = {**{k: 420 for k in 'barn cabin chalet igloo crystalcave lavahouse beachhut warehouse bakery pastry kitchen workshop construction'.split()}, 'den': 512, 'hill_big': 360, 'cliff': 360, 'pond': 320, 'flowerhill': 340, 'meadow': 300, 'relay_post': 300, 'relay_well': 300, 'sailboat': 360, 'pier': 420, 'rowboat': 300, 'castle_full': 1100, 'lighthouse': 300, 'd_fountain': 256, 'd_lighttree': 300, 'd_royalmill': 300, 'house': 420, 'mill': 420, 'castle': 512, 'stall': 360, 'tree': 400, 'pine': 400, 'fruittree': 400}
+MAX = {**{k: 420 for k in 'barn cabin chalet igloo crystalcave lavahouse beachhut warehouse bakery pastry kitchen workshop construction'.split()}, 'den': 512, 'hill_big': 360, 'cliff': 360, 'pond': 320, 'flowerhill': 340, 'meadow': 300, 'relay_post': 300, 'relay_well': 300, 'sailboat': 360, 'pier': 420, 'rowboat': 300, 'castle_full': 1100, 'lighthouse': 300, 'd_fountain': 256, 'd_lighttree': 300, 'd_royalmill': 300, 'house': 420, 'mill': 420, 'castle': 512, 'stall': 360, 'tree': 400, 'pine': 400, 'fruittree': 400, **{k: 360 for k in 'sakura_big sakura_small lavtree bamboo_big bamboo_small mosstree maple_red maple_orange birch_gold'.split()}, **{k: 420 for k in 'teahouse farmstone bamboohut watermill_moss autumncabin'.split()}, 'redbridge': 320, 'waterfall': 380, 'koipond': 320, 'lavrow': 260}
+
+BLUE = False   # --blue : planche sur fond bleu pur (#0000FF), pour les images roses ou violettes
 
 def mask_of(img):
     b, g, r = [img[:, :, i].astype(np.int16) for i in range(3)]
+    if BLUE:
+        fg = (~((b > 150) & (b - np.maximum(r, g) > 95))).astype(np.uint8) * 255
+        return cv2.morphologyEx(fg, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     # magenta : rouge et bleu forts, vert faible
     mag = (r - g > 70) & (b - g > 70) & (np.abs(r - b) < 90)
     fg = (~mag).astype(np.uint8) * 255
@@ -23,6 +28,10 @@ def mask_of(img):
 def despill(img, alpha):
     out = img.copy().astype(np.int16)
     b, g, r = out[:, :, 0], out[:, :, 1], out[:, :, 2]
+    if BLUE:   # retire le bleu des bords, sans toucher au violet de l'intérieur
+        edge = cv2.dilate(255 - alpha, np.ones((5, 5), np.uint8)) > 0
+        b[edge] = np.minimum(b[edge], np.maximum(r[edge], g[edge]) + 12)
+        return np.clip(out, 0, 255).astype(np.uint8)
     lim = np.maximum(g, np.minimum(r, b) - 25)  # retire le rose des bords
     edge = cv2.dilate(255 - alpha, np.ones((5, 5), np.uint8)) > 0
     r[edge] = np.minimum(r[edge], np.maximum(lim[edge] + 40, g[edge] + 40))
@@ -62,7 +71,9 @@ def objects(img):
     return fg, out
 
 def main():
+    global BLUE
     a = sys.argv[1:]
+    BLUE = '--blue' in a; a = [x for x in a if x != '--blue']
     if not a: print(__doc__); return
     soft = '--soft' in a; a = [x for x in a if x != '--soft']
     src = a[0]; names = a[1:]
