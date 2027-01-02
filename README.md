@@ -2,6 +2,11 @@
 
 Jeu navigateur HTML5 (canvas 2D, sans dépendance). Un loup malin et gourmand chaparde la meilleure nourriture, cultive ses champs, cuisine dans ses ateliers et devient le plus grand chef fermier du royaume.
 
+## 1.13.1 — le troisième louveteau devient l'assistant foufou
+
+- Il prend le contenu du sac (rempli au tiers, 5 objets minimum), court le déposer à la tanière ou au relais le plus proche, et le vend. 3 minutes au moins entre deux voyages (`S.pupRunT`).
+- Le butin transporté est dans la sauvegarde (`S.pupLoot`) : il est vendu au démarrage si le jeu a été fermé pendant le voyage.
+
 ## 1.13.0 — un territoire par niveau de tanière
 
 - 21 niveaux de tanière, 21 territoires : chaque achat en ouvre exactement un. Cerisiers 12, Lavandes 16, Bambous 18, Cascades 20, Automne 21 (ces niveaux n'ouvraient rien avant). Remplace les niveaux indiqués en 1.12.0.
