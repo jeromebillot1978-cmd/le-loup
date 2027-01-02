@@ -2,6 +2,11 @@
 
 Jeu navigateur HTML5 (canvas 2D, sans dépendance). Un loup malin et gourmand chaparde la meilleure nourriture, cultive ses champs, cuisine dans ses ateliers et devient le plus grand chef fermier du royaume.
 
+## 1.14.0 — cinq territoires au nord
+
+- 26 niveaux de tanière, 26 territoires : Pays des Tulipes (22), Lagon Tropical (23), Savane Dorée (24), Jungle Perdue (25), Fjord des Aurores (26). Rangée y -1200 à 0 (`Y_MIN`), au-dessus de la Ferme et du Château.
+- 11 objets, 5 cultures (avec leurs étapes de pousse), 5 recettes, 15 rivaux, 5 relais, 5 vergers, 8 petits potagers. Aurores boréales au Fjord, pétales aux Tulipes, brume dans la Jungle.
+
 ## 1.13.1 — le troisième louveteau devient l'assistant foufou
 
 - Il prend le contenu du sac (rempli au tiers, 5 objets minimum), court le déposer à la tanière ou au relais le plus proche, et le vend. 3 minutes au moins entre deux voyages (`S.pupRunT`).
