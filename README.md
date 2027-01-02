@@ -2,6 +2,12 @@
 
 Jeu navigateur HTML5 (canvas 2D, sans dépendance). Un loup malin et gourmand chaparde la meilleure nourriture, cultive ses champs, cuisine dans ses ateliers et devient le plus grand chef fermier du royaume.
 
+## 1.13.0 — un territoire par niveau de tanière
+
+- 21 niveaux de tanière, 21 territoires : chaque achat en ouvre exactement un. Cerisiers 12, Lavandes 16, Bambous 18, Cascades 20, Automne 21 (ces niveaux n'ouvraient rien avant). Remplace les niveaux indiqués en 1.12.0.
+- Les joueurs déjà avancés reçoivent les nouveaux territoires sans payer, avec un message au démarrage.
+- Une amélioration au maximum n'affiche plus de niveau suivant.
+
 ## 1.12.1 — statistiques plus claires
 
 - Niveau de tanière : `progression_started` (step_id `den`) quand il devient l'objectif ; `progression_completed` donne la durée et le nombre de captures.

@@ -4,7 +4,7 @@
 // Plateforme initialisée avant tout le reste : la langue du joueur vient uniquement d'elle (anglais par défaut)
 // CrazyGames SDK v3 (si chargé et actif sur ce domaine), sinon Playgama Bridge, sinon mode « web » sans pub
 const CG = await (async () => { try { const sdk = window.CrazyGames && window.CrazyGames.SDK; if (sdk) { await sdk.init(); if (sdk.environment && sdk.environment !== 'disabled') return sdk; } } catch (e) { console.warn('CrazyGames SDK', e); } return null; })();
-const GAME_VERSION = '1.12.1';
+const GAME_VERSION = '1.13.0';
 const RAIN_SLOW_AFTER = 25 * 60;   // pluie d'or : intervalle doublé après 25 min de jeu actif dans la session
 const BRIDGE_READY = !CG && await (async () => { try { if (window.bridge && bridge.initialize) { try { bridge.gameVersion = GAME_VERSION; } catch (e) { } await bridge.initialize(); return true; } } catch (e) { console.warn('Bridge', e); } return false; })();
 // Playgama : la langue choisie et la sauvegarde sont lues en une seule fois dans le stockage de la Bridge (jamais dans localStorage)
@@ -119,7 +119,7 @@ function shade(hex, amt) {
 /* ================= Données ================= */
 const W_WORLD = 3600, H_WORLD = 5100;   // une rangée de grands territoires ajoutée au sud (y 3600 à 5100)
 const X_MIN = -1400;   // territoires nature ajoutés à l'ouest (janv. 2027) : la tanière se retrouve plus au centre de la carte
-const DEN_MAX = 25;
+const DEN_MAX = 21;   // 21 niveaux, 21 territoires : chaque achat de tanière en ouvre un
 const RARITY = [
   { n: L('Commun', 'Common'), c: '#9aa5b1', w: 62 },
   { n: L('Rare', 'Rare'), c: '#3fa7ff', w: 26 },
@@ -187,19 +187,19 @@ const ZONES = [
     items: ['lobster', 'sushi', 'steak', 'cake', 'royalcake', 'gigot', 'turkey', 'oyster', 'amphora', 'flan'], res: { wood: 2, stone: 4, coin: 9 } },
   // ---- colonne ouest (janv. 2027) : cinq territoires nature, à gauche de la tanière. Toujours ajouter à la FIN : les sauvegardes utilisent les numéros.
   // trees = arbres peints, blds = [image, largeur, hauteur au sol, nombre], tint = force de la teinte du sol, flowers = couleurs des fleurs
-  { n: L('Le Jardin des Cerisiers', 'The Cherry Blossom Garden'), ico: '🎎', x: -1400, y: 900, w: 1400, h: 900, lvl: 6, tier: 3, g: '#a9bd78', d: [], ground: 'grass', tint: .3, style: 'nature', nb: 0, nt: 34, nbush: 12, guards: 3, rivals: ['🦩', '🐢', '🦥'], trees: ['sakura_big', 'sakura_big', 'sakura_small'],
+  { n: L('Le Jardin des Cerisiers', 'The Cherry Blossom Garden'), ico: '🎎', x: -1400, y: 900, w: 1400, h: 900, lvl: 12, tier: 5, g: '#a9bd78', d: [], ground: 'grass', tint: .3, style: 'nature', nb: 0, nt: 34, nbush: 12, guards: 4, rivals: ['🦩', '🐢', '🦥'], trees: ['sakura_big', 'sakura_big', 'sakura_small'],
     blds: [['pond+redbridge', 250, 130, 1], ['teahouse', 150, 84, 3], ['koipond', 170, 78, 2]], flowers: ['#f7b6cf', '#ffd9e6', '#f4f0e6', '#e88fb2'],
     items: ['onigiri', 'cherries', 'grapes', 'sakuramochi', 'strawberry', 'sushi', 'cake', 'oyster'], res: { wood: 4, stone: 2, coin: 4 } },
-  { n: L('La Vallée des Lavandes', 'The Lavender Valley'), ico: '🪻', x: -1400, y: 1800, w: 1400, h: 900, lvl: 9, tier: 4, g: '#8fae62', d: [], ground: 'grass', tint: .22, style: 'nature', nb: 0, nt: 12, nbush: 12, guards: 3, rivals: ['🐝', '🦋', '🦔'], trees: ['lavtree'],
+  { n: L('La Vallée des Lavandes', 'The Lavender Valley'), ico: '🪻', x: -1400, y: 1800, w: 1400, h: 900, lvl: 16, tier: 7, g: '#8fae62', d: [], ground: 'grass', tint: .22, style: 'nature', nb: 0, nt: 12, nbush: 12, guards: 5, rivals: ['🐝', '🦋', '🦔'], trees: ['lavtree'],
     blds: [['farmstone', 140, 84, 3]], flowers: ['#9a7fd0', '#b79be8', '#7f63b8', '#f0e6ff'],
     items: ['lavcookie', 'bread', 'cheese', 'croissant', 'lavhoney', 'honey', 'pie', 'amphora'], res: { wood: 2, stone: 4, coin: 5 } },
-  { n: L('La Forêt de Bambous', 'The Bamboo Forest'), ico: '🐼', x: -1400, y: 0, w: 1400, h: 900, lvl: 20, tier: 7, g: '#6f9a52', d: [], ground: 'forest', tint: .34, style: 'nature', nb: 0, nt: 58, nbush: 14, guards: 5, rivals: ['🐼', '🐨', '🐒'], trees: ['bamboo_big', 'bamboo_big', 'bamboo_small'],
+  { n: L('La Forêt de Bambous', 'The Bamboo Forest'), ico: '🐼', x: -1400, y: 0, w: 1400, h: 900, lvl: 18, tier: 7, g: '#6f9a52', d: [], ground: 'forest', tint: .34, style: 'nature', nb: 0, nt: 58, nbush: 14, guards: 6, rivals: ['🐼', '🐨', '🐒'], trees: ['bamboo_big', 'bamboo_big', 'bamboo_small'],
     blds: [['pond+', 210, 105, 2], ['bamboohut', 120, 80, 3]], flowers: ['#e8f0c8', '#f4f0e6', '#c8e09a'],
     items: ['bamboobun', 'mushroom', 'springroll', 'shrimp', 'sushi', 'lobster', 'goldlotus'], res: { wood: 7, stone: 2, coin: 7 } },
-  { n: L('Les Cascades d\'Émeraude', 'The Emerald Falls'), ico: '🏞️', x: -1400, y: 2700, w: 1400, h: 1200, lvl: 22, tier: 8, g: '#5f9a6a', d: [], ground: 'grass', tint: .36, style: 'nature', nb: 0, nt: 32, nbush: 16, guards: 6, rivals: ['🦦', '🐸', '🐦'], trees: ['mosstree'],
+  { n: L('Les Cascades d\'Émeraude', 'The Emerald Falls'), ico: '🏞️', x: -1400, y: 2700, w: 1400, h: 1200, lvl: 20, tier: 8, g: '#5f9a6a', d: [], ground: 'grass', tint: .36, style: 'nature', nb: 0, nt: 32, nbush: 16, guards: 6, rivals: ['🦦', '🐸', '🐦'], trees: ['mosstree'],
     blds: [['pond+waterfall', 250, 130, 3], ['watermill_moss', 150, 88, 3]], flowers: ['#bfe8f0', '#f4f0e6', '#9adbb0'],
     items: ['watercress', 'fish', 'trout', 'shrimp', 'lobster', 'sushi', 'oyster', 'goldlotus'], res: { wood: 3, stone: 7, coin: 8 } },
-  { n: L('Le Bois d\'Automne', 'The Autumn Woods'), ico: '🍁', x: -1400, y: 3900, w: 1400, h: 1200, lvl: 25, tier: 8, g: '#b9813f', d: [], ground: 'forest', tint: .42, style: 'nature', nb: 0, nt: 60, nbush: 16, guards: 6, rivals: ['🐈', '🦌', '🐿️'], trees: ['maple_red', 'maple_orange', 'birch_gold', 'maple_red'],
+  { n: L('Le Bois d\'Automne', 'The Autumn Woods'), ico: '🍁', x: -1400, y: 3900, w: 1400, h: 1200, lvl: 21, tier: 8, g: '#b9813f', d: [], ground: 'forest', tint: .42, style: 'nature', nb: 0, nt: 60, nbush: 16, guards: 6, rivals: ['🐈', '🦌', '🐿️'], trees: ['maple_red', 'maple_orange', 'birch_gold', 'maple_red'],
     blds: [['autumncabin', 140, 84, 5]], flowers: ['#e8a33d', '#d9622b', '#f0cc5a'],
     items: ['roastchestnuts', 'mushroom', 'apple', 'chestnut', 'maplesyrup', 'pie', 'gigot', 'turkey', 'goldlotus'], res: { wood: 8, stone: 4, coin: 9 } },
 ];
@@ -459,8 +459,8 @@ const ING = {
   dates: { n: L('Dattes', 'Dates'), e: '🌰', v: 60, r: 2 }, saffron: { n: L('Safran', 'Saffron'), e: '🏵️', v: 75, r: 2 },
   cloudcotton: { n: L('Coton des nuages', 'Cloud cotton'), e: '☁️', v: 80, r: 2 }, skyberry: { n: L('Baie céleste', 'Sky berry'), e: '💠', v: 90, r: 2 },
   kingtruffle: { n: L('Truffe royale', 'Royal truffle'), e: '🌰', v: 110, r: 2 }, goldgrape: { n: L('Raisin d\'or', 'Golden grapes'), e: '🍇', v: 100, r: 2 }, volcspice: { n: L('Épice volcanique', 'Volcanic spice'), e: '♨️', v: 42, r: 2 },
-  matcha: { n: L('Thé matcha', 'Matcha tea'), e: '🫛', v: 16, r: 1 }, lavender: { n: L('Lavande', 'Lavender'), e: '🪻', v: 30, r: 1 }, bambooshoot: { n: L('Pousse de bambou', 'Bamboo shoot'), e: '🎍', v: 115, r: 2 },
-  lotus: { n: L('Lotus', 'Lotus'), e: '🪴', v: 125, r: 2 }, cranberry: { n: L('Airelle', 'Cranberry'), e: '🔴', v: 135, r: 2 },
+  matcha: { n: L('Thé matcha', 'Matcha tea'), e: '🫛', v: 22, r: 1 }, lavender: { n: L('Lavande', 'Lavender'), e: '🪻', v: 34, r: 1 }, bambooshoot: { n: L('Pousse de bambou', 'Bamboo shoot'), e: '🎍', v: 48, r: 2 },
+  lotus: { n: L('Lotus', 'Lotus'), e: '🪴', v: 56, r: 2 }, cranberry: { n: L('Airelle', 'Cranberry'), e: '🔴', v: 62, r: 2 },
 };
 // cultures : zi = territoire d'origine (champ régional), t = durée d'un stade après arrosage
 const CROPS = [
@@ -567,11 +567,11 @@ const RECIPES = [
   { id: 'tartecitrouille', n: L('Tarte à la Citrouille', 'Pumpkin Pie'), e: '🎃', b: 'patisserie', in: { farine: 2, pumpkin: 1, egg: 1 }, t: 120, v: 280, tier: 1, cost: 4000, den: 10 },
   { id: 'sorbet', n: L('Sorbet Polaire', 'Polar Sorbet'), e: '🍧', b: 'patisserie', in: { polarberry: 2, frostflower: 1 }, t: 140, v: 440, tier: 1, cost: 8000, den: 11 },
   { id: 'fondue', n: L('Fondue du Volcan', 'Volcano Fondue'), e: '🫕', b: 'cuisine', in: { firetomato: 2, volcspice: 1, potato: 1 }, t: 160, v: 540, tier: 1, cost: 12000, den: 13 },
-  { id: 'matchacake', n: L('Gâteau au Matcha', 'Matcha Cake'), e: '🍥', b: 'patisserie', in: { matcha: 2, farine: 1, egg: 1 }, t: 100, v: 260, tier: 1, cost: 2800, den: 6 },
-  { id: 'lavicecream', n: L('Glace à la Lavande', 'Lavender Ice Cream'), e: '🍨', b: 'patisserie', in: { lavender: 2, milk: 1, honey: 1 }, t: 120, v: 360, tier: 1, cost: 5500, den: 9 },
-  { id: 'bamboosoup', n: L('Soupe du Panda', 'Panda\'s Soup'), e: '🍜', b: 'cuisine', in: { bambooshoot: 2, mushroom: 1, nobleherb: 1 }, t: 170, v: 820, tier: 1, cost: 30000, den: 20 },
-  { id: 'troutplate', n: L('Truite des Cascades', 'Trout of the Falls'), e: '🍱', b: 'cuisine', in: { trout: 1, lotus: 2, lemon: 1 }, t: 180, v: 950, tier: 1, cost: 40000, den: 22 },
-  { id: 'autumntart', n: L('Tarte d\'Automne', 'Autumn Tart'), e: '🥘', b: 'patisserie', in: { farine: 2, cranberry: 2, egg: 1 }, t: 190, v: 1100, tier: 1, cost: 60000, den: 25 },
+  { id: 'matchacake', n: L('Gâteau au Matcha', 'Matcha Cake'), e: '🍥', b: 'patisserie', in: { matcha: 2, farine: 1, egg: 1 }, t: 130, v: 500, tier: 1, cost: 10000, den: 12 },
+  { id: 'lavicecream', n: L('Glace à la Lavande', 'Lavender Ice Cream'), e: '🍨', b: 'patisserie', in: { lavender: 2, milk: 1, honey: 1 }, t: 120, v: 620, tier: 1, cost: 18000, den: 16 },
+  { id: 'bamboosoup', n: L('Soupe du Panda', 'Panda\'s Soup'), e: '🍜', b: 'cuisine', in: { bambooshoot: 2, mushroom: 1, nobleherb: 1 }, t: 170, v: 720, tier: 1, cost: 24000, den: 18 },
+  { id: 'troutplate', n: L('Truite des Cascades', 'Trout of the Falls'), e: '🍱', b: 'cuisine', in: { trout: 1, lotus: 2, lemon: 1 }, t: 180, v: 820, tier: 1, cost: 32000, den: 20 },
+  { id: 'autumntart', n: L('Tarte d\'Automne', 'Autumn Tart'), e: '🥘', b: 'patisserie', in: { farine: 2, cranberry: 2, egg: 1 }, t: 190, v: 950, tier: 1, cost: 40000, den: 21 },
   // ---- secrètes (chaudron ou parchemin trouvé en explorant)
   { id: 'painarc', n: L('Pain Arc-en-ciel', 'Rainbow Bread'), e: '🌈', in: { pain: 1, prism: 1, strawberry: 1 }, t: 240, v: 1000, zone: 6, hint: L('Un pain qui a capturé toutes les couleurs du ciel… et une touche de fruit rouge.', 'A bread that captured every color of the sky… with a touch of red fruit.') },
   { id: 'painvolcan', n: L('Pain Volcanique', 'Volcanic Bread'), e: '🌋', in: { pain: 1, lavapepper: 1, ember: 1 }, t: 240, v: 900, zone: 11, hint: L('Un pain cuit au cœur de la montagne de feu.', 'A bread baked in the heart of the fire mountain.') },
@@ -716,6 +716,9 @@ function load() {
   delete S.orchard;
   for (const o of ORCHS) { const O = S.orchards[o.id] = S.orchards[o.id] || { own: 1, trees: [] }; while (O.trees.length < ORCH_N) O.trees.push({ lv: 0, w: false, t: 0 }); }
   if (S.week.n !== weekNum()) S.week = { n: weekNum(), pts: 0, got: [] };
+  // janv. 2027 : un territoire par niveau de tanière. Un joueur déjà avancé reçoit les nouveaux sans rien payer (annoncés au démarrage)
+  if (S.den > DEN_MAX) S.den = DEN_MAX;
+  if (S.zN !== ZONES.length) { G.newZones = S.den > 1 ? ZONES.filter((z, i) => i >= (S.zN || 16) && z.lvl <= S.den) : []; S.zN = ZONES.length; }
   // Écureuil meunier retiré le 26/12 (plus de fabrication automatique) : on rembourse ce qu'il avait coûté
   if (S.helpers && S.helpers.squirrel) { let r = 0; for (let k = 0; k < S.helpers.squirrel; k++) r += Math.round(2500 * Math.pow(2.1, k)); S.coins += r; delete S.helpers.squirrel; G.squirrelRefund = r; }
 }
@@ -5151,20 +5154,21 @@ function renderPanel() {
       const nextBoost = (() => { const o = S.den; S.den++; const v = denBoost(); S.den = o; return v; })();
       const ncrops = next ? CROPS.filter(c => nexts.includes(ZONES[c.zi])).map(c => c.e).join(' ') : '';
       h += L(`<h3>Prochain niveau</h3><div class="box"><div class="row">${costChip('🪙', cost.c, S.coins)}${costChip('🪵', cost.w, S.wood)}${cost.s ? costChip('🪨', cost.s, S.stone) : ''}</div>
-        <p class="sub" style="margin:8px 0">+2 places de sac · revenu ${Math.round(1.5 * Math.pow(S.den + 1, 1.45) * 10) / 10} 🪙/min${next ? ` · <b>Débloque ${nexts.map(z => z.ico + ' ' + z.n).join(' · ')}</b>${ncrops ? ' (cultures ' + ncrops + ')' : ''}` : nextBoost > denBoost() ? ` · <b>Bonus global +${Math.round((nextBoost - 1) * 100)} %</b> (vitesse de production, croissance, valeur)` : ''}${nb.length ? ` · <b>Atelier : ${nb.join(', ')}</b>` : ''} · améliorations du loup jusqu'au niv ${Math.min(10, S.den + 3)}</p>
+        <p class="sub" style="margin:8px 0">+2 places de sac · revenu ${Math.round(1.5 * Math.pow(S.den + 1, 1.45) * 10) / 10} 🪙/min${next ? ` · <b>Débloque ${nexts.map(z => z.ico + ' ' + z.n).join(' · ')}</b>${ncrops ? ' (cultures ' + ncrops + ')' : ''}` : nextBoost > denBoost() ? ` · <b>Bonus global +${Math.round((nextBoost - 1) * 100)} %</b> (vitesse de production, croissance, valeur)` : ''}${nb.length ? ` · <b>Atelier : ${nb.join(', ')}</b>` : ''} · améliorations du loup jusqu'au niv ${upgCapAt(S.den + 1)}</p>
         <button class="btn orange" data-act="den" ${can ? '' : 'disabled'}>⬆️ Agrandir la tanière</button></div>`, `<h3>Next level</h3><div class="box"><div class="row">${costChip('🪙', cost.c, S.coins)}${costChip('🪵', cost.w, S.wood)}${cost.s ? costChip('🪨', cost.s, S.stone) : ''}</div>
-        <p class="sub" style="margin:8px 0">+2 bag slots · income ${Math.round(1.5 * Math.pow(S.den + 1, 1.45) * 10) / 10} 🪙/min${next ? ` · <b>Unlocks ${nexts.map(z => z.ico + ' ' + z.n).join(' · ')}</b>${ncrops ? ` (crops ${ncrops})` : ''}` : nextBoost > denBoost() ? ` · <b>Global bonus +${Math.round((nextBoost - 1) * 100)}%</b> (production speed, growth, value)` : ''}${nb.length ? ` · <b>Workshop: ${nb.join(', ')}</b>` : ''} · wolf upgrades up to level ${Math.min(10, S.den + 3)}</p>
+        <p class="sub" style="margin:8px 0">+2 bag slots · income ${Math.round(1.5 * Math.pow(S.den + 1, 1.45) * 10) / 10} 🪙/min${next ? ` · <b>Unlocks ${nexts.map(z => z.ico + ' ' + z.n).join(' · ')}</b>${ncrops ? ` (crops ${ncrops})` : ''}` : nextBoost > denBoost() ? ` · <b>Global bonus +${Math.round((nextBoost - 1) * 100)}%</b> (production speed, growth, value)` : ''}${nb.length ? ` · <b>Workshop: ${nb.join(', ')}</b>` : ''} · wolf upgrades up to level ${upgCapAt(S.den + 1)}</p>
         <button class="btn orange" data-act="den" ${can ? '' : 'disabled'}>⬆️ Expand the den</button></div>`);
     } else h += L(`<h3>Niveau maximum atteint 👑</h3>`, `<h3>Maximum level reached 👑</h3>`);
     h += L(`<h3>Territoires</h3><div class="zones">${ZONES.map((z, i) => `<span class="zchip ${unlocked(i) ? '' : 'lock'}">${unlocked(i) ? z.ico : '🔒'} ${z.n}${unlocked(i) ? '' : L(` (niv ${z.lvl})`, ` (lv ${z.lvl})`)}</span>`).join('')}</div>`, `<h3>Territories</h3><div class="zones">${ZONES.map((z, i) => `<span class="zchip ${unlocked(i) ? '' : 'lock'}">${unlocked(i) ? z.ico : '🔒'} ${z.n}${unlocked(i) ? '' : L(` (niv ${z.lvl})`, ` (lv ${z.lvl})`)}</span>`).join('')}</div>`);
     h += L(`<h3>Améliorations du loup <small style="font-weight:600">(max niv ${upgMax()})</small></h3><div class="grid">`, `<h3>Wolf upgrades <small style="font-weight:600">(max level ${upgMax()})</small></h3><div class="grid">`);
     for (const u of UPGRADES) {
       const l = S.upg[u.id], cst = upgCost(u, l), max = l >= upgMax();
-      h += L(`<div class="ucard"><div class="top"><div class="ic">${u.e}</div><div><b>${u.n}</b><div class="lv">Niv ${l}/${UPG_CAP}</div></div></div>
+      const card = L(`<div class="ucard"><div class="top"><div class="ic">${u.e}</div><div><b>${u.n}</b><div class="lv">Niv ${l}/${UPG_CAP}</div></div></div>
         <div class="d">${l ? u.d(l) : 'Pas encore amélioré'} → <b>${u.d(l + 1)}</b></div>
         ${l >= UPG_CAP ? '<button class="btn small" disabled>MAX</button>' : max ? `<button class="btn small" disabled>🏠 Tanière niv ${upgDenNeed(l + 1)} requise</button>` : `<button class="btn small" data-act="upg" data-id="${u.id}" ${S.coins >= cst ? '' : 'disabled'}>🪙 ${fmt(cst)}</button>`}</div>`, `<div class="ucard"><div class="top"><div class="ic">${u.e}</div><div><b>${u.n}</b><div class="lv">Lv ${l}/${UPG_CAP}</div></div></div>
         <div class="d">${l ? u.d(l) : 'Not upgraded yet'} → <b>${u.d(l + 1)}</b></div>
         ${l >= UPG_CAP ? '<button class="btn small" disabled>MAX</button>' : max ? `<button class="btn small" disabled>🏠 Den level ${upgDenNeed(l + 1)} required</button>` : `<button class="btn small" data-act="upg" data-id="${u.id}" ${S.coins >= cst ? '' : 'disabled'}>🪙 ${fmt(cst)}</button>`}</div>`);
+      h += l >= UPG_CAP ? card.replace(/ → <b>[^<]*<\/b><\/div>/, '</div>') : card;
     }
     h += `</div>`;
     h += pupNamesHTML();
@@ -6210,6 +6214,7 @@ function startGame() {
   $('#title').classList.add('hidden'); $('#hud').classList.remove('hidden');
   G.state = 'play'; G.cam.x = P.x; G.cam.y = P.y;
   if (G.squirrelRefund) { toast(L(`🐿️ L'Écureuil meunier est parti : ${fmt(G.squirrelRefund)} 🪙 remboursées`, `🐿️ The miller squirrel left: ${fmt(G.squirrelRefund)} 🪙 refunded`), '', 6000); G.squirrelRefund = 0; save(); }
+  if (G.newZones && G.newZones.length) { const zs = G.newZones.map(z => z.ico + ' ' + z.n).join(', '); pSet(() => { toast(L(`🗺️ Nouveaux territoires offerts, à gauche de ta tanière : ${zs} !`, `🗺️ New territories for free, to the left of your den: ${zs}!`), 'legend', 9000); sfx('legend'); }, 2500); G.newZones = null; }
   $('#event-banner').textContent = `🎉 ${EV.n} · 📅 ${WEV.n}`;
   simulateOffline(); checkMerchant();
   genQuests(); updateHUD(); updateBadges(); drawMinimap();
